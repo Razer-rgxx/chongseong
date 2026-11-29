@@ -57,6 +57,9 @@ static func make(parent: Node3D, kind: StringName, at: Vector3, yaw: float) -> N
 	n.rotation.y = yaw
 	parent.add_child(n)
 	tag(n, {&"barrel": 1.3, &"crate": 1.1, &"jar": 0.7}.get(kind, 1.0))
+	n.set_meta("kick_made", true)
+	if kind != &"crate":
+		n.set_meta("kick_round", true)
 	return n
 
 
@@ -86,7 +89,7 @@ func _collect(auto: bool) -> void:
 		if n is Node3D and not (n as Node3D).has_meta("kick_seen"):
 			(n as Node3D).set_meta("kick_seen", true)
 			var gp: Vector3 = (n as Node3D).global_position
-			_items.append({"n": n, "home": gp, "vel": Vector3.ZERO, "spin": Vector3.ZERO, "t": -1.0})
+			_items.append({"n": n, "home": gp, "rot0": (n as Node3D).rotation, "vel": Vector3.ZERO, "spin": Vector3.ZERO, "t": -1.0})
 			var key := Vector2i(floori(gp.x / CELL_M), floori(gp.z / CELL_M))
 			if not _grid.has(key):
 				_grid[key] = []
@@ -105,7 +108,8 @@ func _scan(n: Node) -> void:
 		var ok: bool = _measure(c, acc)
 		var box: AABB = acc[0]
 		if ok and int(acc[1]) > 0 and box.size.y >= Juice.SCAN_Y_MIN and box.size.y <= Juice.SCAN_Y_MAX \
-				and maxf(box.size.x, box.size.z) <= Juice.SCAN_XZ and maxf(box.size.x, box.size.z) >= 0.12:
+				and maxf(box.size.x, box.size.z) <= Juice.SCAN_XZ and maxf(box.size.x, box.size.z) >= 0.12 \
+				and minf(box.size.y, minf(box.size.x, box.size.z)) >= Juice.SCAN_THIN:   # 얇은 판·널빤지는 안 모은다
 			var at: Vector3 = (c as Node3D).global_position
 			if _on_blocker(at):
 				continue
@@ -144,6 +148,8 @@ const FIXTURE_Y: float = 6.0
 
 static func _skip_name(nm: String) -> bool:
 	var l: String = nm.to_lower()
+	if l.begins_with("mat_"):
+		return true   # 들판 재료 줍는 자리(E로 줍는다, 상호작용 물건)
 	for w in ["chest", "cache", "glint", "altar", "portal", "rift", "terminal", "vault", "gate", "door", "ship", "beacon", "npc", "fixer", "sign", "ground", "terrain", "water", "sky", "grass", "wall", "pillar", "tree", "trunk"]:
 		if l.contains(w):
 			return true
@@ -236,8 +242,15 @@ func _process(delta: float) -> void:
 			var p: Vector3 = n.global_position
 			p.y = gy
 			n.global_position = p
-			# 쓰러져 눕는다(굴러 온 방향 그대로 한쪽으로 기울어 멈춘다)
-			n.rotation = Vector3(clampf(n.rotation.x, -1.45, 1.45), n.rotation.y, clampf(n.rotation.z, -1.45, 1.45))
+			# 내려앉는다: 통·항아리(둥근 것)는 옆으로 눕거나 바로 서고, 나머지는 원래 기울기로 돌아와 땅에 붙는다(세워진 판이 되지 않게).
+			# 모로 선 채 멈추지 않도록 0.15초에 걸쳐 쉬는 자세로 돌린다.
+			var r0: Vector3 = it.get("rot0", Vector3.ZERO)
+			var rest := Vector3(r0.x, n.rotation.y, r0.z)
+			if bool(n.get_meta("kick_round", false)):
+				var lie: bool = absf(wrapf(n.rotation.x, -PI, PI)) > PI / 4.0 or absf(wrapf(n.rotation.z, -PI, PI)) > PI / 4.0
+				rest = Vector3(0.0, n.rotation.y, PI / 2.0 if lie else 0.0)
+			var tw := n.create_tween()
+			tw.tween_property(n, "rotation", rest, Juice.KICK_SETTLE).set_ease(Tween.EASE_OUT)
 			it.done = true
 			_moving -= 1
 	if _moving <= 0:

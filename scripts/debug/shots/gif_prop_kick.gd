@@ -24,7 +24,7 @@ func _init() -> void:
 	rules.give(rules.data.swords[60], 0)
 	var props: Array = []
 	for p in get_nodes_in_group(PropKick.GROUP):   # 통·상자·항아리(PropKick.make)만
-		if float((p as Node3D).get_meta("kick_mass", 0.0)) in [1.3, 1.1, 0.7]:
+		if (p as Node3D).has_meta("kick_made"):
 			props.append(p)
 	print("kickable ", props.size())
 	# 3m 안에 물건이 가장 많은 것
