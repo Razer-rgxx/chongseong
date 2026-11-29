@@ -32,6 +32,8 @@ static func build(root: Node3D, rng: RandomNumberGenerator) -> void:
 	var lots: Array = []   # {rect(m, xz), h, faces: [법선 Vector2...], city: {name, xf, s}(Blender 건물일 때)}
 	for r in FutureLayout.neon_blocks():
 		_block(groups, towers, lots, r, rng)
+	for eb in FutureLayout.edge_blocks():   # 2026-11-29 구역 둘레 건물 줄(길 끝이 건물 앞에서 끝난다)
+		_block(groups, towers, lots, eb.rect, rng, eb.front)
 	FutureBuilder._flush(city, groups, mat_buildings())
 	FutureBuilder._flush(city, towers, null)
 	_curbs(city)
@@ -62,7 +64,8 @@ static func mat_buildings() -> Material:
 
 
 ## 블록 하나를 건물로 빈틈없이 나눈다. 높이는 CENTER에 가까울수록 높다. 블록 둘레에 닿은 면은 길 쪽(간판을 붙일 면).
-static func _block(groups: Dictionary, towers: Dictionary, lots: Array, r: Rect2, rng: RandomNumberGenerator) -> void:
+## front를 주면(둘레 건물 줄) 그 면만 길 쪽이다(바깥 면에는 간판을 안 붙이고 건물 앞도 그쪽을 본다).
+static func _block(groups: Dictionary, towers: Dictionary, lots: Array, r: Rect2, rng: RandomNumberGenerator, front: Vector2 = Vector2.ZERO) -> void:
 	var x0: float = r.position.x * Grid.CELL
 	var z0: float = r.position.y * Grid.CELL
 	var w: float = r.size.x * Grid.CELL
@@ -91,6 +94,11 @@ static func _block(groups: Dictionary, towers: Dictionary, lots: Array, r: Rect2
 				faces.append(Vector2(-1, 0))
 			if ix == xs.size() - 2:
 				faces.append(Vector2(1, 0))
+			if front != Vector2.ZERO:
+				var keep: bool = faces.has(front)
+				faces.clear()
+				if keep:
+					faces.append(front)
 			var yaw: float = 0.0
 			if not faces.is_empty():
 				var f: Vector2 = faces[0]

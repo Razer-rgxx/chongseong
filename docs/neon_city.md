@@ -21,6 +21,8 @@
 - 무리 넷 `NEON_PACKS`(광장·시장·남쪽·큰길, 옛 `PACKS`와 따로). 들어서면 "네온 시가" 이름(`in_neon`).
 - 에셋: 여기(클라우드)서는 GitHub 말고는 내려받을 수 없어서 이미 저장소에 있는 Kenney City Kit(CC0)과 Poly Haven 질감으로 지었다. 네온·광고판·차·홀로그램은 셰이더와 기본 도형. 더 좋은 건물 팩은 사용자가 PC에서 받아 넣으면 바꿔 끼운다(유료·"Royalty Free" 팩은 공개 저장소에 못 올린다).
 
+- **2026-11-29 넓히기·둘레:** 180×110 → 220×134칸(`X_SPANS` 동쪽 두 줄, `Y_SPANS` 남쪽 한 줄, 광장 하나 `(203, 121)`, 무리 셋 `east`·`yard`·`canal`). 구역 밖 네 변에 건물 줄(`FutureLayout.edge_blocks()`, 두께 `EDGE_DEPTH` 8칸, `NeonDistrict._block(…, front)`로 안쪽 면만 길 쪽)을 둘러 길 끝이 보이지 않는 벽이 아니라 건물 앞에서 끝난다. 구역 밖이라 막힘 표에는 없다(영주는 원래대로 `Grid.size` 안에서 멈춘다). 그림 `scripts/debug/shots/shot_future_edge.gd`.
+
 ## 내 검 목록 (미래 구역, Tab)
 - `SwordList`(scripts/ui/sword_list.gd): `Meta.yard_swords`(가진 검) + 지금 쥔 검을 등급 높은 순으로, 고르면 오른쪽에 `SwordCard`. 쥔 검·검집·사이버 표시. 보기만 한다. Tab·Esc로 닫는다.
 

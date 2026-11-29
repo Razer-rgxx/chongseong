@@ -99,7 +99,7 @@ func _scan(n: Node) -> void:
 	for c in n.get_children():
 		if c == self or not (c is Node3D) or not (c as Node3D).visible:
 			continue
-		if c.get_script() != null or c.is_in_group(GROUP) or _skip_name(String(c.name)):
+		if c.get_script() != null or c.is_in_group(GROUP) or _skip_name(String(c.name)) or _fixture(c):
 			continue
 		var acc: Array = [AABB(), 0]   # [합친 상자, 메시 수]
 		var ok: bool = _measure(c, acc)
@@ -112,6 +112,34 @@ func _scan(n: Node) -> void:
 			tag(c as Node3D, clampf(0.6 + box.size.x * box.size.y * box.size.z * 1.2, 0.7, 3.0))
 		elif not ok or int(acc[1]) > 0:
 			_scan(c)   # 크거나 안 맞는다: 안으로 내려가 더 작은 것을 찾는다
+
+
+## 불빛·입자가 바로 달린 작은 꾸밈(횃불·등불·화로)은 통째로 붙박이다. 안으로 내려가 기둥만 떼어 튀기지 않는다(2026-11-29).
+## 큰 묶음(장면 뿌리 등)은 아래 메시가 크니 붙박이로 보지 않고 그대로 내려간다.
+static func _fixture(n: Node) -> bool:
+	var lit: bool = false
+	for c in n.get_children():
+		if c is Light3D or c is GPUParticles3D or c is CPUParticles3D:
+			lit = true
+			break
+	if not lit:
+		return false
+	var box := AABB()
+	var k: int = 0
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var b: AABB = mi.global_transform * mi.get_aabb()
+		box = b if k == 0 else box.merge(b)
+		k += 1
+		if k > Juice.SCAN_PARTS:
+			return false
+	return k > 0 and maxf(box.size.x, box.size.z) <= FIXTURE_XZ and box.size.y <= FIXTURE_Y
+
+
+const FIXTURE_XZ: float = 3.0
+const FIXTURE_Y: float = 6.0
 
 
 static func _skip_name(nm: String) -> bool:

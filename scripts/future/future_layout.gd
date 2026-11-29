@@ -4,7 +4,8 @@ extends RefCounted
 ## 폐허가 된 도시 한 블록: 둘레에 무너진 탑 일곱, 가운데는 트인 거리, 거리 위에 부서진 고가.
 ## 2026-11-25 네온 시가(사용자: "미래 오픈월드 규모 늘려", "건물 촘촘하게"): 옛 블록(OLD) 동쪽과 남쪽으로 넓혀 살아 있는 네온 도시를 붙였다.
 
-const SIZE: Vector2i = Vector2i(180, 110)
+## 2026-11-29 사용자: "미래 규모 조금 늘려" → 180×110에서 220×134로(동쪽 두 줄, 남쪽 한 줄).
+const SIZE: Vector2i = Vector2i(220, 134)
 ## 옛 폐허 블록(원래 구역 80 × 60과 그 남쪽 가장자리). 네온 시가 블록은 여기와 겹치지 않는다.
 const OLD: Rect2 = Rect2(0, 0, 80, 64)
 const START: Vector2 = Vector2(40, 54.5)
@@ -90,17 +91,37 @@ const PACKS: Dictionary = {
 
 ## 네온 시가: X_SPANS × Y_SPANS(칸, [시작, 끝])의 사각형마다 건물 한 무더기(막힘 하나), 사이는 길(6~10칸).
 ## OLD와 겹치는 것과 PLAZAS(광장, 비움)는 빼고 블록이 된다. 모양(건물 나누기·네온·광고판)은 FutureBuilder._district.
-const X_SPANS: Array[Vector2] = [Vector2(4, 18), Vector2(24, 38), Vector2(44, 58), Vector2(64, 78), Vector2(88, 102), Vector2(110, 124), Vector2(132, 146), Vector2(154, 168), Vector2(174, 180)]
-const Y_SPANS: Array[Vector2] = [Vector2(4, 18), Vector2(24, 38), Vector2(44, 58), Vector2(68, 84), Vector2(92, 106)]
+const X_SPANS: Array[Vector2] = [Vector2(4, 18), Vector2(24, 38), Vector2(44, 58), Vector2(64, 78), Vector2(88, 102), Vector2(110, 124), Vector2(132, 146), Vector2(154, 168), Vector2(174, 188), Vector2(196, 210)]
+const Y_SPANS: Array[Vector2] = [Vector2(4, 18), Vector2(24, 38), Vector2(44, 58), Vector2(68, 84), Vector2(92, 106), Vector2(114, 128)]
 ## 광장으로 비울 블록(그 블록 사각형 안의 한 점).
-const PLAZAS: Array[Vector2] = [Vector2(117, 51), Vector2(139, 76), Vector2(31, 99)]
+const PLAZAS: Array[Vector2] = [Vector2(117, 51), Vector2(139, 76), Vector2(31, 99), Vector2(203, 121)]
 ## 네온 시가 무리(옛 PACKS와 따로 센다, 같은 모양). 광장과 큰길에 선다.
 const NEON_PACKS: Dictionary = {
 	"plaza": {"at": Vector2(117, 51), "wander": 4.0, "zone": 7, "foes": [[&"drone", 3], [&"husk", 2]]},
 	"market": {"at": Vector2(139, 76), "wander": 4.0, "zone": 8, "foes": [[&"husk", 3], [&"drone", 2]]},
 	"south": {"at": Vector2(31, 99), "wander": 4.0, "zone": 7, "foes": [[&"drone", 4]]},
 	"boulevard": {"at": Vector2(95, 63), "wander": 5.0, "zone": 7, "foes": [[&"husk", 2], [&"drone", 2]]},
+	"east": {"at": Vector2(192, 63), "wander": 4.0, "zone": 8, "foes": [[&"husk", 2], [&"drone", 3]]},
+	"yard": {"at": Vector2(203, 121), "wander": 4.0, "zone": 8, "foes": [[&"husk", 3], [&"drone", 2]]},
+	"canal": {"at": Vector2(81, 110), "wander": 5.0, "zone": 7, "foes": [[&"drone", 3], [&"husk", 1]]},
 }
+
+## 구역 바깥 네 변을 두르는 건물 줄(칸, 구역 밖이라 막힘 표에는 안 든다: 영주는 Grid.size 안에서만 걷는다).
+## 2026-11-29 사용자: "나갈 수 있는 범위가 오브젝트에 막힌 게 아니라 너무 대놓고 막혀 있다" → 길 끝이 건물 앞에서 끝난다.
+## 값: 두께(칸). 돌려주는 것: [{rect, front(구역 안쪽을 보는 면)}].
+const EDGE_DEPTH: float = 8.0
+
+
+static func edge_blocks() -> Array[Dictionary]:
+	var w: float = SIZE.x
+	var h: float = SIZE.y
+	var e: float = EDGE_DEPTH
+	return [
+		{"rect": Rect2(-e, -e, w + 2.0 * e, e), "front": Vector2(0, 1)},
+		{"rect": Rect2(-e, h, w + 2.0 * e, e), "front": Vector2(0, -1)},
+		{"rect": Rect2(-e, 0, e, h), "front": Vector2(1, 0)},
+		{"rect": Rect2(w, 0, e, h), "front": Vector2(-1, 0)},
+	]
 ## 들어서면 "네온 시가" 이름이 뜬다(OLD 밖).
 const NEON_NAME: String = "네온 시가"
 

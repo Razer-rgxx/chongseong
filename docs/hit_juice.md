@@ -24,3 +24,4 @@
 - 체력 젖음: 재질을 바꾸지 않고 몸 메시마다 `material_overlay`(어두운 핏빛, 체력 90% 아래부터, 0이면 `WOUND_ALPHA`)를 얹어 Mixamo·셰이더·도형을 모두 덮는다.
 - 빛: 환경광 `AMBIENT_*_MUL` 더 낮게, 횃불 반경 `TORCH_RANGE_MUL`·세기 `TORCH_ENERGY_MUL` 키움. 가장자리 안개는 장막 둘(안쪽 `EDGE_FOG_INSET`), 높이 7m.
 
+- 2026-11-29: 자동 모으기가 불빛·입자가 바로 달린 작은 꾸밈(횃불·등불)을 통째로 건너뛴다(`PropKick._fixture`). 전에는 무덤 횃불 기둥만 떨어져 날아가고 불은 제자리에 남았다. 그림 `scripts/debug/shots/gif_prop_kick.gd`(낮 들판).
