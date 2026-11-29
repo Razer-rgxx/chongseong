@@ -111,7 +111,7 @@ func ins(k: String) -> float:
 	if s == null:
 		return 0.0
 	var v: float = float(s.ins.get(k, 0.0))
-	var o := r.slots[1 - r.active]
+	var o: Sword = r.slots[1 - r.active] if r.slots.size() > 1 else null   # 들판·무덤처럼 칸이 하나면 다른 칸 없음
 	if using("쌍칼 서약") and o:
 		v = maxf(v, float(o.ins.get(k, 0.0)))
 	if using("언덕"):
