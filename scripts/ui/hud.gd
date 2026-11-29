@@ -291,11 +291,41 @@ func open_choice(new_text: String, slot_texts: Array, grades: Array = [], colors
 	_armed = -99
 	_discard.text = "두고 간다 (X)"
 	_choice_t = 0.0
+	if not _choice.visible:
+		_hide_hud(true)
 	_choice.visible = true
 	var sm := _choice.material as ShaderMaterial
 	if sm:   # 뒤 화면이 0.2초에 걸쳐 흐려지고 어두워진다
 		sm.set_shader_parameter("dim", 0.0)
 		create_tween().tween_method(func(v: float) -> void: sm.set_shader_parameter("dim", v), 0.0, 1.0, 0.2).set_ease(Tween.EASE_OUT)
+
+
+## 고르기 창이 열린 동안 다른 화면 글자를 숨긴다(2026-11-29 사용자): 이 Hud의 다른 것(알림 띠·번쩍임 빼고)과
+## 장면의 다른 CanvasLayer(지도 창·길라잡이·튜토리얼 등, 관리 콘솔·불러오기처럼 90 이상은 빼고). 닫히면 숨긴 것만 되돌린다.
+var _hud_hidden: Array = []
+
+
+func _hide_hud(on: bool) -> void:
+	if on:
+		for c in get_children():
+			if c is CanvasItem and c != _choice and c != _flash and c != _toast and (c as CanvasItem).visible:
+				(c as CanvasItem).visible = false
+				_hud_hidden.append(c)
+		for n in get_tree().root.find_children("*", "CanvasLayer", true, false):
+			var l := n as CanvasLayer
+			if l != self and l.visible and l.layer < 90:
+				l.visible = false
+				_hud_hidden.append(l)
+	else:
+		for n in _hud_hidden:
+			if is_instance_valid(n):
+				n.visible = true
+		_hud_hidden.clear()
+
+
+func _on_choice_vis() -> void:
+	if not _choice.visible and not _hud_hidden.is_empty():
+		_hide_hud(false)
 
 
 func _card_col(colors: Array, i: int) -> Color:
@@ -393,6 +423,7 @@ func _build_choice() -> void:
 	var blur := ShaderMaterial.new()   # 뒤 화면을 흐리고 어둡게(2026-11-28 카드 손맛)
 	blur.shader = BLUR_DIM
 	_choice.material = blur
+	_choice.visibility_changed.connect(_on_choice_vis)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	var panel := _panel(box).get_parent() as PanelContainer
