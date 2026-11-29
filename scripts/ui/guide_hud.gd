@@ -5,6 +5,8 @@ extends CanvasLayer
 ## G = 길라잡이 창, Shift+G = 추적 줄 접기/펴기. 세계(3D)에 글자를 띄우지 않는다.
 
 const TRACK_W: float = 262.0
+## 추적 줄의 세로 자리(화면 높이 몫). 언덕 지도 창 아래, 칸 카드·재료 표 위.
+const TRACK_Y: float = 0.44
 const COMPASS_W: float = 360.0
 const COMPASS_H: float = 30.0
 ## 균열 경고의 붉은색(추적 줄 한 줄과 방향 띠의 마름모).
@@ -20,12 +22,8 @@ var resolver: Callable = Callable()
 var busy: Callable = Callable()
 
 var _track: PanelContainer
-var _t_head: Label
 var _t_title: Label
-var _t_goal: Label
-var _t_prog: Label
 var _t_gem: Control
-var _t_reward: Label
 var _t_alert: Label   ## 균열이 열려 있을 때 추적 줄 맨 위의 붉은 줄(docs/rift_raid.md)
 var _sig: String = ""
 var _hint_red: bool = false
@@ -60,7 +58,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_track()
 	_build_compass()
-	_band = Band.make(self, -170.0, 760.0, 46.0, 18)
+	_band = Band.make(self, 100.0, 560.0, 38.0, 15)   # 위쪽 방향 띠 아래(아래쪽 안내 띠와 안 겹치게)
 	_sfx = AudioStreamPlayer.new()
 	_sfx.stream = Sfx._make(98.0, 58.0, 0.34, 0.42, 0.1, 500.0)   # 낮고 부드러운 소리(종소리·올라가는 소리는 쓰지 않는다)
 	_sfx.volume_db = -9.0
@@ -105,61 +103,69 @@ func _wire_events() -> void:
 
 # ---------------------------------------------------------------- 추적 줄
 
+## 2026-11-29 사용자: "부가 설명 없애고 제목만, 두 번 누르면 가려지게, 다른 UI 안 가리게".
+## 오른쪽 가장자리 가운데 조금 위(언덕 지도 창 아래, 칸 카드·재료 표 위)에 제목 한 줄만. 판 없이 옅은 그늘과 왼쪽 놋쇠 줄.
+## 두 번 누르면(마우스 두 번 클릭·두 번 터치) 작은 마름모 하나로 접히고, 그것을 두 번 누르면 다시 편다(Shift+G도 같다, Meta.guide_fold).
 func _build_track() -> void:
 	_track = PanelContainer.new()
-	var st := UiKit.style(Color(UiKit.LINE, 0.45), 1, Color(0.025, 0.02, 0.016, 0.82))
-	st.content_margin_left = 20
-	st.content_margin_right = 18
-	st.content_margin_top = 15
-	st.content_margin_bottom = 15
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.02, 0.016, 0.012, 0.5)
+	st.border_color = Color(UiKit.LINE, 0.7)
+	st.border_width_left = 2
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 5
+	st.content_margin_bottom = 5
 	_track.add_theme_stylebox_override("panel", st)
-	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track.mouse_filter = Control.MOUSE_FILTER_STOP
 	_track.anchor_left = 1.0
 	_track.anchor_right = 1.0
-	_track.anchor_top = 0.5
-	_track.anchor_bottom = 0.5
+	_track.anchor_top = TRACK_Y
+	_track.anchor_bottom = TRACK_Y
 	_track.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_track.offset_left = -TRACK_W - 22.0
-	_track.offset_right = -22.0
-	_track.offset_top = 64.0
+	_track.offset_left = -14.0   # 폭은 글자에 맞춰 왼쪽으로 자란다(grow BEGIN)
+	_track.offset_right = -14.0
+	_track.offset_top = 0.0
+	_track.gui_input.connect(_on_track_input)
 	add_child(_track)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 5)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_track.add_child(box)
-	_t_alert = UiKit.label("", 14, RED)
-	_t_alert.visible = false
-	box.add_child(_t_alert)
-	_t_head = UiKit.label("", 13, UiKit.MUTED)
-	box.add_child(_t_head)
-	_t_title = UiKit.label("", 18, UiKit.TITLE)
-	_t_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_t_title.custom_minimum_size = Vector2(TRACK_W - 38.0, 0)
-	box.add_child(_t_title)
-	_t_goal = UiKit.label("", 14)
-	_t_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_t_goal.custom_minimum_size = Vector2(TRACK_W - 38.0, 0)
-	box.add_child(_t_goal)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 7)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(row)
-	_t_prog = UiKit.label("", 14, UiKit.TITLE)
-	_t_prog.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_t_prog)
+	_track.add_child(row)
 	_t_gem = Control.new()
-	_t_gem.custom_minimum_size = Vector2(14, 14)
+	_t_gem.custom_minimum_size = Vector2(12, 18)
 	_t_gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_t_gem.draw.connect(func() -> void: _draw_gem(_t_gem, Vector2(7, 8), 6.0, true, UiKit.LINE))
+	_t_gem.draw.connect(func() -> void: _draw_gem(_t_gem, Vector2(6, 9), 5.0, true, RED if _t_alert.visible else UiKit.LINE))
 	row.add_child(_t_gem)
-	_t_reward = UiKit.label("", 13, UiKit.LINE)
-	row.add_child(_t_reward)
-	_track.add_child(PanelFrame.new())
+	_t_alert = UiKit.label("", 15, RED)
+	_t_alert.visible = false
+	row.add_child(_t_alert)
+	_t_title = UiKit.label("", 15, UiKit.TITLE)
+	row.add_child(_t_title)
 	_flash = ColorRect.new()
 	_flash.color = Color(1.0, 0.82, 0.45, 0.0)
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_track.add_child(_flash)
+
+
+## 글자 폭이 정해진 뒤 오른쪽 끝에 붙여 폭을 맞춘다(오른쪽으로 넘쳐 잘리지 않게).
+func _fit_track() -> void:
+	var w: float = _track.get_combined_minimum_size().x
+	_track.offset_right = -14.0
+	_track.offset_left = -14.0 - w
+	_track.size.x = w
+
+
+## 두 번 누르면 접기/펴기.
+func _on_track_input(ev: InputEvent) -> void:
+	var twice: bool = (ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).double_click) \
+			or (ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed and (ev as InputEventScreenTouch).double_tap)
+	if twice:
+		meta.guide_fold = not meta.guide_fold
+		meta.save()
+		_refresh()
+		_track.accept_event()
 
 
 static func _draw_gem(c: Control, at: Vector2, r: float, filled: bool, col: Color) -> void:
@@ -173,7 +179,6 @@ static func _draw_gem(c: Control, at: Vector2, r: float, filled: bool, col: Colo
 
 func _refresh() -> void:
 	var cur: int = Guide.current(meta)
-	var total: int = Guide.shown_count(meta)
 	var alert: bool = meta.rr_open or meta.rr_breach_pending or not meta.rr_ruined.is_empty()
 	_t_alert.visible = alert
 	if meta.rr_open:
@@ -189,22 +194,18 @@ func _refresh() -> void:
 		if rc != Vector2.INF:
 			_hint_cell = rc
 			_hint_red = true
+	var fold: bool = meta.guide_fold
+	_t_title.text = Guide.title_of(cur, meta) if cur >= 0 else ""
+	# 균열 줄이 있으면 그것만(붉게), 없으면 제목만. 접히면 마름모 하나
+	_t_alert.visible = alert and not fold
+	_t_title.visible = not alert and not fold and cur >= 0
+	_t_gem.queue_redraw()
+	_track.modulate.a = 0.7 if fold else 1.0
+	_fit_track.call_deferred()
 	if cur < 0:
 		if not _hint_red:
 			_hint_cell = Vector2.INF
 		return
-	_t_head.text = "길라잡이  %d / %d" % [Guide.done_count(meta), total]
-	_t_title.text = Guide.title_of(cur, meta)
-	var fold: bool = meta.guide_fold
-	_t_goal.visible = not fold
-	_t_prog.get_parent().visible = not fold
-	if not fold:
-		_t_goal.text = Guide.goal_of(cur, meta)
-		var need: int = int(Guide.STEPS[cur].need)
-		_t_prog.text = "%d / %d" % [Guide.count(cur, meta), need]
-		_t_reward.text = Guide.reward_text(cur)
-		_t_gem.queue_redraw()
-	_track.reset_size()
 	if not _hint_red:
 		_hint_cell = _resolve(Guide.hint_for(cur, scene_key, meta))
 
@@ -251,7 +252,7 @@ func _check(force: bool = false) -> void:
 
 func _announce(i: int) -> void:
 	var rt: String = Guide.reward_text(i)
-	_band.show_for("길라잡이: %s 완료%s" % [Guide.title_of(i), ("  ·  " + rt) if rt != "" else ""], 3.2)
+	_band.show_for("%s 완료%s" % [Guide.title_of(i), ("  ·  " + rt) if rt != "" else ""], 2.4)
 	_sfx.play()
 	var tw := create_tween()
 	_flash.color = Color(1.0, 0.82, 0.45, 0.55)
