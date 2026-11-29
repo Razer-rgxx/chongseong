@@ -113,4 +113,5 @@ assets/   characters/, nature/, ui/, video/, sound/
 addons/   GD-Sync/ (온라인 플러그인, 소스 그대로)
 tests/
 prototype/  HTML 시험판 (고치지 않는다)
+templates/  다른 게임에 옮겨 쓸 독립 템플릿(Tpl…, 게임 코드에서 쓰지 않고 내보내기에서 뺀다. templates/README.md)
 ```

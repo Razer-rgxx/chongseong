@@ -32,8 +32,8 @@ static func make(parent: Node) -> ChainMeter:
 	m.anchor_bottom = 0.5
 	m.offset_left = -W - 40.0
 	m.offset_right = -40.0
-	m.offset_top = -H * 0.5 - 40.0
-	m.offset_bottom = H * 0.5 - 40.0
+	m.offset_top = -H * 0.5 + 70.0   # 2026-11-29: 오른쪽 가운데의 추적 줄(화면 높이 44%)과 안 겹치게 아래로
+	m.offset_bottom = H * 0.5 + 70.0
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(m)
 	return m
