@@ -31,11 +31,21 @@ const WEB_KEEP: float = 0.5                    ## 웹판 알갱이 비율
 
 # ---- 3. 꾸밈 물건 튀기 ----
 const KICK_REACH_PAD: float = 1.0              ## 베기 닿는 거리(m)에 더하는 여유
-const KICK_SPEED: float = 5.0                  ## 튀는 세기(m/초)
-const KICK_LIFE: float = 1.1                   ## 날다 가라앉는 초
+const KICK_SPEED: float = 3.4                  ## 튀는 세기(m/초). 2026-11-29 5 → 3.4("어색해": 너무 멀리·가볍게 날았다)
+const KICK_UP: float = 2.2                     ## 위로 튀는 세기(m/초, 무게로 나눈다)
+const KICK_SPIN: float = 7.0                   ## 앞구르기 빠르기(라디안/초, 무게로 나눈다)
+const KICK_GRAVITY: float = 18.0               ## 떨어지는 가속(m/초²): 둥실 뜨지 않게 무겁게
+const KICK_BOUNCE: float = 0.32                ## 땅에서 튕기는 몫
+const KICK_BOUNCE_MIN: float = 1.6             ## 이보다 느리게 닿으면 안 튕긴다(m/초)
+const KICK_WALL: float = 0.3                   ## 벽·막힘에서 되튀는 몫
+const KICK_FRICTION: float = 5.0               ## 땅에서 미끄러지다 서는 빠르기
+const KICK_SPIN_DAMP: float = 6.0              ## 땅에서 도는 것이 잦아드는 빠르기
+const KICK_DELAY_FRAC: float = 0.4             ## 휘두르기 시작에서 동작 시간의 이 몫 뒤에 튄다(칼이 지나가는 때)
+const KICK_DELAY_MAX: float = 0.16             ## 그래도 이보다 늦지는 않게(초)
+const KICK_LIFE: float = 1.6                   ## 날고 구르다 서는 데 걸리는 가장 긴 초
 const SCAN_XZ: float = 1.0                    ## 자동으로 모으는 물건의 최대 발자국(m). 2026-11-29 1.8 → 1.0(큰 바위가 튀어 이상했다)
 const SCAN_THIN: float = 0.1                  ## 가장 얇은 쪽이 이보다 얇으면(판·널빤지) 안 모은다
-const KICK_SETTLE: float = 0.15               ## 내려앉아 쉬는 자세로 돌아가는 초
+const KICK_SETTLE: float = 0.25               ## 내려앉아 쉬는 자세로 돌아가는 초
 const SCAN_Y_MIN: float = 0.12                ## 이보다 납작하면(자국·판) 안 모은다
 const SCAN_Y_MAX: float = 1.6                 ## 이보다 높으면(기둥·나무·건물) 안 모은다
 const SCAN_PARTS: int = 14                    ## 한 물건을 이루는 메시 수 한도

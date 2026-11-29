@@ -42,15 +42,35 @@ static func make(parent: Node3D, kind: StringName, at: Vector3, yaw: float) -> N
 			mi.mesh = c
 			mi.position.y = 0.45
 			m.albedo_color = Color(0.28, 0.2, 0.12)
-		else:
-			var sp := SphereMesh.new()
-			sp.radius = 0.28
-			sp.height = 0.62
-			sp.radial_segments = 10
-			sp.rings = 6
-			mi.mesh = sp
-			mi.position.y = 0.31
-			m.albedo_color = Color(0.26, 0.17, 0.12)
+		else:   # 항아리: 배가 불룩한 몸통 + 좁은 목 + 입술(공처럼 보이지 않게)
+			var body := CylinderMesh.new()
+			body.top_radius = 0.17
+			body.bottom_radius = 0.15
+			body.height = 0.32
+			body.radial_segments = 12
+			mi.mesh = body
+			mi.position.y = 0.2
+			m.albedo_color = Color(0.3, 0.19, 0.12)
+			var belly := SphereMesh.new()
+			belly.radius = 0.23
+			belly.height = 0.36
+			belly.radial_segments = 12
+			belly.rings = 6
+			var bm := MeshInstance3D.new()
+			bm.mesh = belly
+			bm.position.y = 0.24
+			bm.material_override = m
+			n.add_child(bm)
+			var neck := CylinderMesh.new()
+			neck.top_radius = 0.11
+			neck.bottom_radius = 0.08
+			neck.height = 0.14
+			neck.radial_segments = 10
+			var nm := MeshInstance3D.new()
+			nm.mesh = neck
+			nm.position.y = 0.47
+			nm.material_override = m
+			n.add_child(nm)
 		mi.material_override = m
 		n.add_child(mi)
 	n.position = at
@@ -74,7 +94,7 @@ const CELL_M: float = 8.0
 ## auto: true면 (마을 말고) 장면 전체의 작은 꾸밈 물건을 자동으로 모아 "kickable"에 넣는다(한 프레임 뒤에 한 번 훑는다).
 func setup(rules: Rules, auto: bool = true) -> void:
 	_rules = rules
-	rules.move_started.connect(_on_move)
+	rules.move_started.connect(_on_started)
 	rules.move_area.connect(_on_move)
 	set_process(false)
 	_collect.call_deferred(auto)
@@ -182,6 +202,19 @@ func _measure(n: Node, acc: Array) -> bool:
 	return true
 
 
+## 휘두르기 시작: 칼이 지나가는 순간(늦게 터지면 그 delay, 아니면 동작 시간의 KICK_DELAY_FRAC)까지 기다렸다가 튄다.
+## 시작하자마자 튀면 칼보다 물건이 먼저 움직여 어색했다(2026-11-29).
+var _pending: Array = []   # [[남은 초, info], ...]
+
+
+func _on_started(move: StringName, info: Dictionary) -> void:
+	var wait: float = float(info.get("delay", 0.0))
+	if wait <= 0.0:
+		wait = minf(Juice.KICK_DELAY_MAX, float(info.get("time", 0.25)) * Juice.KICK_DELAY_FRAC)
+	_pending.append([wait, info])
+	set_process(true)
+
+
 func _on_move(_move: StringName, info: Dictionary) -> void:
 	var cell: Vector2 = info.get("at", Vector2.INF)
 	if cell == Vector2.INF or _items.is_empty():
@@ -212,14 +245,23 @@ func _try_kick(it: Dictionary, at: Vector3, reach: float) -> void:
 	var dir: Vector3 = d.normalized() if d.length() > 0.05 else Vector3(0, 0, -1)
 	var mass: float = float(n.get_meta("kick_mass", 1.0))
 	var rng_k: float = (hash(n.get_instance_id()) % 100) / 100.0   # 꾸밈용, 규칙 랜덤 아님
-	it.vel = dir * Juice.KICK_SPEED / mass * (0.7 + 0.5 * rng_k) + Vector3(0, 3.0 / mass, 0)
-	it.spin = Vector3(dir.z, 0.3, -dir.x) * (6.0 + 4.0 * rng_k) / mass
+	it.vel = dir * Juice.KICK_SPEED / mass * (0.75 + 0.5 * rng_k) + Vector3(0, Juice.KICK_UP / mass, 0)
+	# 나아가는 쪽으로 앞구르기(옆으로 도는 축), 조금 비틀림. 무거울수록 덜 돈다
+	it.spin = Vector3(-dir.z, 0.0, dir.x) * -Juice.KICK_SPIN * (0.8 + 0.4 * rng_k) / mass + Vector3(0, (rng_k - 0.5) * 2.0, 0)
+	it.bounces = 0
+	it.ground = false
 	it.t = 0.0
 	_moving += 1
 	set_process(true)
 
 
 func _process(delta: float) -> void:
+	for i in range(_pending.size() - 1, -1, -1):
+		_pending[i][0] = float(_pending[i][0]) - delta
+		if float(_pending[i][0]) <= 0.0:
+			var info: Dictionary = _pending[i][1]
+			_pending.remove_at(i)
+			_on_move(&"", info)
 	for it in _items:
 		if float(it.t) < 0.0 or it.has("done"):
 			continue
@@ -229,30 +271,85 @@ func _process(delta: float) -> void:
 			_moving -= 1
 			continue
 		it.t += delta
-		var v: Vector3 = it.vel
-		v.y -= 14.0 * delta
-		n.global_position += v * delta
-		n.rotation += (it.spin as Vector3) * delta
-		it.vel = v
-		var home: Vector3 = it.home
-		var gy: float = home.y
-		if height_of.is_valid():
-			gy = home.y + float(height_of.call(n.global_position.x, n.global_position.z)) - float(height_of.call(home.x, home.z))
-		if (n.global_position.y <= gy and float(it.t) > 0.05) or float(it.t) > Juice.KICK_LIFE:
-			var p: Vector3 = n.global_position
-			p.y = gy
-			n.global_position = p
-			# 내려앉는다: 통·항아리(둥근 것)는 옆으로 눕거나 바로 서고, 나머지는 원래 기울기로 돌아와 땅에 붙는다(세워진 판이 되지 않게).
-			# 모로 선 채 멈추지 않도록 0.15초에 걸쳐 쉬는 자세로 돌린다.
-			var r0: Vector3 = it.get("rot0", Vector3.ZERO)
-			var rest := Vector3(r0.x, n.rotation.y, r0.z)
-			if bool(n.get_meta("kick_round", false)):
-				var lie: bool = absf(wrapf(n.rotation.x, -PI, PI)) > PI / 4.0 or absf(wrapf(n.rotation.z, -PI, PI)) > PI / 4.0
-				rest = Vector3(0.0, n.rotation.y, PI / 2.0 if lie else 0.0)
-			var tw := n.create_tween()
-			tw.tween_property(n, "rotation", rest, Juice.KICK_SETTLE).set_ease(Tween.EASE_OUT)
-			it.done = true
-			_moving -= 1
-	if _moving <= 0:
+		_step_item(it, n, delta)
+	if _moving <= 0 and _pending.is_empty():
 		_moving = 0
 		set_process(false)
+
+
+## 날기 → 한두 번 튕김 → 땅에서 미끄러지며(둥근 것은 구르며) 멈춤 → 쉬는 자세. 벽·막힘(규칙의 막힘 표)은 뚫지 않고 튕겨 나온다.
+func _step_item(it: Dictionary, n: Node3D, delta: float) -> void:
+	var v: Vector3 = it.vel
+	var p: Vector3 = n.global_position
+	var home: Vector3 = it.home
+	if not bool(it.ground):
+		v.y -= Juice.KICK_GRAVITY * delta
+	# 옆으로 움직이되 막힘에 들어가면 그 축으로 되튄다
+	var np: Vector3 = p + Vector3(v.x, 0.0, v.z) * delta
+	if _blocked(np):
+		if not _blocked(Vector3(np.x, p.y, p.z)):
+			v.z = -v.z * Juice.KICK_WALL
+			np = Vector3(np.x, p.y, p.z)
+		elif not _blocked(Vector3(p.x, p.y, np.z)):
+			v.x = -v.x * Juice.KICK_WALL
+			np = Vector3(p.x, p.y, np.z)
+		else:
+			v.x = -v.x * Juice.KICK_WALL
+			v.z = -v.z * Juice.KICK_WALL
+			np = p
+	var gy: float = home.y
+	if height_of.is_valid():
+		gy = home.y + float(height_of.call(np.x, np.z)) - float(height_of.call(home.x, home.z))
+	np.y = p.y + v.y * delta
+	var spin: Vector3 = it.spin
+	if not bool(it.ground):
+		if np.y <= gy and float(it.t) > 0.03:
+			np.y = gy
+			if -v.y > Juice.KICK_BOUNCE_MIN and int(it.bounces) < 2:
+				v.y = -v.y * Juice.KICK_BOUNCE
+				v.x *= 0.6
+				v.z *= 0.6
+				spin *= 0.55
+				it.bounces = int(it.bounces) + 1
+			else:
+				v.y = 0.0
+				it.ground = true
+	else:
+		np.y = gy
+		var k: float = exp(-Juice.KICK_FRICTION * delta)
+		v.x *= k
+		v.z *= k
+		spin *= exp(-Juice.KICK_SPIN_DAMP * delta)
+		var hs: float = Vector2(v.x, v.z).length()
+		if hs < 0.12 or float(it.t) > Juice.KICK_LIFE:
+			n.global_position = np
+			_settle(it, n)
+			return
+	n.global_position = np
+	n.rotation += spin * delta
+	it.vel = v
+	it.spin = spin
+	if float(it.t) > Juice.KICK_LIFE + 0.5:
+		_settle(it, n)
+
+
+func _blocked(w: Vector3) -> bool:
+	if _rules == null or _rules.nav == null:
+		return false
+	return not _rules.nav.free_at(Grid.world_to_cells(w), 0)
+
+
+## 쉬는 자세: 통·항아리는 옆으로 눕거나 바로 서고, 나머지는 원래 기울기로(세워진 판이 되지 않게). 짧게 돌려 놓는다.
+func _settle(it: Dictionary, n: Node3D) -> void:
+	var r0: Vector3 = it.get("rot0", Vector3.ZERO)
+	var rest := Vector3(r0.x, n.rotation.y, r0.z)
+	if bool(n.get_meta("kick_round", false)):
+		var lie: bool = absf(wrapf(n.rotation.x, -PI, PI)) > PI / 4.0 or absf(wrapf(n.rotation.z, -PI, PI)) > PI / 4.0
+		rest = Vector3(0.0, n.rotation.y, PI / 2.0 if lie else 0.0)
+	# 가장 가까운 같은 각으로(한 바퀴 돌아가지 않게)
+	rest.x = n.rotation.x + wrapf(rest.x - n.rotation.x, -PI, PI)
+	rest.z = n.rotation.z + wrapf(rest.z - n.rotation.z, -PI, PI)
+	var tw := n.create_tween()
+	tw.tween_property(n, "rotation", rest, Juice.KICK_SETTLE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	it.done = true
+	_moving -= 1
