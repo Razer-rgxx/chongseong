@@ -54,6 +54,46 @@
 4. [ ] **변경 땅**(모양팀 → 기능팀): 마을 남쪽 길 → `frontier` 장면(땅·꾸밈·무리·재료), 마을 자리 `FrontierLayout.SITES`, 남의 마을을 그 자리에 짓기(마을 기록으로), 멀리서 보이는 연기·불빛·깃발. 처음에는 시험용 마을(`LocalRaidBoard`)로.
 5. [ ] **온라인 잇기**: 접속하면 내 마을 기록을 GD-Sync 방(꼬리표 `raid`)으로 열고, 변경 땅에 들어가면 열린 방 목록으로 마을을 세운다. 경계에 들어가면 그 방에 들어가 방어자를 부르고 락스텝 `RaidFight`. 방어자 쪽은 제 마을 장면에서 같은 싸움을 돈다. 결과 반영·방패·소식.
 
+## 터렛 시대별 목록 (2026-11-30 사용자: "터렛 종류를 많이, [미래] 사이버 칼 터렛, [현재(대체 낱말)] 수동 칼 터렛(이름만 수동)처럼")
+
+"현재"의 대체 낱말은 **당대**. 이름 앞에 시대 꼬리 `[과거]`·`[당대]`·`[미래]`를 붙인다(`TurretData.era`: `past`·`now`·`future`, 이름은 `TurretData.full_name()`).
+과거 터렛은 `Meta.past_open()`, 미래 터렛은 `Meta.rift_open()` 뒤에만 고르기 창에 뜬다(잠긴 것은 보이지 않는다). 하는 일(`TurretData.act`)은 다섯 가지뿐이다.
+
+| act | 하는 일 |
+| --- | --- |
+| `shoot` | 사거리 안 가장 가까운 하나를 쏜다(밀기 `knock`) |
+| `aura` | 둘레 모두를 태운다(지속 피해, `burn`) |
+| `trap` | 숨어 있다가 밟은 것을 찌른다(`hidden`) |
+| `wall` | 막힘(`blocks`, 반지름 `reach`), 부술 수 있다 |
+| `blade` | 둘레 모두를 한 번에 베고 바깥으로 민다(`knock`), 화면은 칼날이 돈다 |
+
+| 파일 | id | 이름 | act |
+| --- | --- | --- | --- |
+| 0 | `crossbow` | [당대] 쇠뇌탑 | shoot |
+| 1 | `brazier` | [당대] 불 화로 | aura |
+| 2 | `spikes` | [당대] 가시 함정 | trap |
+| 3 | `palisade` | [당대] 목책 | wall |
+| 4 | `manual_blade` | [당대] 수동 칼 터렛 (이름만 수동, 저절로 돈다) | blade |
+| 5 | `rune_pillar` | [과거] 룬 돌기둥 (번개를 쏜다) | shoot |
+| 6 | `dragon_maw` | [과거] 용숨 화구 | aura |
+| 7 | `bone_fence` | [과거] 거인 뼈 울타리 | wall |
+| 8 | `bronze_wheel` | [과거] 청동 칼 바퀴 | blade |
+| 9 | `rail_turret` | [미래] 레일 포탑 (멀리, 느리게, 세게) | shoot |
+| 10 | `tesla_coil` | [미래] 전류 코일 | aura |
+| 11 | `mine` | [미래] 압력 지뢰 | trap |
+| 12 | `laser_wall` | [미래] 레이저 장벽 | wall |
+| 13 | `cyber_blade` | [미래] 사이버 칼 터렛 | blade |
+
+## 3·4단계 팀 약속 (2026-11-30)
+
+- 터렛 모양: `TurretArt.build(id: StringName) -> Node3D` (scripts/lobby/turret_art.gd, 모양팀). 원점 = 바닥 가운데, 높이 +Y, 1칸 = 2m. 숨은 함정은 `TurretArt.set_shown(node, bool)`.
+- 터렛 효과: `TurretFx` (scripts/world/turret_fx.gd, 모양팀, Node3D). `shot(from: Vector3, to: Vector3, id)`, `aura(at: Vector3, reach_m: float, id)`, `stab(at: Vector3, id)`, `blade(node: Node3D, at: Vector3, reach_m: float, id)`(칼날 돌기), `wall_hit(at: Vector3, id)`, `broken(at: Vector3, id)`.
+- 자리 표시: `TurretArt.slot_marker() -> Node3D`(빈 자리, E 안내는 `Band`), 갤러리 `scripts/debug/shots/shot_turrets.gd`.
+- 무기 든 주민: `NpcModel`에 `arm(on: bool)`(창·방패를 쥔다, 모양팀). 약탈·방어 때만 켠다.
+- 변경 땅(4단계): 장면 `scenes/frontier/frontier.tscn`(`frontier.gd`, 기능팀), 자리·수치 `FrontierLayout`(scripts/frontier/frontier_layout.gd, 기능팀: 크기, 마을 입구, `SITES`, 무리, 재료), 땅·꾸밈 `FrontierBuilder`(scripts/frontier/frontier_builder.gd, 모양팀: `build(root: Node3D, layout) -> void`, 높이 `walk_height(cells: Vector2) -> float`), 남의 마을 짓기 `RaidVillage`(scripts/frontier/raid_village.gd, 모양팀: `build(profile: Dictionary) -> Node3D`, 원점 = 마을 칸 (0,0), 건물은 `BuildingData.plot`, 터렛은 `RaidLayout.SLOTS`에 TurretArt, 창고는 `RaidLayout.VAULT`, 멀리서 보이는 연기·불빛·깃발 `beacon` 노드 포함, 부서짐 `RaidVillage.set_broken(node, kind, id)`).
+- 마을 크기: 약탈 마을은 `RaidLayout.SIZE`(Vector2, 마을 칸). 변경 땅 안에서 그 자리에서 싸운다(장면을 바꾸지 않음): 마을 칸 = 변경 땅 칸 − 자리 원점. `RaidFight`는 `Grid.size` 대신 `RaidLayout.SIZE`로 가장자리를 본다.
+- 시험 마을: `LocalRaidBoard`에 가짜 마을 기록 셋(이름·건물·터렛·주민·창고)을 넣고, 방어자 영주는 가만히 선다(온라인 5단계에서 사람이 됨).
+
 ## 정하지 않은 것
 
 - 웹판은 GD-Sync 키가 없어서(GDD 2.14) 약탈 목록이 비어 있다. 습격 방어는 웹에서도 된다.
