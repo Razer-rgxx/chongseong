@@ -2437,12 +2437,3 @@ func raid_win(n: int) -> void:
 	raid_taken += maxi(0, n)
 	if n > 0:
 		raid_wins += 1
-
-
-## 습격(컴퓨터)에 졌다: 창고 몫의 raid_lose를 잃는다.
-func raid_defense_lost(rd: RaidData) -> int:
-	var n: int = int(float(raid_vault(rd)) * rd.raid_lose)
-	shards -= n
-	raid_lost += n
-	raid_news = "약탈자들이 창고를 털어 조각 %d개를 잃었다" % n
-	return n

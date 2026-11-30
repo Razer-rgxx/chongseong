@@ -17,6 +17,6 @@ extends Resource
 @export var power_per_tier: int = 60      ## 마을 단계마다 세기
 @export var power_per_vault: float = 0.2  ## 창고 조각마다 세기
 
-@export_group("습격(컴퓨터)")
-@export var raid_chance: float = 0.25     ## 판을 끝내고 마을에 돌아올 때 약탈자가 올 확률
-@export var raid_lose: float = 0.5        ## 지면 창고 몫에서 잃는 비율
+@export_group("실시간 약탈(2단계)")
+@export var call_time: float = 5.0        ## 방어자에게 알린 뒤 둘 다 들어가기까지(초)
+@export var raid_time: float = 150.0      ## 약탈 싸움 시간(초)

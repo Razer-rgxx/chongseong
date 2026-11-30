@@ -9,20 +9,24 @@
 - 언덕·들판·무덤·미래·과거에서 얻은 조각과 재료가 **마을 → 방어 → 약탈 → 다시 마을**로 한 줄에 이어진다.
 - 큰 목표: 내 마을을 단단하게 키우고, 더 센 마을을 턴다. 순위(약탈 세기)가 남는다.
 
-## 한 바퀴
+## 한 바퀴 (2026-11-30 고침: 실시간, 접속한 사람끼리)
 
-1. **터렛 놓기(마을).** 마을 둘레 정해진 자리(`RaidLayout.SLOTS`)에 가서 E → 터렛을 고른다. 값은 조각(+재료). 종류 넷(아래 표).
-2. **창고.** 조각의 일부가 "털릴 수 있는 몫"(`Meta.raid_vault()` = 조각 × `vault_share`, 최대 `vault_cap`)이다. 나머지는 안전하다.
-3. **올리기.** 마을에 들어서거나 터렛을 바꾸면 내 마을 기록(`RaidProfile`)을 GD-Sync 공개 문서 `raid/village`에 올리고, 약탈 세기 순위표 `raid_power`에 세기를 낸다.
-4. **약탈.** 마을 남쪽 길(언덕 길 반대) 끝 표지판 E → 약탈 지도 창: 내 세기 근처의 플레이어 몇을 고른다(방패 중인 마을은 빠짐). 고르면 그 사람의 마을 기록을 받아 **약탈 장면**에서 짓는다: 그 사람의 마을 단계만큼의 집, 그 사람의 터렛(움직이지 않는 적), 창고(부수면 털림).
-   - 터렛을 부순 비율 + 창고를 부쉈는지로 **약탈률**(0~100%)이 정해지고, 상대 창고 × 약탈률 × `loot_take`를 조각으로 받는다.
-   - 쓰러지면 받은 것 없이 마을로(조각은 안 잃는다).
-5. **털린 쪽.** 공격자가 약탈 기록 순위표 `raid_log`에 {대상, 가져간 조각, 시각}을 남긴다(공격자마다 마지막 한 건). 털린 사람은 다음에 마을에 들어설 때 `raid_log`를 훑어 자기 이름이 대상인 새 기록만 조각에서 빼고(`Meta.raid_seen`으로 한 번만), 소식으로 보여 주고, **방패**(`shield_hours`) 동안 약탈 목록에서 빠진다.
-6. **습격(컴퓨터).** 판을 끝내고 마을에 돌아올 때 `raid_chance` 확률로 약탈자 무리가 온다(시대 균열 방어전 `RiftRaid.Defense`의 물결을 그대로 쓴다). 내 터렛이 함께 싸운다. 지면 창고 몫의 `raid_lose`를 잃는다.
+> 사용자: "마을 생성은 플레이어 접속해 있을 때만, NPC들도 마을 습격을 막아 주는 거임, 조각과 마을이 부서지고, 습격은 이벤트가 아니라 사람들이 오는 거임." 방어자는 **직접 막으러 감(실시간)**.
+
+1. **터렛 놓기(마을).** 마을 둘레 정해진 자리(`RaidLayout.SLOTS`)에 가서 E → 터렛을 고른다. 값은 조각과 재료. 종류 넷(아래 표).
+2. **마을 열기.** 마을이나 들판에 있는 동안(언덕 판·결투·다른 약탈 중이 아닐 때) 내 마을이 GD-Sync 방으로 열린다(꼬리표 `raid`, 방 정보에 내 마을 기록 `RaidProfile`). 접속을 끊거나 다른 곳으로 가면 닫힌다. **접속한 사람의 마을만 약탈 지도에 뜬다.**
+3. **약탈 시작.** 마을 남쪽 길(언덕 길 반대) 끝 표지판 E → 약탈 지도 창: 열린 방 중 내 세기 근처 몇 곳(방패 중인 마을은 빠짐). 고르면 그 방에 들어간다.
+4. **방어자 부름.** 방어자에게 "누군가 마을을 털러 왔다"가 뜨고 `call_time`초 뒤 둘 다 **방어자의 마을**로 들어간다(방어자가 하던 일은 멈춘다, 저장은 그대로).
+5. **싸움(실시간, 결투의 락스텝).** 두 영주가 같은 규칙을 돈다(`Rules.start_raid`, 결투의 `lords`·`step_duel` 위에):
+   - 방어자 편: 방어자 영주, 터렛(`Turrets`, 공격자만 노린다), 무기 든 주민(`Guards`, 마을 주민 수만큼, 공격자에게 다가가 벤다).
+   - 공격자가 노릴 것: 창고(가운데)와 건물 표적(마을 건물마다 하나, 부술 수 있는 움직이지 않는 표적), 터렛.
+   - 끝: 공격자가 쓰러지면 **막음**. `raid_time`초가 지나면 그때까지 부순 만큼으로 끝. 창고를 부수면 바로 끝.
+6. **결과.** 약탈률(부순 터렛·건물·창고) × 방어자 창고 몫 × `loot_take`만큼 조각이 공격자에게 가고 방어자는 그만큼 잃는다. 부순 건물은 방어자 마을에서 **망가짐**(`Meta.rr_ruined`, 시대 균열과 같은 수리). 막으면 공격자는 아무것도 못 얻는다. 털린 방어자는 **방패**(`shield_hours`) 동안 방을 열어도 지도에 안 뜬다.
+   - 두 사람이 같은 결과를 본다(락스텝이라 같다). 각자 자기 Meta에 적는다. 도중에 나가면 나간 쪽이 진 것으로 본다(리그와 같게).
 
 ## 터렛 넷 (`data/turrets/*.tres`, `TurretData`)
 
-| id | 이름 | 내 마을에서(습격 때) | 남의 마을에서(약탈 때) |
+| id | 이름 | 방어자 편에서 |  |
 | --- | --- | --- | --- |
 | `crossbow` | 쇠뇌탑 | 사거리 안 가장 가까운 적을 쏜다 | 활잡이처럼 영주를 쏜다(움직이지 않음, 부술 수 있음) |
 | `brazier` | 불 화로 | 둘레의 적을 태운다(지속 피해) | 둘레에 들어온 영주를 태운다 |
@@ -33,19 +37,20 @@
 
 ## 규칙 쪽 (기능팀)
 
-- `Turrets`(scripts/core/turrets.gd, RefCounted, Rules 바깥): `Turrets.new(rules, defs, layout)`, 장면이 `rules.step()` 다음에 `step(dt)`. 내 마을 방어 모드만 쓴다(적을 `rules.hurt`로 때린다). 랜덤을 쓰지 않는다(가장 가까운 적, 같으면 id 작은 쪽).
-- 남의 마을의 터렛은 `Rules.spawn_pack`의 적(EnemyData `raid_crossbow`·`raid_brazier`·`raid_palisade`·`raid_vault`, `speed` 0)으로 세운다. 가시 함정은 `Turrets`의 약탈 모드가 영주 자리를 보고 `rules._hurt_lord`로 찌른다.
-- `RaidLoot`(scripts/core/raid_loot.gd, 정적): 창고 몫, 약탈률, 받는 조각, 털린 손해, 방패.
-- `Meta`: `raid_defs`(자리 → 터렛 id), `raid_seen`(적용한 털림 기록), `raid_shield_until`(유닉스 초), `raid_wins`·`raid_taken`(기록), `raid_news`.
-- 온라인: `RaidBoard`(인터페이스: `publish(profile)`, `find(power, n)`, `fetch(name)`, `report(target, taken)`, `inbox(me)`) — 시험용 `LocalRaidBoard`(메모리), 실제 `GdSyncRaidBoard`(문서 `raid/village` + 순위표 `raid_power`·`raid_log`). 키가 없으면 "GD-Sync 키가 없습니다".
-- 수치: `data/raid.tres`(`RaidData`): `vault_share` 0.2, `vault_cap` 400, `loot_take` 0.8, `shield_hours` 8, `raid_chance` 0.25, `raid_lose` 0.5, 찾는 세기 폭 등.
+- `Turrets`(scripts/core/turrets.gd): 장면이 rules.step 다음에 `step(dt)`. 1단계는 적을 때리는 모드였고, 2단계에서 **공격자 영주(그림자 적 `Enemy.seat`)만** 노리게 한다. 랜덤 없음.
+- `Guards`(새): 주민 방어병. 마을 주민 수(`Meta.residents`)만큼 방어자 편으로 서서 공격자에게 다가가 벤다. 수치는 `RaidData`.
+- 창고·건물 표적은 부술 수 있는 움직이지 않는 표적(`EnemyData` `raid_vault`·`raid_house`, speed 0). 공격자만 때릴 수 있다.
+- `RaidLoot`(정적): 창고 몫, 약탈률, 받는 조각, 세기, 방패. 2단계에서 약탈률에 건물 몫을 더한다.
+- `Meta`: `raid_defs`·`raid_seen`·`raid_shield_until`·`raid_wins`·`raid_taken`·`raid_lost`·`raid_news`. 결과는 `raid_win`(공격자)·`raid_lose`(방어자: 조각 + 망가짐).
+- 온라인: 방 열기·찾기·들어가기는 결투의 `GdSyncLink`를 넓힌 `RaidLink`(꼬리표 `raid`, 방 정보에 마을 기록). 싸움은 결투의 `Lockstep` 그대로. 시험은 `LoopLink`.
+- 수치: `data/raid.tres`(`RaidData`).
 
-## 만드는 순서
+## 만드는 순서 (2026-11-30 고침)
 
-1. [x] **규칙과 데이터**(2026-11-30): `TurretData`(data/turrets 넷)·`RaidData`(data/raid.tres)·`RaidLayout`(자리 8)·`Turrets`(방어 모드 + 약탈 모드의 가시 함정)·`RaidLoot`·Meta 칸(`raid_*`, `place_turret`·`remove_turret`·`raid_profile`·`apply_raids`·`raid_win`·`raid_defense_lost`)·`RaidBoard`/`LocalRaidBoard`·`tests/raid_tests.gd`.
-2. [ ] **내 마을 터렛**(모양팀 → 기능팀): 자리 표시·터렛 네 모양·쏘기/태우기 효과, 마을 E로 놓기·빼기 창, 습격(방어전 물결 + 내 터렛).
-3. [ ] **약탈 장면**: 남쪽 길 표지판·약탈 지도 창·남의 마을 짓기(단계·터렛·창고)·약탈률 줄·결과 창.
-4. [ ] **온라인 잇기**: `GdSyncRaidBoard`, 올리기·찾기·털림 받기·방패·소식. GD-Sync 관리 화면에서 순위표 `raid_power`·`raid_log`를 만들어야 한다(사용자).
+1. [x] **규칙과 데이터**(2026-11-30): 터렛 넷·`RaidData`·자리 8·`Turrets`·`RaidLoot`·Meta 칸·`RaidBoard`/`LocalRaidBoard`·테스트 35. (컴퓨터 습격 값은 뺐다. `RaidBoard`는 4단계에서 방 목록으로 바뀐다.)
+2. [ ] **약탈 싸움 규칙**: `Rules.start_raid`(결투 위: 두 영주 + 방어자 마을 막힘·터렛·주민 방어병·창고·건물 표적·시간), 끝 판정·약탈률·결과(`raid_win`·`raid_lose`), 락스텝 두 쪽이 같은지 테스트.
+3. [ ] **내 마을 터렛**(모양팀 → 기능팀): 자리 표시·터렛 네 모양·쏘기/태우기 효과, 마을 E로 놓기·빼기 창, 무기 든 주민 모양.
+4. [ ] **약탈 장면과 온라인**: 마을 열기(`RaidLink`)·남쪽 길 표지판·약탈 지도·방어자 부름 알림·약탈 장면(방어자 마을 짓기)·결과 창·망가짐. GD-Sync 쪽은 방 꼬리표만 쓰고 순위표는 세기 기록용(선택).
 
 ## 정하지 않은 것
 
