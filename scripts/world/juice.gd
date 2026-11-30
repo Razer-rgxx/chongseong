@@ -91,18 +91,20 @@ const RING_WIDTH: float = 0.07
 const RING_ALPHA: float = 0.32
 
 
-# ---- 9. 화면 집중(FocusFx, 2026-11-30): 가장자리 어둠이 조여 들고 집중선이 맞은 자리로 모인다 ----
-const FOCUS_MAX: float = 1.0                   ## 전체 세기 배수(0이면 끈다)
-const FOCUS_BIG: float = 0.45                  ## 큰 베기
-const FOCUS_BIG_TIME: float = 0.12             ## 꽉 찬 채 머무는 실제 초
-const FOCUS_FINISH: float = 0.75               ## 쓰러뜨림
-const FOCUS_FINISH_TIME: float = 0.22
-const FOCUS_SLOW: float = 1.0                  ## 마무리 슬로모션(밤·보스·무리·방을 끝낸 처치)
-const FOCUS_ATTACK: float = 8.0                ## 차오르는 빠르기(세기/초)
-const FOCUS_FADE: float = 0.35                 ## 풀리는 실제 초
-const FOCUS_FLICKER: float = 0.05              ## 집중선이 새로 흩어지는 간격(실제 초)
-const FOCUS_LINES: int = 96                    ## 집중선 칸 수
-const FOCUS_LINES_WEB: int = 64
+# ---- 11. 카메라 타격 반동(2026-11-30 사용자: "기울기 + 티는 안 나게 다가가는데 때리는 손맛"): camera_rig.impact ----
+## 용수철 꼭대기 값(power 1 = 큰 베기). W는 빠르기(클수록 빨리 들어갔다 빨리 돌아온다, 꼭대기까지 1/W초).
+const CAM_TILT_DEG: float = 2.4                ## 기울기(도), 맞은 쪽으로
+const CAM_TILT_W: float = 14.0                 ## 약 0.07초에 꼭대기, 0.35초쯤 제자리
+const CAM_TILT_MAX: float = 5.0
+const CAM_PUSH: float = 0.32                   ## 다가가기(m): 티 안 나게 작게, 대신 빠르게
+const CAM_PUSH_W: float = 20.0
+const CAM_PUSH_MAX: float = 0.8
+const CAM_PUSH_QUARTER: float = 2.5            ## 쿼터뷰는 멀어서 배로
+const CAM_JOLT: float = 0.09                   ## 맞은 쪽으로 밀리는 거리(m)
+const CAM_JOLT_W: float = 32.0
+const CAM_POWER_HIT: float = 0.35              ## 보통 타격
+const CAM_POWER_BIG: float = 1.0               ## 큰 베기
+const CAM_POWER_FINISH: float = 1.5            ## 쓰러뜨림
 
 
 static func web() -> bool:

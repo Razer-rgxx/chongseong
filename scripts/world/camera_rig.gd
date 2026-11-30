@@ -65,6 +65,14 @@ var _base_fov: float = 75.0
 var _pinch_now: float = 0.0
 var _pinch_hold: float = 0.0
 var _radial: float = 0.0
+## 타격 반동(2026-11-30, docs/hit_juice.md "11. 카메라 타격 반동"): 기울기(롤)·살짝 다가감·맞은 쪽으로 밀림.
+## 셋 다 임계 감쇠 용수철이라 확 들어갔다가 튕기지 않고 감속하며 돌아온다. 수치는 Juice.CAM_*.
+var _roll: float = 0.0
+var _roll_v: float = 0.0
+var _push: float = 0.0
+var _push_v: float = 0.0
+var _jolt: Vector3 = Vector3.ZERO
+var _jolt_v: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -125,17 +133,20 @@ func _process(delta: float) -> void:
 	_focus = _focus.lerp(target, 1.0 - exp(-maxf(follow_speed, follow_boost) * delta))
 	shake = maxf(0.0, shake - delta * shake_decay)
 	var sh: Vector3 = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.5, 0.5), _rng.randf_range(-1, 1)) * shake * shake_meters
+	_spring(delta)
 	if mode == Mode.THIRD:
 		var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 		var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 		var pivot: Vector3 = _focus + Vector3(0.0, look_height + ride_up * ride, 0.0) + right * shoulder
-		global_position = pivot + back * (third_distance * lerpf(1.0, ride_far, ride) / zoom) + sh * 0.4
-		look_at(pivot + sh * 0.4, Vector3.UP)
+		global_position = pivot + back * (third_distance * lerpf(1.0, ride_far, ride) / zoom - _push) + sh * 0.4 + _jolt
+		look_at(pivot + sh * 0.4 + _jolt * 0.5, Vector3.UP)
 	else:
 		var p: float = deg_to_rad(pitch_deg)
-		var off: Vector3 = Vector3(0.0, sin(p), cos(p)) * (distance * lerpf(1.0, ride_far, ride) / zoom)
-		global_position = _focus + off + sh
-		look_at(_focus + sh, Vector3.UP)
+		var off: Vector3 = Vector3(0.0, sin(p), cos(p)) * (distance * lerpf(1.0, ride_far, ride) / zoom - _push * Juice.CAM_PUSH_QUARTER)
+		global_position = _focus + off + sh + _jolt
+		look_at(_focus + sh + _jolt * 0.5, Vector3.UP)
+	if absf(_roll) > 0.0001:
+		rotate_object_local(Vector3(0, 0, 1), _roll)
 	fov_kick = maxf(0.0, fov_kick - delta * fov_kick_decay)
 	# 조임: 목표(fov_pinch)로 빠르게 들어가고(attack), 잠깐 머문 뒤(hold) 일정 속도로 돌아온다. 3인칭·쿼터뷰 같다.
 	if _pinch_hold > 0.0:
@@ -158,6 +169,41 @@ func _process(delta: float) -> void:
 func pinch(deg: float) -> void:
 	fov_pinch = maxf(fov_pinch, deg)
 	_pinch_hold = Juice.FOV_PINCH_HOLD
+
+
+## 타격 반동: dir = 맞은 쪽(영주 → 적, 월드), power 0~(작은 타격 CAM_POWER_HIT, 큰 베기 1, 쓰러뜨림 CAM_POWER_FINISH).
+## 화면 오른쪽에서 맞으면 오른쪽으로 기운다. 크기는 용수철의 꼭대기 값이 Juice 값 × power가 되게 맞춘다.
+func impact(dir: Vector3, power: float) -> void:
+	if power <= 0.0:
+		return
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	var side: float = signf(flat.dot(global_transform.basis.x))
+	if side == 0.0:
+		side = 1.0 if _rng.randf() < 0.5 else -1.0
+	var e: float = 2.718281828
+	_roll_v += -side * deg_to_rad(Juice.CAM_TILT_DEG) * power * Juice.CAM_TILT_W * e
+	_push_v += Juice.CAM_PUSH * power * Juice.CAM_PUSH_W * e
+	if flat.length_squared() > 0.0001:
+		_jolt_v += flat.normalized() * Juice.CAM_JOLT * power * Juice.CAM_JOLT_W * e
+
+
+## 임계 감쇠 용수철(작은 걸음으로 나눠 안정하게). 너무 쌓이지 않게 자른다.
+func _spring(delta: float) -> void:
+	var steps: int = maxi(1, ceili(delta / 0.004))
+	var h: float = delta / steps
+	var wr: float = Juice.CAM_TILT_W
+	var wp: float = Juice.CAM_PUSH_W
+	var wj: float = Juice.CAM_JOLT_W
+	for i in steps:
+		_roll_v += (-wr * wr * _roll - 2.0 * wr * _roll_v) * h
+		_roll += _roll_v * h
+		_push_v += (-wp * wp * _push - 2.0 * wp * _push_v) * h
+		_push += _push_v * h
+		_jolt_v += (-wj * wj * _jolt - 2.0 * wj * _jolt_v) * h
+		_jolt += _jolt_v * h
+	_roll = clampf(_roll, -deg_to_rad(Juice.CAM_TILT_MAX), deg_to_rad(Juice.CAM_TILT_MAX))
+	_push = clampf(_push, -0.2, Juice.CAM_PUSH_MAX)
+	_jolt = _jolt.limit_length(Juice.CAM_JOLT * 2.5)
 
 
 func kick(deg: float) -> void:

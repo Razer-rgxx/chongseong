@@ -223,7 +223,7 @@ func _ready() -> void:
 	rules.lord_hurt.connect(_on_lord_hurt)
 	rules.enemy_hit.connect(_on_enemy_hit)
 	rules.enemy_died.connect(_on_enemy_died)
-	FocusFx.watch(rules, self)   # 쓰러뜨리면 화면 집중
+	rules.enemy_died.connect(func(e: Enemy) -> void: HitFx.kill_impact(_camera, rules, e))   # 쓰러뜨리면 카메라 반동
 	rules.elite_spawned.connect(func(e: Enemy) -> void: _hud.toast("정예를 쓰러뜨리면 공짜 뽑기"))
 	rules.altar_opened.connect(_on_altar_opened)
 	rules.altar_used.connect(_on_altar_used)

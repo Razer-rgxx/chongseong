@@ -182,7 +182,7 @@ func _ready() -> void:
 	_enemy_fx.setup(rules, _enemy_parts)
 	rules.enemy_hit.connect(_on_dummy_hit)
 	rules.enemy_died.connect(_on_enemy_died)
-	FocusFx.watch(rules, self)   # 쓰러뜨리면 화면 집중
+	rules.enemy_died.connect(func(e: Enemy) -> void: HitFx.kill_impact(_camera, rules, e))   # 쓰러뜨리면 카메라 반동
 	rules.lord_hurt.connect(_on_lord_hurt)
 	rules.run_ended.connect(_on_defense_lost)
 	rules.lord_swung.connect(func(big: bool) -> void: _sfx.play(&"swish_big" if big else &"swish", _lord.position, -4.0))

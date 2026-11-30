@@ -14,7 +14,6 @@ static func hit(tree: SceneTree, scale: float, secs: float) -> void:
 	_token += 1
 	var mine: int = _token
 	Engine.time_scale = clampf(scale, 0.05, 1.0)
-	FocusFx.pulse(tree, Juice.FOCUS_SLOW, secs + 0.15)   # 마무리: 가장 센 화면 집중(자리는 방금 맞은 곳 그대로)
 	tree.create_timer(secs, true, false, true).timeout.connect(func() -> void:
 		if mine != _token:
 			return

@@ -32,6 +32,9 @@ static func make(parent: Node) -> PathMap:
 	var m := PathMap.new()
 	m.color = Color(0.0, 0.0, 0.0, 0.72)
 	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var blur := ShaderMaterial.new()   # 뒤 화면을 흐리고 어둡게(2026-11-30, 고르기 창과 같은 판)
+	blur.shader = preload("res://assets/ui/blur_dim.gdshader")
+	m.material = blur
 	parent.add_child(m)
 	m._build()
 	return m

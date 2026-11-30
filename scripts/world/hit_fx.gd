@@ -141,9 +141,19 @@ func struck(e: Enemy, chest: Vector3, dir: Vector3, big: bool, camera: Node) -> 
 			camera.call("pinch", Juice.FOV_PINCH_FINISH)
 		elif big:
 			camera.call("pinch", Juice.FOV_PINCH_BIG)
-	# 화면 집중: 큰 베기는 맞은 자리로 약하게(쓰러뜨림은 FocusFx.watch가 세게)
-	if big and e.hp > 0.0:
-		FocusFx.pulse(get_tree(), Juice.FOCUS_BIG, Juice.FOCUS_BIG_TIME, FocusFx.screen_of(get_viewport(), chest))
+	if camera != null and camera.has_method("impact") and e.hp > 0.0:   # 쓰러뜨림은 kill_impact가 따로
+		camera.call("impact", dir, Juice.CAM_POWER_BIG if big else Juice.CAM_POWER_HIT)
+
+
+## 쓰러뜨린 순간: 가장 센 카메라 반동과 화각 조임(장면이 rules.enemy_died에 잇는다, 허수아비 빼고).
+static func kill_impact(camera: Node, rules: Rules, e: Enemy) -> void:
+	if camera == null or not is_instance_valid(camera) or e == null or (e.data and e.data.still):
+		return
+	var d: Vector2 = e.pos - rules.lord.pos
+	if camera.has_method("impact"):
+		camera.call("impact", Vector3(d.x, 0.0, d.y), Juice.CAM_POWER_FINISH)
+	if camera.has_method("pinch"):
+		camera.call("pinch", Juice.FOV_PINCH_FINISH)
 
 
 ## 짧은 주황 불꽃과 작은 쇳조각(칼과 쇠가 부딪힐 때, 갑옷 타격).
