@@ -200,6 +200,7 @@ LOADER = """const exe = GODOT_CONFIG['executable'];
 			show(0.98);
 			return engine.preloadFile(res[1].buffer, 'index.pck');  // 배열 그대로 넘기면 fileSizes 키로 문자열이 되어 터진다
 		}).then(function () {
+			pack = null;   // 엔진이 제 메모리로 복사했다: 로더 쪽 사본(약 500MB)을 놓아 램이 적은 기기(웨일북)에서 숨 쉴 틈을 준다
 			return engine.start({ 'args': ['--main-pack', 'index.pck'] });
 		}).then(() => {
 			show(1);
