@@ -20,3 +20,16 @@ extends Resource
 @export_group("실시간 약탈(2단계)")
 @export var call_time: float = 5.0        ## 방어자에게 알린 뒤 둘 다 들어가기까지(초)
 @export var raid_time: float = 150.0      ## 약탈 싸움 시간(초)
+@export var vault_hp: float = 400.0       ## 창고 체력
+@export var house_hp: float = 220.0       ## 건물 표적 체력
+@export var respawn_time: float = 4.0     ## 방어자가 쓰러진 뒤 창고 옆에서 다시 일어서기까지(초)
+@export var target_radius: float = 1.2    ## 표적 몸 반지름(칸)
+
+@export_group("주민 방어병")
+@export var guard_max: int = 6            ## 마을 주민 중 나서는 수의 최대
+@export var guard_hp: float = 70.0
+@export var guard_speed: float = 3.2      ## 칸/초
+@export var guard_damage: float = 7.0
+@export var guard_interval: float = 1.1
+@export var guard_reach: float = 1.3      ## 칸
+@export var guard_radius: float = 0.45

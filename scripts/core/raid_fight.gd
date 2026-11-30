@@ -1,0 +1,228 @@
+class_name RaidFight
+extends RefCounted
+## 실시간 마을 약탈 싸움(docs/village_raid.md 2단계). Rules의 1대1 결투 위에 얹는다:
+## 자리 0 = 방어자(방장, 제 마을), 자리 1 = 공격자. 두 쪽 컴퓨터가 같은 입력으로 같은 결과를 내야 하므로 랜덤을 쓰지 않는다.
+## - 공격자가 부술 것(공격자 자리의 맞힐 것에 더한다): 창고·건물·터렛·주민 방어병. 모두 Rules의 적(Enemy)이라 Moves가 그대로 맞힌다.
+## - 공격자를 때리는 것: 방어자 영주(결투 그대로), 터렛(쇠뇌·화로·함정), 주민 방어병(다가와 벤다).
+## - 방어자가 쓰러지면 respawn_time 뒤 창고 옆에서 다시 일어선다. 공격자가 쓰러지면 막은 것, 창고가 부서지면 털린 것, 시간이 다 되면 부순 만큼.
+## 틱마다: rules.step_duel(방어자 입력, 공격자 입력) 다음에 step(dt).
+
+const DEF: int = 0
+const ATT: int = 1
+
+signal turret_fired(t: Dictionary)          ## 터렛이 쐈다·태웠다·찔렀다(화면)
+signal guard_struck(g: Dictionary)          ## 주민 방어병이 벴다
+signal target_broken(kind: StringName, id: StringName)   ## 부서졌다: vault·house·turret·guard
+signal defender_down()
+signal defender_up()
+signal over(result: Dictionary)
+
+var rules: Rules
+var d: GameData
+var profile: Dictionary
+var left: float = 0.0
+var done: bool = false
+var result: Dictionary = {}
+var vault: Enemy = null
+var houses: Array[Dictionary] = []     ## {id, e}
+var turrets: Array[Dictionary] = []    ## {slot, kind, pos, cd, shown, e}
+var guards: Array[Dictionary] = []     ## {i, e, cd}
+var _down_t: float = -1.0
+
+
+## profile: 방어자 마을 기록(RaidProfile: defs·built·residents·vault·name).
+func _init(p_rules: Rules, p_d: GameData, p_profile: Dictionary) -> void:
+	rules = p_rules
+	d = p_d
+	profile = p_profile
+
+
+## 결투를 열고 방어자 마을을 세운다. Grid.size는 마을 크기로 둔다.
+func start(sword_def: Sword, sword_att: Sword) -> void:
+	var R: RaidData = d.raid
+	rules.start_duel(sword_def, sword_att)
+	rules.raid = self
+	left = R.raid_time
+	# 자리: 방어자는 창고 옆, 공격자는 남쪽 길 끝
+	_place(DEF, RaidLayout.VAULT + Vector2(-2.0, 1.5), -PI / 2.0)
+	_place(ATT, RaidLayout.ENTRY, -PI / 2.0)
+	var foes: Array[Enemy] = rules._seats[ATT].foes
+	vault = _target(&"vault", RaidLayout.VAULT, R.vault_hp)
+	foes.append(vault)
+	var built: Array = profile.get("built", [])
+	var by_id: Dictionary = {}
+	for b in d.buildings:
+		by_id[String(b.id)] = b
+	var ids: Array = built.duplicate()
+	ids.sort()
+	for bid in ids:
+		var bd: BuildingData = by_id.get(str(bid))
+		if bd == null:
+			continue
+		var e := _target(&"house", bd.plot, R.house_hp)
+		houses.append({"id": StringName(str(bid)), "e": e})
+		foes.append(e)
+	var defs: Dictionary = profile.get("defs", {})
+	var slots: Array = defs.keys()
+	slots.sort_custom(func(a: Variant, b: Variant) -> bool: return int(str(a)) < int(str(b)))
+	for k in slots:
+		var i: int = int(str(k))
+		var kind := StringName(str(defs[k]))
+		var td: TurretData = d.turrets.get(kind)
+		if td == null or not RaidLayout.slot_ok(i):
+			continue
+		var e := _target(&"turret", RaidLayout.SLOTS[i], td.hp)
+		turrets.append({"slot": i, "kind": kind, "pos": RaidLayout.SLOTS[i], "cd": 0.0, "shown": not td.hidden, "e": e})
+		foes.append(e)
+	var n: int = mini(int(profile.get("residents", 0)), R.guard_max)
+	for i in n:
+		var at: Vector2 = RaidLayout.VAULT + Vector2(-3.0 + 1.5 * float(i % 4), 2.5 + float(i / 4))
+		var e := _target(&"guard", at, R.guard_hp)
+		e.radius = R.guard_radius
+		guards.append({"i": i, "e": e, "cd": 0.0})
+		foes.append(e)
+
+
+func _place(seat: int, at: Vector2, face: float) -> void:
+	var L: LordState = rules.lords[seat]
+	L.pos = at
+	L.prev_pos = at
+	L.face = face
+	rules._sync_proxy(seat)
+
+
+## 부술 수 있는 표적 하나(움직이지 않는 Rules 적. 주민 방어병은 RaidFight가 옮긴다).
+func _target(kind: StringName, at: Vector2, hp: float) -> Enemy:
+	var e := Enemy.new()
+	e.id = rules._new_id()
+	e.data = EnemyData.new()
+	e.data.id = StringName("raid_" + String(kind))
+	e.data.still = kind != &"guard"
+	e.radius = d.raid.target_radius
+	e.max_hp = hp
+	e.hp = hp
+	e.pos = at
+	e.prev_pos = at
+	return e
+
+
+func _attacker() -> LordState:
+	return rules.lords[ATT]
+
+
+## 터렛·주민 방어병이 공격자를 때린다(결투의 맞음 규칙 그대로: 구르기·맞은 뒤 무적·반격 자세).
+func _hit_attacker(damage: float, _from: Vector2) -> void:
+	rules._duel_hurt(ATT, damage, Vector2.ZERO, false)
+
+
+## 한 틱(rules.step_duel 다음).
+func step(dt: float) -> void:
+	if done or rules.duel_phase != Rules.DUEL_FIGHT:
+		return
+	var R: RaidData = d.raid
+	left -= dt
+	for g in guards:
+		(g.e as Enemy).prev_pos = (g.e as Enemy).pos
+	_step_turrets(dt)
+	_step_guards(dt, R)
+	_step_defender(dt, R)
+	if _attacker().hp <= 0.0:
+		_finish(false)
+	elif vault.dead:
+		_finish(true)
+	elif left <= 0.0:
+		_finish(true)
+
+
+func _step_turrets(dt: float) -> void:
+	var A: LordState = _attacker()
+	for t in turrets:
+		if (t.e as Enemy).dead:
+			continue
+		t.cd = maxf(0.0, float(t.cd) - dt)
+		if float(t.cd) > 0.0:
+			continue
+		var td: TurretData = d.turrets[t.kind]
+		if td.damage <= 0.0 or td.blocks:
+			continue
+		if (t.pos as Vector2).distance_to(A.pos) > td.reach:
+			continue
+		_hit_attacker(td.damage, t.pos)
+		t.cd = td.interval
+		t.shown = true
+		turret_fired.emit(t)
+
+
+func _step_guards(dt: float, R: RaidData) -> void:
+	var A: LordState = _attacker()
+	for g in guards:
+		var e: Enemy = g.e
+		if e.dead:
+			continue
+		g.cd = maxf(0.0, float(g.cd) - dt)
+		var to: Vector2 = A.pos - e.pos
+		var dist: float = to.length()
+		if dist > R.guard_reach:
+			e.pos = rules._clamp_cells(e.pos + to / dist * minf(dist - R.guard_reach * 0.8, R.guard_speed * dt))
+			e.face = to / dist
+		elif float(g.cd) <= 0.0:
+			_hit_attacker(R.guard_damage, e.pos)
+			g.cd = R.guard_interval
+			guard_struck.emit(g)
+
+
+func _step_defender(dt: float, R: RaidData) -> void:
+	var D: LordState = rules.lords[DEF]
+	if _down_t < 0.0:
+		if D.hp <= 0.0:
+			_down_t = R.respawn_time
+			defender_down.emit()
+		return
+	_down_t -= dt
+	if _down_t <= 0.0:
+		_down_t = -1.0
+		D.hp = d.duel.hp
+		D.invuln = 1.5
+		_place(DEF, RaidLayout.VAULT + Vector2(-2.0, 1.5), -PI / 2.0)
+		defender_up.emit()
+
+
+## 부순 것 셈.
+func broken() -> Dictionary:
+	var hs: Array = []
+	for h in houses:
+		if (h.e as Enemy).dead:
+			hs.append(h.id)
+	var tb: int = 0
+	for t in turrets:
+		if (t.e as Enemy).dead:
+			tb += 1
+	return {"houses": hs, "turrets": tb, "vault": vault.dead}
+
+
+## 끝: robbed가 false면 막은 것(약탈률 0).
+func _finish(robbed: bool) -> void:
+	done = true
+	var b: Dictionary = broken()
+	var total: int = houses.size() + turrets.size()
+	var got: int = int(b.turrets) + (b.houses as Array).size()
+	var rate: float = RaidLoot.rate(total, got, bool(b.vault), d.raid) if robbed else 0.0
+	var vault_n: int = int(profile.get("vault", 0))
+	result = {"defended": not robbed, "rate": rate, "taken": RaidLoot.taken(vault_n, rate, d.raid) if robbed else 0,
+		"houses": (b.houses as Array) if robbed else [], "turrets": int(b.turrets), "vault": bool(b.vault),
+		"defender": str(profile.get("name", "")), "time": d.raid.raid_time - left}
+	rules.phase = Rules.Phase.OVER
+	rules.duel_phase = Rules.DUEL_DONE
+	over.emit(result)
+
+
+## state_hash에 더할 것(락스텝 두 쪽이 같은지).
+func hash_parts() -> Array:
+	var p: Array = [snappedf(left, 0.001), done, _down_t, vault.hp]
+	for h in houses:
+		p.append((h.e as Enemy).hp)
+	for t in turrets:
+		p.append_array([(t.e as Enemy).hp, t.cd, t.shown])
+	for g in guards:
+		p.append_array([(g.e as Enemy).pos, (g.e as Enemy).hp, g.cd])
+	return p

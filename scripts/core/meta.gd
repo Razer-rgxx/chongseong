@@ -2405,7 +2405,9 @@ func raid_vault(rd: RaidData) -> int:
 func raid_profile(d: GameData, name: String) -> Dictionary:
 	var v: int = raid_vault(d.raid)
 	var t: int = village_tier(d)
-	return {"name": name, "tier": t, "defs": raid_defs.duplicate(), "vault": v, "power": RaidLoot.power(t, raid_defs, v, d.turrets, d.raid), "shield_until": raid_shield_until}
+	var b: Array = built.keys().map(func(k: Variant) -> String: return String(k))
+	b.sort()
+	return {"name": name, "tier": t, "defs": raid_defs.duplicate(), "vault": v, "power": RaidLoot.power(t, raid_defs, v, d.turrets, d.raid), "shield_until": raid_shield_until, "built": b, "residents": residents.size()}
 
 
 ## 털린 기록을 받아 조각에서 뺀다(같은 기록은 한 번만). 뺀 조각 합을 돌려준다.
@@ -2429,6 +2431,24 @@ func apply_raids(entries: Array, me: String, rd: RaidData) -> int:
 	while raid_seen.size() > 200:
 		raid_seen.pop_front()
 	return lost_now
+
+
+## 실시간 약탈에서 털렸다(방어자 쪽, RaidFight.result): 조각을 잃고(창고 몫까지) 부서진 건물은 망가진다(시대 균열과 같은 수리).
+## now: 방패가 시작되는 때(유닉스 초). 잃은 조각을 돌려준다.
+func raid_lose(result: Dictionary, rd: RaidData, attacker: String, now: int) -> int:
+	if bool(result.get("defended", true)):
+		raid_news = "%s의 약탈을 막아 냈다" % attacker
+		return 0
+	var n: int = mini(int(result.get("taken", 0)), raid_vault(rd))
+	shards -= n
+	raid_lost += n
+	var hs: Array = result.get("houses", [])
+	for h in hs:
+		if built.has(StringName(str(h))):
+			rr_ruined[StringName(str(h))] = true
+	raid_shield_until = maxi(raid_shield_until, now + roundi(rd.shield_hours * 3600.0))
+	raid_news = "%s이(가) 마을을 털어 조각 %d개를 가져가고 건물 %d채를 부쉈다" % [attacker, n, hs.size()]
+	return n
 
 
 ## 약탈을 마쳤다: 받은 조각을 더한다.

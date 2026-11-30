@@ -246,6 +246,8 @@ var horse_unlocked: bool = true
 var horse := Horse.new()
 ## 1대1 결투(21단계, docs/duel.md). 켜면 낮밤·뽑기·적이 없고 영주 둘이 서로 벤다. 각인과 고유 능력은 듣지 않는다(Powers.off).
 var duel: bool = false
+## 마을 약탈(docs/village_raid.md): RaidFight가 결투 위에 얹힌다. 있으면 결투식 판 끝내기를 건너뛰고(RaidFight가 정한다) state_hash에 약탈 상태를 더한다.
+var raid: Object = null
 var duel_phase: int = DUEL_READY
 ## 이 단계에 남은 시간(시작 전, 판 사이)과 이 판에 남은 시간(초).
 var duel_timer: float = 0.0
@@ -3247,6 +3249,8 @@ func state_hash() -> int:
 			parts.append_array([q.pos, q.hp, q.face, q.cooldown, q.invuln, q.push, q.dash, q.hook, q.move, q.combo, q.parry, q.move_lock, q.swing, q.dash_cooldown, q.hook_cooldown, st.slots[0].data.id if st.slots[0] else -1, st.moves.events.size(), st.powers.dash_charges])
 			for p in st.projectiles:
 				parts.append(p.pos)
+		if raid != null and raid.has_method("hash_parts"):
+			parts.append_array(raid.call("hash_parts"))
 	return hash(str(parts))
 
 
@@ -3470,6 +3474,8 @@ func _duel_hurt(j: int, damage: float, knock: Vector2, big: bool) -> void:
 
 ## 싸움 중 매 틱: 쓰러진 쪽이 있거나 시간이 다 되면 판이 끝난다.
 func _check_round_end() -> void:
+	if raid != null:
+		return
 	var D := data.duel
 	var dead_a: bool = lords[0].hp <= 0.0
 	var dead_b: bool = lords[1].hp <= 0.0

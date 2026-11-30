@@ -20,6 +20,14 @@ func _all() -> void:
 	_loot()
 	_board()
 	_save()
+	_fight_setup()
+	_fight_turret_guard()
+	_fight_robbed()
+	_fight_defended()
+	_fight_respawn()
+	_fight_lockstep()
+	_fight_swing()
+	_lose_meta()
 
 
 func _rules(seed_value: int = 1) -> Rules:
@@ -172,3 +180,192 @@ func _save() -> void:
 	var old := Meta.new()
 	old.from_dict({"shards": 10})
 	check.call(old.raid_defs.is_empty() and old.raid_shield_until == 0, "약탈: 옛 저장은 빈 값")
+
+
+# ---------------------------------------------------------------- 2단계: 실시간 약탈 싸움(RaidFight)
+
+func _sword() -> Sword:
+	var sw := Sword.new(d.sword_by_name("녹슨 장검"), d)
+	var p := PatternData.new()
+	p.moves = PackedStringArray(["sweep"])
+	sw.pattern = p
+	return sw
+
+
+func _profile(defs: Dictionary = {0: "crossbow", 6: "spikes"}, residents: int = 3) -> Dictionary:
+	return {"name": "방어자", "defs": defs, "built": [String(d.buildings[0].id), String(d.buildings[1].id)], "residents": residents, "vault": 200}
+
+
+## 싸움 단계까지 넘긴 약탈.
+func _fight(seed_value: int = 1, prof: Dictionary = {}) -> RaidFight:
+	Grid.size = Vector2i(50, 22)
+	var r := Rules.new(d, seed_value)
+	var f := RaidFight.new(r, d, prof if not prof.is_empty() else _profile())
+	f.start(_sword(), _sword())
+	for t in 400:
+		if r.duel_phase == Rules.DUEL_FIGHT:
+			break
+		r.step_duel(null, null)
+		f.step(r.dt)
+	return f
+
+
+func _fight_setup() -> void:
+	var f := _fight()
+	var foes: Array[Enemy] = f.rules._seats[RaidFight.ATT].foes
+	check.call(f.vault != null and f.houses.size() == 2 and f.turrets.size() == 2 and f.guards.size() == 3, "약탈 싸움: 창고·건물 둘·터렛 둘·주민 방어병 셋")
+	check.call(foes.has(f.vault) and foes.has(f.houses[0].e) and foes.has(f.turrets[0].e) and foes.has(f.guards[0].e), "약탈 싸움: 공격자는 창고·건물·터렛·방어병을 때릴 수 있다")
+	check.call(not f.rules._seats[RaidFight.DEF].foes.has(f.vault), "약탈 싸움: 방어자는 제 마을을 못 때린다")
+	check.call(f.rules.duel_phase == Rules.DUEL_FIGHT and f.rules.lords[RaidFight.ATT].pos == RaidLayout.ENTRY, "약탈 싸움: 공격자는 남쪽 길 끝에서 시작")
+	var many := _fight(2, _profile({}, 20))
+	check.call(many.guards.size() == d.raid.guard_max, "약탈 싸움: 방어병은 최대 수까지")
+	Grid.size = Vector2i(34, 22)
+
+
+func _fight_turret_guard() -> void:
+	var f := _fight(3)
+	var r: Rules = f.rules
+	var A: LordState = r.lords[RaidFight.ATT]
+	var shots: Array = [0]
+	f.turret_fired.connect(func(_t: Dictionary) -> void: shots[0] += 1)
+	A.pos = RaidLayout.SLOTS[0] + Vector2(2, 0)
+	A.invuln = 0.0
+	var hp0: float = A.hp
+	r.step_duel(null, null)
+	f.step(r.dt)
+	check.call(shots[0] == 1 and A.hp < hp0, "약탈 싸움: 쇠뇌탑이 공격자를 쏜다")
+	# 방어병이 다가온다
+	var g: Enemy = f.guards[0].e
+	var d0: float = g.pos.distance_to(A.pos)
+	for i in 10:
+		r.step_duel(null, null)
+		f.step(r.dt)
+	check.call(g.pos.distance_to(A.pos) < d0, "약탈 싸움: 주민 방어병이 공격자에게 다가간다")
+	# 부서진 터렛은 안 쏜다
+	(f.turrets[0].e as Enemy).dead = true
+	shots[0] = 0
+	A.invuln = 0.0
+	for i in 60:
+		A.pos = RaidLayout.SLOTS[0] + Vector2(2, 0)
+		r.step_duel(null, null)
+		f.step(r.dt)
+	check.call(shots[0] == 0, "약탈 싸움: 부서진 터렛은 멈춘다")
+	Grid.size = Vector2i(34, 22)
+
+
+func _fight_robbed() -> void:
+	var f := _fight(4)
+	var r: Rules = f.rules
+	var res: Array = []
+	f.over.connect(func(x: Dictionary) -> void: res.append(x))
+	r.hurt(f.turrets[0].e, 99999.0, Vector2.ZERO, false)
+	r.hurt(f.houses[0].e, 99999.0, Vector2.ZERO, false)
+	r.hurt(f.vault, 99999.0, Vector2.ZERO, false)
+	r.step_duel(null, null)
+	f.step(r.dt)
+	check.call(res.size() == 1 and not res[0].defended and res[0].vault and res[0].houses == [f.houses[0].id], "약탈 싸움: 창고가 부서지면 털린 채 끝난다")
+	var want: float = RaidLoot.rate(4, 2, true, d.raid)
+	check.call(is_equal_approx(res[0].rate, want) and res[0].taken == RaidLoot.taken(200, want, d.raid) and res[0].taken > 0, "약탈 싸움: 부순 만큼 약탈률·받는 조각")
+	check.call(r.phase == Rules.Phase.OVER and f.done, "약탈 싸움: 끝나면 판이 멈춘다")
+	# 시간이 다 되면 부순 만큼
+	var t := _fight(5)
+	var tr: Array = []
+	t.over.connect(func(x: Dictionary) -> void: tr.append(x))
+	t.rules.hurt(t.houses[1].e, 99999.0, Vector2.ZERO, false)
+	t.left = t.rules.dt * 0.5
+	t.rules.step_duel(null, null)
+	t.step(t.rules.dt)
+	check.call(tr.size() == 1 and not tr[0].defended and not tr[0].vault and is_equal_approx(tr[0].rate, RaidLoot.rate(4, 1, false, d.raid)), "약탈 싸움: 시간이 다 되면 그때까지 부순 만큼")
+	Grid.size = Vector2i(34, 22)
+
+
+func _fight_defended() -> void:
+	var f := _fight(6)
+	var res: Array = []
+	f.over.connect(func(x: Dictionary) -> void: res.append(x))
+	f.rules.hurt(f.houses[0].e, 99999.0, Vector2.ZERO, false)
+	f.rules.lords[RaidFight.ATT].hp = 0.0
+	f.rules.step_duel(null, null)
+	f.step(f.rules.dt)
+	check.call(res.size() == 1 and res[0].defended and res[0].taken == 0 and (res[0].houses as Array).is_empty(), "약탈 싸움: 공격자가 쓰러지면 막은 것(건물도 안 부서짐)")
+	Grid.size = Vector2i(34, 22)
+
+
+func _fight_respawn() -> void:
+	var f := _fight(7)
+	var r: Rules = f.rules
+	var ups: Array = [0, 0]
+	f.defender_down.connect(func() -> void: ups[0] += 1)
+	f.defender_up.connect(func() -> void: ups[1] += 1)
+	r.lords[RaidFight.DEF].hp = 0.0
+	r.step_duel(null, null)
+	f.step(r.dt)
+	check.call(ups[0] == 1 and not f.done and r.duel_phase == Rules.DUEL_FIGHT, "약탈 싸움: 방어자가 쓰러져도 판은 계속(결투식 판 끝내기 없음)")
+	for i in int(d.raid.respawn_time / r.dt) + 3:
+		r.step_duel(null, null)
+		f.step(r.dt)
+	check.call(ups[1] == 1 and r.lords[RaidFight.DEF].hp == d.duel.hp, "약탈 싸움: 방어자는 잠시 뒤 창고 옆에서 다시 일어선다")
+	Grid.size = Vector2i(34, 22)
+
+
+## 두 컴퓨터(같은 시드, 같은 입력)가 같은 판을 본다.
+func _fight_lockstep() -> void:
+	var a := _fight(9)
+	var b := _fight(9)
+	for i in 240:
+		var ia := LordInput.new()
+		var ib := LordInput.new()
+		ia.move = Vector2(0, -1) if i < 60 else Vector2.ZERO
+		ia.attack = i % 15 == 0
+		ib.move = Vector2(0.3, -1).normalized()
+		ib.attack = i % 9 == 0
+		ib.aim_valid = true
+		ib.aim = RaidLayout.VAULT
+		a.rules.step_duel(ia, ib)
+		a.step(a.rules.dt)
+		b.rules.step_duel(ia, ib)
+		b.step(b.rules.dt)
+	check.call(a.rules.state_hash() == b.rules.state_hash(), "약탈 싸움: 같은 입력이면 두 쪽이 같다(락스텝)")
+	var c := _fight(9)
+	for i in 240:
+		var ib := LordInput.new()
+		ib.move = Vector2(1, 0)
+		c.rules.step_duel(null, ib)
+		c.step(c.rules.dt)
+	check.call(c.rules.state_hash() != a.rules.state_hash(), "약탈 싸움: 입력이 다르면 다르다(약탈 상태가 해시에 든다)")
+	Grid.size = Vector2i(34, 22)
+
+
+func _lose_meta() -> void:
+	var m := Meta.new()
+	m.shards = 1000
+	var bid: StringName = d.buildings[0].id
+	m.built[bid] = true
+	var lost: int = m.raid_lose({"defended": false, "taken": 50, "houses": [String(bid), "없는건물"]}, d.raid, "도둑", 5000)
+	check.call(lost == 50 and m.shards == 950 and m.rr_ruined.has(bid) and m.rr_ruined.size() == 1, "약탈 결과: 방어자는 조각을 잃고 부서진 건물이 망가진다")
+	check.call(m.raid_shield_until == 5000 + roundi(d.raid.shield_hours * 3600.0) and m.raid_news != "", "약탈 결과: 방패와 소식")
+	var m2 := Meta.new()
+	m2.shards = 1000
+	check.call(m2.raid_lose({"defended": true}, d.raid, "도둑", 5000) == 0 and m2.shards == 1000, "약탈 결과: 막으면 잃지 않는다")
+	var p: Dictionary = m.raid_profile(d, "나")
+	check.call((p.built as Array).has(String(bid)) and int(p.residents) == 0, "약탈 결과: 마을 기록에 건물·주민 수")
+
+
+## 공격자가 진짜로 휘둘러 창고를 때린다(Moves가 공격자 자리의 맞힐 것에서 찾는다).
+func _fight_swing() -> void:
+	var f := _fight(10, _profile({}, 0))
+	var r: Rules = f.rules
+	var A: LordState = r.lords[RaidFight.ATT]
+	A.pos = RaidLayout.VAULT + Vector2(0, 1.6)
+	A.prev_pos = A.pos
+	r.lords[RaidFight.DEF].pos = RaidLayout.VAULT + Vector2(-12, 0)
+	var hp0: float = f.vault.hp
+	for i in 60:
+		var ib := LordInput.new()
+		ib.attack = true
+		ib.aim_valid = true
+		ib.aim = RaidLayout.VAULT
+		r.step_duel(null, ib)
+		f.step(r.dt)
+	check.call(f.vault.hp < hp0, "약탈 싸움: 공격자가 휘두르면 창고가 깎인다(%.0f → %.0f)" % [hp0, f.vault.hp])
+	Grid.size = Vector2i(34, 22)
