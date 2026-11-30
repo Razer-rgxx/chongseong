@@ -141,6 +141,9 @@ func struck(e: Enemy, chest: Vector3, dir: Vector3, big: bool, camera: Node) -> 
 			camera.call("pinch", Juice.FOV_PINCH_FINISH)
 		elif big:
 			camera.call("pinch", Juice.FOV_PINCH_BIG)
+	# 화면 집중: 큰 베기는 맞은 자리로 약하게(쓰러뜨림은 FocusFx.watch가 세게)
+	if big and e.hp > 0.0:
+		FocusFx.pulse(get_tree(), Juice.FOCUS_BIG, Juice.FOCUS_BIG_TIME, FocusFx.screen_of(get_viewport(), chest))
 
 
 ## 짧은 주황 불꽃과 작은 쇳조각(칼과 쇠가 부딪힐 때, 갑옷 타격).

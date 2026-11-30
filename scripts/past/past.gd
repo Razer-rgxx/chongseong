@@ -133,6 +133,7 @@ func _ready() -> void:
 	rules.lord_hurt.connect(_on_lord_hurt)
 	rules.enemy_hit.connect(_on_enemy_hit)
 	rules.enemy_died.connect(_on_enemy_died)
+	FocusFx.watch(rules, self)   # 쓰러뜨리면 화면 집중
 	var chain_meter := ChainMeter.make(_hud)
 	rules.kill_chain.connect(func(n: int, _paid: int) -> void:
 		chain_meter.bump(n, 0, data.run.chain_window, data.meta.chain_every)
