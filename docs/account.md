@@ -21,3 +21,4 @@ GD-Sync 계정 API(`account_create/login/verify/login_from_session/logout`)를 �
 - **출시 전 끌 것**(임시, 2026-11-28 사용자): `Account.DEV_ADMIN_KEY`(scripts/net/account.gd)가 true면 숫자 1 키를 처음 누를 때 그 세션만 관리자(`Account.dev_admin`, 저장 안 함, `AdminHost._input`이 Band로 알림, 1키 원래 쓰임은 그대로). 출시 때 false.
 
 - 2026-11-30 웹판 관리 콘솔: 브라우저·한글 입력기가 Enter를 먼저 가져가서 적용이 안 되던 것 → 웹판(`OS.has_feature("web")`)은 다 치고 0.9초(`SwordConsole.AUTO_WAIT`) 동안 더 안 치면 저절로 적용한다(명령·조각은 그대로, 검은 하나만 맞을 때만, 여럿이면 눌러 고른다). Enter는 입력칸 말고 콘솔이 직접도 받는다.
+- 2026-11-30 "어드민 키는 1로": `DEV_ADMIN_KEY`가 켜져 있으면 1을 누를 때마다 관리자가 켜지고 바로 관리 콘솔이 열린다(`AdminHost._input`, 언덕은 자기 콘솔). 글자를 치는 중이거나 1로 고르는 창(검 고르기·제단·갈림길)이 떠 있으면 원래대로 둔다. 그동안 검 칸 1은 Q로 바꾼다.

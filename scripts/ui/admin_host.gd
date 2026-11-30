@@ -25,16 +25,46 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-## 임시 개발용(Account.DEV_ADMIN_KEY, 출시 때 false): 숫자 1을 처음 누르면 이 세션만 관리자. 키는 소비하지 않아
-## 검 칸 고르기 같은 원래 쓰임은 그대로 일어난다. 이미 관리자면 아무 일도 안 한다.
+## 임시 개발용(Account.DEV_ADMIN_KEY, 출시 때 false): 숫자 1을 누르면 이 세션만 관리자가 되고 바로 관리 콘솔이 열린다
+## (2026-11-30 사용자: "어드민 키는 1로"). 그동안 1은 검 칸 1 대신 콘솔이다(칸은 Q로 바꾼다).
+## 글자를 치는 중이거나 1로 고르는 창(검 고르기·제단·갈림길)이 떠 있으면 원래대로 둔다.
 func _input(event: InputEvent) -> void:
-	if not Account.DEV_ADMIN_KEY or Account.is_admin():
+	if not Account.DEV_ADMIN_KEY:
 		return
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or k.physical_keycode != KEY_1:
 		return
-	Account.dev_admin = true
-	_notify("관리자 켜짐 (이 판만) · ` 또는 F6")
+	var focus: Control = get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:
+		return
+	if _console != null and _console.visible:
+		return
+	var scene: Node = get_tree().current_scene
+	if scene == null or _picking(scene):
+		return
+	if not Account.is_admin():
+		Account.dev_admin = true
+		_notify("관리자 켜짐 (이 판만) · 1 또는 ` · F6으로 콘솔")
+	var own: Variant = scene.get("_console")   # 언덕은 자기 콘솔이 있다
+	if own is SwordConsole:
+		if (own as SwordConsole).visible:
+			return
+		if scene.has_method("_capture"):
+			scene.call("_capture", false)
+		(own as SwordConsole).open()
+	else:
+		_open(scene)
+	get_viewport().set_input_as_handled()
+
+
+## 1로 무언가를 고르는 창이 떠 있나(언덕의 검 고르기·제단·갈림길).
+func _picking(scene: Node) -> bool:
+	var hud: Variant = scene.get("_hud")
+	if hud is Object:
+		for m in ["choice_open", "altar_is_open", "map_open"]:
+			if (hud as Object).has_method(m) and bool((hud as Object).call(m)):
+				return true
+	return false
 
 
 func _notify(text: String) -> void:

@@ -17,12 +17,13 @@ static func hit(tree: SceneTree, scale: float, secs: float) -> void:
 	tree.create_timer(secs, true, false, true).timeout.connect(func() -> void:
 		if mine != _token:
 			return
-		# 0.18초(실제)에 걸쳐 1로 푼다
-		var steps: int = 6
+		# 0.24초(실제)에 걸쳐 1로 부드럽게 푼다(끝에서 천천히: 티 나지 않게, 2026-11-30)
+		var steps: int = 8
 		for i in steps:
 			await tree.create_timer(0.03, true, false, true).timeout
 			if mine != _token:
 				return
-			Engine.time_scale = lerpf(scale, 1.0, float(i + 1) / steps)
+			var k: float = float(i + 1) / steps
+			Engine.time_scale = lerpf(scale, 1.0, 1.0 - (1.0 - k) * (1.0 - k))
 		Engine.time_scale = 1.0
 		_token = 0)

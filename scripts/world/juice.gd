@@ -52,10 +52,10 @@ const SCAN_PARTS: int = 14                    ## 한 물건을 이루는 메시 
 const KICK_MAX_MOVING: int = 14                 ## 한꺼번에 움직이는 물건 수
 
 # ---- 4. 카메라 화각 조임(흔들기와 따로) ----
-const FOV_PINCH_BIG: float = 5.0               ## 큰 베기(도)
-const FOV_PINCH_FINISH: float = 6.5            ## 마무리·쓰러뜨림(도)
-const FOV_PINCH_HOLD: float = 0.05             ## 조인 채 머무는 초
-const FOV_PINCH_DECAY: float = 45.0            ## 돌아오는 속도(도/초): 5도면 약 0.11초 + 머무름
+const FOV_PINCH_BIG: float = 9.0               ## 큰 베기(도). 2026-11-30 "티가 아예 안 남": 5 → 9
+const FOV_PINCH_FINISH: float = 11.0           ## 마무리·쓰러뜨림(도). 6.5 → 11
+const FOV_PINCH_HOLD: float = 0.09             ## 조인 채 머무는 초(0.05 → 0.09)
+const FOV_PINCH_DECAY: float = 40.0            ## 돌아오는 속도(도/초): 9도면 약 0.22초 + 머무름
 const FOV_PINCH_ATTACK: float = 40.0           ## 조여 들어가는 빠르기(지수)
 
 # ---- 5. 갑옷 불꽃 ----
@@ -66,11 +66,11 @@ const SPARK_LIFE: float = 0.35
 const SPARK_COLOR := Color(1.0, 0.55, 0.16)
 
 # ---- 6. 체력이 깎인 몸 ----
-const WOUND_MAX: float = 0.22                  ## (알베도 기울기, 보조) 체력 0일 때 몸이 젖는 정도(0~1)
+const WOUND_MAX: float = 0.08                  ## (알베도 기울기, 보조) 체력 0일 때 몸이 젖는 정도(0~1). 2026-11-30 "빨갛게 바뀌는 게 너무 티남": 0.22 → 0.08
 const WOUND_COLOR := Color(0.16, 0.025, 0.025)
-const WOUND_START: float = 0.9                 ## 체력 비율이 이 아래로 내려가면 겹침이 오르기 시작
-const WOUND_ALPHA: float = 0.62                ## 체력 0일 때 겹침 진하기(절반 체력이면 약 0.3)
-const WOUND_COLOR_LIVE := Color(0.32, 0.015, 0.012)  ## 모든 재질 위에 얹는 어두운 핏빛
+const WOUND_START: float = 0.6                 ## 체력 비율이 이 아래로 내려가면 겹침이 오르기 시작(0.9 → 0.6)
+const WOUND_ALPHA: float = 0.2                 ## 체력 0일 때 겹침 진하기(0.62 → 0.2)
+const WOUND_COLOR_LIVE := Color(0.22, 0.03, 0.025)  ## 모든 재질 위에 얹는 어두운 핏빛(덜 붉게)
 
 # ---- 7. 빛 웅덩이 대비(환경광은 어둡게, 불빛은 따뜻하고 둥글게) ----
 const AMBIENT_NIGHT_MUL: float = 0.5           ## 언덕·들판 밤 환경광 배수
