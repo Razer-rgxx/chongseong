@@ -74,8 +74,19 @@ LOADER = """const exe = GODOT_CONFIG['executable'];
 		const num = document.getElementById('gh-num');
 		const tip = document.getElementById('gh-tip');
 		const note = document.getElementById('gh-note');
-		const pack = new Uint8Array(TOTAL);
+		let pack = new Uint8Array(TOTAL);
 		let got = 0;
+		// 2026-11-30 "offset is out of bounds": 새 index.html과 옛 배포의 조각이 섞여 오면(배포 직후·캐시) 미리 잡은 크기를 넘쳤다.
+		// 이제 넘치면 늘려 받고, 다 받은 크기가 TOTAL과 다르면 남겨 둔 조각을 지우고 한 번 새로 받는다.
+		function put(v) {
+			if (got + v.length > pack.length) {
+				const bigger = new Uint8Array(got + v.length + 8 * 1048576);
+				bigger.set(pack.subarray(0, got));
+				pack = bigger;
+			}
+			pack.set(v, got);
+			got += v.length;
+		}
 		const mb = (n) => (n / 1048576).toFixed(0);
 		function show(done) {
 			fill.style.width = (done * 100).toFixed(1) + '%%';
@@ -125,9 +136,10 @@ LOADER = """const exe = GODOT_CONFIG['executable'];
 				return null;
 			}
 		}
-		async function fetchParts() {
-			const cache = await openCache();
+		async function fetchOnce(fresh) {
+			const cache = fresh ? null : await openCache();
 			let saved = 0;
+			got = 0;
 			for (const part of PARTS) {
 				const start = got;
 				let res = null;
@@ -137,8 +149,9 @@ LOADER = """const exe = GODOT_CONFIG['executable'];
 					saved++;
 					what.textContent = '남겨 둔 언덕을 꺼내는 중';
 				} else {
-					what.textContent = '언덕으로 가는 길을 여는 중';
-					res = await fetch(part + '?v=' + VERSION);  // 조각 이름이 늘 같아서, 옛 조각이 캐시에서 섞이지 않게
+					what.textContent = fresh ? '언덕을 다시 받는 중' : '언덕으로 가는 길을 여는 중';
+					// 조각 이름이 늘 같아서 판 번호를 붙이고, 브라우저 HTTP 캐시는 건너뛴다(옛 조각이 섞이지 않게)
+					res = await fetch(part + '?v=' + VERSION + (fresh ? '&r=' + Date.now() : ''), { cache: fresh ? 'reload' : 'no-cache' });
 					if (!res.ok) {
 						throw new Error('Failed to load ' + part + ' (' + res.status + ')');
 					}
@@ -149,17 +162,36 @@ LOADER = """const exe = GODOT_CONFIG['executable'];
 					if (done) {
 						break;
 					}
-					pack.set(value, got);
-					got += value.length;
-					show(got / TOTAL * 0.96);
+					put(value);
+					show(Math.min(got, TOTAL) / TOTAL * 0.96);
 					num.textContent = mb(got) + ' / ' + mb(TOTAL) + ' MB';
 				}
 				if (!fromCache && cache) {
-					try { await cache.put(part, new Response(pack.subarray(start, got))); } catch (e) { /* 자리가 모자라면 다음에 다시 받는다 */ }
+					try { await cache.put(part, new Response(pack.slice(start, got))); } catch (e) { /* 자리가 모자라면 다음에 다시 받는다 */ }
 				}
 			}
 			note.textContent = cache ? (saved === PARTS.length ? '' : '처음 한 번만 오래 걸린다. 다음부터는 이 브라우저에 남겨 둔 것을 쓴다.') : '';
-			return pack;
+			return got === TOTAL;
+		}
+		async function dropCaches() {
+			try {
+				if ('caches' in window) {
+					for (const k of await caches.keys()) {
+						if (k.startsWith('geom-hill-')) { await caches.delete(k); }
+					}
+				}
+			} catch (e) { /* 지울 수 없으면 그냥 다시 받는다 */ }
+		}
+		async function fetchParts() {
+			let ok = await fetchOnce(false);
+			if (!ok) {   // 크기가 다르다: 옛 조각이 섞였다. 남겨 둔 것을 지우고 새로 받는다
+				await dropCaches();
+				ok = await fetchOnce(true);
+			}
+			if (!ok) {
+				throw new Error('새 판이 올라가는 중이라 조각이 맞지 않습니다. 1~2분 뒤 새로고침(Ctrl+Shift+R) 해 주세요.');
+			}
+			return pack.length === TOTAL ? pack : pack.slice(0, TOTAL);
 		}
 		note.textContent = '처음 한 번만 오래 걸린다. 다음부터는 이 브라우저에 남겨 둔 것을 쓴다.';
 		Promise.all([engine.init(exe), fetchParts()]).then(function (res) {
