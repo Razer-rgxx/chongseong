@@ -52,10 +52,10 @@ const SCAN_PARTS: int = 14                    ## 한 물건을 이루는 메시 
 const KICK_MAX_MOVING: int = 14                 ## 한꺼번에 움직이는 물건 수
 
 # ---- 4. 카메라 화각 조임(흔들기와 따로) ----
-const FOV_PINCH_BIG: float = 9.0               ## 큰 베기(도). 2026-11-30 "티가 아예 안 남": 5 → 9
-const FOV_PINCH_FINISH: float = 11.0           ## 마무리·쓰러뜨림(도). 6.5 → 11
-const FOV_PINCH_HOLD: float = 0.09             ## 조인 채 머무는 초(0.05 → 0.09)
-const FOV_PINCH_DECAY: float = 40.0            ## 돌아오는 속도(도/초): 9도면 약 0.22초 + 머무름
+const FOV_PINCH_BIG: float = 4.0               ## 큰 베기(도). 2026-11-30 사용자 "다른 게임 수치에 맞춰": 흔한 FOV 펀치 최대 ±4도·25ms(docs/hit_juice.md 참고값)
+const FOV_PINCH_FINISH: float = 4.0            ## 마무리·쓰러뜨림(도): 같은 최대 4도
+const FOV_PINCH_HOLD: float = 0.05             ## 조인 채 머무는 초
+const FOV_PINCH_DECAY: float = 40.0            ## 돌아오는 속도(도/초): 4도면 0.1초 + 머무름. 들어가는 빠르기 ATTACK 40은 시간 상수 25ms
 const FOV_PINCH_ATTACK: float = 40.0           ## 조여 들어가는 빠르기(지수)
 
 # ---- 5. 갑옷 불꽃 ----
