@@ -51,6 +51,7 @@ func start(sword_def: Sword, sword_att: Sword, att_at: Vector2 = RaidLayout.ENTR
 	_place(ATT, rules._clamp_cells(att_at), (RaidLayout.VAULT - att_at).angle())
 	_armed = false
 	var foes: Array[Enemy] = rules._seats[ATT].foes
+	rules.enemy_died.connect(_on_died)
 	vault = _target(&"vault", RaidLayout.VAULT, R.vault_hp)
 	foes.append(vault)
 	var built: Array = profile.get("built", [])
@@ -108,6 +109,25 @@ func _target(kind: StringName, at: Vector2, hp: float) -> Enemy:
 	e.pos = at
 	e.prev_pos = at
 	return e
+
+
+## 표적이 부서졌다(Rules.enemy_died): 화면이 RaidVillage.set_broken으로 그린다. 4단계(2026-11-30).
+func _on_died(e: Enemy) -> void:
+	if e == vault:
+		target_broken.emit(&"vault", &"")
+		return
+	for h in houses:
+		if h.e == e:
+			target_broken.emit(&"house", h.id)
+			return
+	for t in turrets:
+		if t.e == e:
+			target_broken.emit(&"turret", StringName(str(t.slot)))
+			return
+	for g in guards:
+		if g.e == e:
+			target_broken.emit(&"guard", StringName(str(g.i)))
+			return
 
 
 func _attacker() -> LordState:

@@ -139,6 +139,7 @@ func _init() -> void:
 	(load("res://tests/unlock_tests.gd") as GDScript).call("run", d, check)
 	(load("res://tests/guide_tests.gd") as GDScript).call("run", d, check)
 	(load("res://tests/raid_tests.gd") as GDScript).call("run", d, check)
+	(load("res://tests/frontier_tests.gd") as GDScript).call("run", d, check)
 	(load("res://tests/rift_tests.gd") as GDScript).call("run", d, check)
 	(load("res://tests/memory_tests.gd") as GDScript).call("run", d, check)
 	(load("res://tests/cosmetic_tests.gd") as GDScript).call("run", d, check)
