@@ -22,6 +22,12 @@ var _sel: int = 0
 var _slot: int = -1
 var _give: int = 0   # "조각 N"이면 N, 아니면 0
 var _cmd: Dictionary = {}   # "날씨 비" 같은 명령이면 그것
+## 웹판(2026-11-30 사용자): 브라우저·한글 입력기가 Enter를 먼저 가져가서 적용이 안 된다 →
+## 다 치고 AUTO_WAIT초 동안 더 안 치면 저절로 적용(명령·조각은 그대로, 검은 하나만 맞을 때만).
+const AUTO_WAIT: float = 0.9
+var _auto: bool = false
+var _auto_t: float = -1.0
+var _last_text: String = ""
 
 
 func setup(d: GameData) -> void:
@@ -32,6 +38,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
+	_auto = OS.has_feature("web")
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.5)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -40,7 +47,7 @@ func _ready() -> void:
 	var box := UiKit.center_panel(self)
 	box.custom_minimum_size = Vector2(620, 0)
 	UiKit.header(box, "관리: 검 받기", close)
-	var hint := UiKit.label("번호, 이름, 공격 방식, 형태, 등급, 각인, \"갈고리\"로 찾는다. \"조각 500\"은 조각 주기. 끝에 1이나 2를 붙이면 그 칸. ↑↓ 고르기 · Enter 받기 · Esc 닫기", 13, UiKit.MUTED)
+	var hint := UiKit.label("번호, 이름, 공격 방식, 형태, 등급, 각인, \"갈고리\"로 찾는다. \"조각 500\"은 조각 주기. 끝에 1이나 2를 붙이면 그 칸. ↑↓ 고르기 · Enter 받기 · Esc 닫기" + ("\n웹판: 다 치고 잠깐 기다리면 저절로 적용된다(검은 하나만 맞을 때, 여러 개면 눌러서 고른다)." if OS.has_feature("web") else ""), 13, UiKit.MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(hint)
 	_field = LineEdit.new()
@@ -62,8 +69,35 @@ func open() -> void:
 	size = get_viewport_rect().size
 	visible = true
 	_field.text = ""
+	_last_text = ""
+	_auto_t = -1.0
 	_search("")
 	_field.grab_focus()
+
+
+## 웹판 자동 적용: 글이 바뀌면 시계를 새로 돌리고, AUTO_WAIT초 동안 그대로면 적용할 수 있을 때 적용한다.
+## (입력기 조합 중인 글은 text_changed가 늦게 올 수 있어 매 프레임 글을 직접 본다.)
+func _process(delta: float) -> void:
+	if not visible or not _auto:
+		return
+	var t: String = _field.text
+	if t != _last_text:
+		_last_text = t
+		if t.strip_edges() != "":
+			_search(t)
+		_auto_t = AUTO_WAIT if _ready_to_apply() else -1.0
+		_draw()
+		return
+	if _auto_t > 0.0:
+		_auto_t -= delta
+		if _auto_t <= 0.0:
+			_auto_t = -1.0
+			_pick()
+
+
+## 지금 글로 바로 적용할 수 있나: 명령·조각이거나, 검이 딱 하나 맞을 때.
+func _ready_to_apply() -> bool:
+	return not _cmd.is_empty() or _give != 0 or _hits.size() == 1
 
 
 func close() -> void:
@@ -82,6 +116,10 @@ func _input(event: InputEvent) -> void:
 	match k.physical_keycode:
 		KEY_ESCAPE, KEY_QUOTELEFT, KEY_F6:
 			close()
+			get_viewport().set_input_as_handled()
+		KEY_ENTER, KEY_KP_ENTER:   # 입력칸이 Enter를 놓쳐도(웹) 받는다
+			_search(_field.text)
+			_pick()
 			get_viewport().set_input_as_handled()
 		KEY_DOWN:
 			_move(1)
@@ -157,13 +195,14 @@ func _draw() -> void:
 	if _field.text.strip_edges() == "":
 		_count.text = "찾을 말을 쓰면 여기에 나온다."
 		return
+	var soon: String = "  · 곧 저절로 적용" if _auto and _auto_t > 0.0 else ""
 	if not _cmd.is_empty():
-		_count.text = AdminCmd.describe(_cmd)
+		_count.text = AdminCmd.describe(_cmd) + soon
 		return
 	if _give != 0:
-		_count.text = "Enter: 조각 %+d" % _give
+		_count.text = ("Enter: 조각 %+d" % _give) + soon
 		return
-	_count.text = "%d자루%s" % [_hits.size(), (" · %d번 칸에 받는다" % (_slot + 1)) if _slot >= 0 else " · 지금 쥔 칸에 받는다"]
+	_count.text = "%d자루%s%s" % [_hits.size(), (" · %d번 칸에 받는다" % (_slot + 1)) if _slot >= 0 else " · 지금 쥔 칸에 받는다", soon]
 	if _hits.is_empty():
 		_count.text = "맞는 검이 없다."
 		return

@@ -19,3 +19,5 @@ GD-Sync 계정 API(`account_create/login/verify/login_from_session/logout`)를 �
 
 - 웹판 관리자(2026-11-26): 웹판은 GD-Sync 키가 없어 로그인을 못 하므로, 주소 끝 `?admin=<비밀 문구>`의 SHA-256이 `Account.WEB_ADMIN_HASH`와 같으면 관리자(`Account.is_admin()`). 문구는 저장소에 쓰지 않고 사용자만 안다.
 - **출시 전 끌 것**(임시, 2026-11-28 사용자): `Account.DEV_ADMIN_KEY`(scripts/net/account.gd)가 true면 숫자 1 키를 처음 누를 때 그 세션만 관리자(`Account.dev_admin`, 저장 안 함, `AdminHost._input`이 Band로 알림, 1키 원래 쓰임은 그대로). 출시 때 false.
+
+- 2026-11-30 웹판 관리 콘솔: 브라우저·한글 입력기가 Enter를 먼저 가져가서 적용이 안 되던 것 → 웹판(`OS.has_feature("web")`)은 다 치고 0.9초(`SwordConsole.AUTO_WAIT`) 동안 더 안 치면 저절로 적용한다(명령·조각은 그대로, 검은 하나만 맞을 때만, 여럿이면 눌러 고른다). Enter는 입력칸 말고 콘솔이 직접도 받는다.
