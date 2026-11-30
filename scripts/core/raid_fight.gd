@@ -4,7 +4,9 @@ extends RefCounted
 ## 자리 0 = 방어자(방장, 제 마을), 자리 1 = 공격자. 두 쪽 컴퓨터가 같은 입력으로 같은 결과를 내야 하므로 랜덤을 쓰지 않는다.
 ## - 공격자가 부술 것(공격자 자리의 맞힐 것에 더한다): 창고·건물·터렛·주민 방어병. 모두 Rules의 적(Enemy)이라 Moves가 그대로 맞힌다.
 ## - 공격자를 때리는 것: 방어자 영주(결투 그대로), 터렛(쇠뇌·화로·함정), 주민 방어병(다가와 벤다).
-## - 방어자가 쓰러지면 respawn_time 뒤 창고 옆에서 다시 일어선다. 공격자가 쓰러지면 막은 것, 창고가 부서지면 털린 것, 시간이 다 되면 부순 만큼.
+## - 방어자가 쓰러지면 respawn_time 뒤 창고 옆에서 다시 일어선다.
+## - 끝(2026-11-30 오픈월드로 고침: 정해진 판 시간이 없다): 공격자가 쓰러지면 막은 것, 창고가 부서지면 털린 것,
+##   공격자가 마을 가장자리로 빠져나가면(`exit_margin`) 그때까지 부순 만큼. `raid_time`은 끊긴 싸움을 끝내는 안전 상한뿐.
 ## 틱마다: rules.step_duel(방어자 입력, 공격자 입력) 다음에 step(dt).
 
 const DEF: int = 0
@@ -28,6 +30,7 @@ var houses: Array[Dictionary] = []     ## {id, e}
 var turrets: Array[Dictionary] = []    ## {slot, kind, pos, cd, shown, e}
 var guards: Array[Dictionary] = []     ## {i, e, cd}
 var _down_t: float = -1.0
+var _armed: bool = false   ## 공격자가 가장자리에서 한 번 안쪽으로 들어온 뒤에야 빠져나감을 센다
 
 
 ## profile: 방어자 마을 기록(RaidProfile: defs·built·residents·vault·name).
@@ -37,15 +40,16 @@ func _init(p_rules: Rules, p_d: GameData, p_profile: Dictionary) -> void:
 	profile = p_profile
 
 
-## 결투를 열고 방어자 마을을 세운다. Grid.size는 마을 크기로 둔다.
-func start(sword_def: Sword, sword_att: Sword) -> void:
+## 결투를 열고 방어자 마을을 세운다. Grid.size는 마을 크기로 둔다. att_at: 공격자가 마을에 걸어 들어온 자리(마을 칸).
+func start(sword_def: Sword, sword_att: Sword, att_at: Vector2 = RaidLayout.ENTRY) -> void:
 	var R: RaidData = d.raid
 	rules.start_duel(sword_def, sword_att)
 	rules.raid = self
 	left = R.raid_time
 	# 자리: 방어자는 창고 옆, 공격자는 남쪽 길 끝
 	_place(DEF, RaidLayout.VAULT + Vector2(-2.0, 1.5), -PI / 2.0)
-	_place(ATT, RaidLayout.ENTRY, -PI / 2.0)
+	_place(ATT, rules._clamp_cells(att_at), (RaidLayout.VAULT - att_at).angle())
+	_armed = false
 	var foes: Array[Enemy] = rules._seats[ATT].foes
 	vault = _target(&"vault", RaidLayout.VAULT, R.vault_hp)
 	foes.append(vault)
@@ -126,12 +130,24 @@ func step(dt: float) -> void:
 	_step_turrets(dt)
 	_step_guards(dt, R)
 	_step_defender(dt, R)
+	var at_edge: bool = _at_edge(_attacker().pos)
+	if not at_edge:
+		_armed = true
 	if _attacker().hp <= 0.0:
 		_finish(false)
 	elif vault.dead:
 		_finish(true)
+	elif _armed and at_edge:
+		_finish(true, true)
 	elif left <= 0.0:
 		_finish(true)
+
+
+## 마을 가장자리(빠져나가는 자리)인가.
+func _at_edge(p: Vector2) -> bool:
+	var m: float = d.raid.exit_margin
+	var sz := Vector2(Grid.size)
+	return p.x <= m or p.y <= m or p.x >= sz.x - m or p.y >= sz.y - m
 
 
 func _step_turrets(dt: float) -> void:
@@ -200,8 +216,8 @@ func broken() -> Dictionary:
 	return {"houses": hs, "turrets": tb, "vault": vault.dead}
 
 
-## 끝: robbed가 false면 막은 것(약탈률 0).
-func _finish(robbed: bool) -> void:
+## 끝: robbed가 false면 막은 것(약탈률 0). fled: 공격자가 빠져나갔다.
+func _finish(robbed: bool, fled: bool = false) -> void:
 	done = true
 	var b: Dictionary = broken()
 	var total: int = houses.size() + turrets.size()
@@ -210,7 +226,7 @@ func _finish(robbed: bool) -> void:
 	var vault_n: int = int(profile.get("vault", 0))
 	result = {"defended": not robbed, "rate": rate, "taken": RaidLoot.taken(vault_n, rate, d.raid) if robbed else 0,
 		"houses": (b.houses as Array) if robbed else [], "turrets": int(b.turrets), "vault": bool(b.vault),
-		"defender": str(profile.get("name", "")), "time": d.raid.raid_time - left}
+		"defender": str(profile.get("name", "")), "time": d.raid.raid_time - left, "fled": fled}
 	rules.phase = Rules.Phase.OVER
 	rules.duel_phase = Rules.DUEL_DONE
 	over.emit(result)
@@ -218,7 +234,7 @@ func _finish(robbed: bool) -> void:
 
 ## state_hash에 더할 것(락스텝 두 쪽이 같은지).
 func hash_parts() -> Array:
-	var p: Array = [snappedf(left, 0.001), done, _down_t, vault.hp]
+	var p: Array = [snappedf(left, 0.001), done, _down_t, vault.hp, _armed]
 	for h in houses:
 		p.append((h.e as Enemy).hp)
 	for t in turrets:

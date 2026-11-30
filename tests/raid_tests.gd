@@ -216,7 +216,7 @@ func _fight_setup() -> void:
 	check.call(f.vault != null and f.houses.size() == 2 and f.turrets.size() == 2 and f.guards.size() == 3, "약탈 싸움: 창고·건물 둘·터렛 둘·주민 방어병 셋")
 	check.call(foes.has(f.vault) and foes.has(f.houses[0].e) and foes.has(f.turrets[0].e) and foes.has(f.guards[0].e), "약탈 싸움: 공격자는 창고·건물·터렛·방어병을 때릴 수 있다")
 	check.call(not f.rules._seats[RaidFight.DEF].foes.has(f.vault), "약탈 싸움: 방어자는 제 마을을 못 때린다")
-	check.call(f.rules.duel_phase == Rules.DUEL_FIGHT and f.rules.lords[RaidFight.ATT].pos == RaidLayout.ENTRY, "약탈 싸움: 공격자는 남쪽 길 끝에서 시작")
+	check.call(f.rules.duel_phase == Rules.DUEL_FIGHT and f.rules.lords[RaidFight.ATT].pos == RaidLayout.ENTRY, "약탈 싸움: 공격자는 걸어 들어온 자리에서 시작(기본은 남쪽)")
 	var many := _fight(2, _profile({}, 20))
 	check.call(many.guards.size() == d.raid.guard_max, "약탈 싸움: 방어병은 최대 수까지")
 	Grid.size = Vector2i(34, 22)
@@ -267,7 +267,37 @@ func _fight_robbed() -> void:
 	var want: float = RaidLoot.rate(4, 2, true, d.raid)
 	check.call(is_equal_approx(res[0].rate, want) and res[0].taken == RaidLoot.taken(200, want, d.raid) and res[0].taken > 0, "약탈 싸움: 부순 만큼 약탈률·받는 조각")
 	check.call(r.phase == Rules.Phase.OVER and f.done, "약탈 싸움: 끝나면 판이 멈춘다")
-	# 시간이 다 되면 부순 만큼
+	# 빠져나가면 부순 만큼(오픈월드: 판 시간이 없다)
+	var e := _fight(8)
+	var er: Array = []
+	e.over.connect(func(x: Dictionary) -> void: er.append(x))
+	e.rules.hurt(e.houses[0].e, 99999.0, Vector2.ZERO, false)
+	e.rules.lords[RaidFight.ATT].pos = RaidLayout.VAULT + Vector2(0, 4)
+	e.rules.step_duel(null, null)
+	e.step(e.rules.dt)
+	check.call(er.is_empty(), "약탈 싸움: 마을 안에 있으면 안 끝난다")
+	e.rules.lords[RaidFight.ATT].pos = Vector2(10, 21.6)
+	e.rules.step_duel(null, null)
+	e.step(e.rules.dt)
+	check.call(er.size() == 1 and er[0].fled and not er[0].defended and is_equal_approx(er[0].rate, RaidLoot.rate(4, 1, false, d.raid)), "약탈 싸움: 가장자리로 빠져나가면 그때까지 부순 만큼")
+	Grid.size = Vector2i(50, 22)
+	var gr0 := Rules.new(d, 11)
+	var g := RaidFight.new(gr0, d, _profile())
+	g.start(_sword(), _sword(), Vector2(10, 21.6))
+	for i in 400:
+		if gr0.duel_phase == Rules.DUEL_FIGHT:
+			break
+		gr0.step_duel(null, null)
+		g.step(gr0.dt)
+	check.call(g._at_edge(gr0.lords[RaidFight.ATT].pos), "약탈 싸움: (시험) 가장자리에서 들어온다")
+	var gr: Array = []
+	g.over.connect(func(x: Dictionary) -> void: gr.append(x))
+	for i in 30:
+		g.rules.step_duel(null, null)
+		g.step(g.rules.dt)
+	check.call(gr.is_empty(), "약탈 싸움: 가장자리에서 들어오자마자는 빠져나간 걸로 안 친다")
+	check.call(d.raid.raid_time >= 300.0, "약탈 싸움: 판 시간은 없고 안전 상한만 길다")
+	# 안전 상한이 다 되면 부순 만큼
 	var t := _fight(5)
 	var tr: Array = []
 	t.over.connect(func(x: Dictionary) -> void: tr.append(x))
@@ -275,7 +305,7 @@ func _fight_robbed() -> void:
 	t.left = t.rules.dt * 0.5
 	t.rules.step_duel(null, null)
 	t.step(t.rules.dt)
-	check.call(tr.size() == 1 and not tr[0].defended and not tr[0].vault and is_equal_approx(tr[0].rate, RaidLoot.rate(4, 1, false, d.raid)), "약탈 싸움: 시간이 다 되면 그때까지 부순 만큼")
+	check.call(tr.size() == 1 and not tr[0].defended and not tr[0].vault and is_equal_approx(tr[0].rate, RaidLoot.rate(4, 1, false, d.raid)), "약탈 싸움: 안전 상한이 다 되면 그때까지 부순 만큼")
 	Grid.size = Vector2i(34, 22)
 
 

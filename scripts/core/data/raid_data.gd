@@ -19,7 +19,8 @@ extends Resource
 
 @export_group("실시간 약탈(2단계)")
 @export var call_time: float = 5.0        ## 방어자에게 알린 뒤 둘 다 들어가기까지(초)
-@export var raid_time: float = 150.0      ## 약탈 싸움 시간(초)
+@export var raid_time: float = 600.0      ## 안전 상한(초): 오픈월드라 판 시간은 없고, 끊긴 싸움이 끝없이 가지 않게만
+@export var exit_margin: float = 0.9      ## 공격자가 마을 가장자리에서 이만큼(칸) 안으로 오면 빠져나간 것
 @export var vault_hp: float = 400.0       ## 창고 체력
 @export var house_hp: float = 220.0       ## 건물 표적 체력
 @export var respawn_time: float = 4.0     ## 방어자가 쓰러진 뒤 창고 옆에서 다시 일어서기까지(초)
