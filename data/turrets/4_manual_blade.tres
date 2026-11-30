@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TurretData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/turret_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"manual_blade"
+display_name = "수동 칼 터렛"
+desc = "둘레를 한 번에 베고 바깥으로 민다. 이름만 수동이다. 저절로 돈다. 손잡이는 장식이다."
+order = 4
+era = &"now"
+act = &"blade"
+cost_shards = 50
+cost_mats = {"wood": 3, "iron": 4}
+hp = 160.0
+reach = 2.2
+damage = 14.0
+interval = 1.6
+knock = 5.0
+burn = false
+blocks = false
+hidden = false
+power = 15

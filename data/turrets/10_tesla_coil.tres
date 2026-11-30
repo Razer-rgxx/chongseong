@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TurretData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/turret_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"tesla_coil"
+display_name = "전류 코일"
+desc = "둘레에 전류를 흘려 모두 지진다."
+order = 10
+era = &"future"
+act = &"aura"
+cost_shards = 105
+cost_mats = {"iron": 7, "stone": 3}
+hp = 200.0
+reach = 4.0
+damage = 7.5
+interval = 0.45
+knock = 0.0
+burn = true
+blocks = false
+hidden = false
+power = 23

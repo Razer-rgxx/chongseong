@@ -6,6 +6,10 @@ extends Resource
 @export var display_name: String = ""
 @export var desc: String = ""
 @export var order: int = 0
+## 시대: past(과거)·now(당대)·future(미래). 과거는 Meta.past_open(), 미래는 Meta.rift_open() 뒤에만 놓는다.
+@export var era: StringName = &"now"
+## 하는 일: shoot(가장 가까운 하나)·aura(둘레 모두 태움)·trap(숨었다 찌름)·wall(막힘)·blade(둘레 모두 한 번에 베고 바깥으로 민다).
+@export var act: StringName = &"shoot"
 ## 값: 조각과 재료(재료 id → 수).
 @export var cost_shards: int = 40
 @export var cost_mats: Dictionary = {}
@@ -16,7 +20,7 @@ extends Resource
 @export var damage: float = 10.0
 ## 몇 초마다 한 번.
 @export var interval: float = 1.2
-## 맞힌 적을 미는 세기(칸/초, 쇠뇌탑).
+## 맞힌 적을 미는 세기(칸/초, shoot은 터렛에서 멀어지는 쪽, blade는 바깥으로).
 @export var knock: float = 0.0
 ## 지속 피해(화로): 화면에 맞음 신호를 보내지 않는다.
 @export var burn: bool = false
@@ -26,3 +30,11 @@ extends Resource
 @export var hidden: bool = false
 ## 약탈 세기에 더하는 값.
 @export var power: int = 10
+
+
+const ERA_TAGS: Dictionary = {&"past": "[과거]", &"now": "[당대]", &"future": "[미래]"}
+
+
+## 시대 꼬리를 붙인 이름("[당대] 쇠뇌탑").
+func full_name() -> String:
+	return "%s %s" % [ERA_TAGS.get(era, "[당대]"), display_name]

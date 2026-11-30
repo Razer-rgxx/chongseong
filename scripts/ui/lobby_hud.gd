@@ -32,6 +32,8 @@ signal job_set(i: int)
 signal sheath_bought(level: int)
 ## 거울(영주 꾸미기 창, docs/cosmetics.md): 입은 것이 바뀌었다.
 signal mirror_changed()
+## 터렛 자리에 놓거나 뺐다(docs/village_raid.md 3단계).
+signal turret_changed(slot: int)
 
 ## 망치를 세 번 내리친 뒤 결과가 나온다(초).
 @export var hammer_gap: float = 0.28
@@ -89,6 +91,9 @@ var _boss_bar: ProgressBar
 var _say: DialogueBox
 ## 결투 창(21단계)과 거기서 고른 1P·2P의 검.
 var _duel: Control
+var _tur: Control
+var _tur_box: VBoxContainer
+var _tur_slot: int = -1
 var _duel_box: VBoxContainer
 var _duel_pick: Array[int] = [0, 0]
 ## 온라인 찾는 중이면 true(창을 닫으면 취소가 된다). 상태 글 칸.
@@ -146,6 +151,8 @@ func _ready() -> void:
 	_yard_box = UiKit.center_panel(_yard)
 	_duel = _layer()
 	_duel_box = UiKit.center_panel(_duel)
+	_tur = _layer()
+	_tur_box = UiKit.center_panel(_tur)
 	_rack = _layer()
 	var rb := UiKit.center_panel(_rack)
 	UiKit.header(rb, "검 진열대", close)
@@ -185,7 +192,7 @@ func open_mirror() -> void:
 
 
 func is_open() -> bool:
-	return _mirror_win != null or _forge.visible or _shrine.visible or _storage.visible or _bld.visible or _jobs.visible or _rack.visible or _board.visible or _shop.visible or _yard.visible or _duel.visible
+	return _mirror_win != null or _forge.visible or _shrine.visible or _storage.visible or _bld.visible or _jobs.visible or _rack.visible or _board.visible or _shop.visible or _yard.visible or _duel.visible or _tur.visible
 
 
 func close() -> void:
@@ -208,6 +215,7 @@ func close() -> void:
 	_shop.visible = false
 	_yard.visible = false
 	_duel.visible = false
+	_tur.visible = false
 	closed.emit()
 
 
@@ -746,6 +754,101 @@ func _build_building() -> void:
 	refresh_top()
 	close()
 	building_built.emit(b.id)
+
+
+# ---------------------------------------------------------------- 마을 터렛(약탈 3단계, docs/village_raid.md)
+
+const TURRET_ERAS: Array[StringName] = [&"now", &"past", &"future"]
+
+
+## 터렛 자리에서 E. 빈 자리: 열린 터렛만 시대별로(이름·값·하는 일, 놓기). 놓인 자리: 그 터렛과 빼기(조각 일부를 돌려받는다).
+func open_turret(slot: int) -> void:
+	if not RaidLayout.slot_ok(slot):
+		return
+	_tur_slot = slot
+	_tur.visible = true
+	_render_turret("")
+
+
+func _render_turret(msg: String) -> void:
+	for c in _tur_box.get_children():
+		c.queue_free()
+	var placed: String = str(meta.raid_defs.get(str(_tur_slot), ""))
+	var td: TurretData = data.turrets.get(StringName(placed)) if placed != "" else null
+	if td != null:
+		UiKit.header(_tur_box, td.full_name(), close)
+		_tur_box.add_child(_wrap(UiKit.label(td.desc, 15, UiKit.TEXT)))
+		var back: int = 0 if Meta.turret_free else int(float(td.cost_shards) * data.raid.remove_refund)
+		_tur_box.add_child(UiKit.button("빼기 · 조각 %s 돌려받음" % _num(back), _remove_turret, 44))
+	else:
+		UiKit.header(_tur_box, "터렛 자리", close)
+		_tur_box.add_child(UiKit.label("놓인 터렛 %d / %d" % [meta.raid_defs.size(), data.raid.max_turrets], 15, UiKit.MUTED))
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(760, 470)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		var list := VBoxContainer.new()
+		list.add_theme_constant_override("separation", 10)
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(list)
+		_tur_box.add_child(scroll)
+		var all: Array = data.turrets.values()
+		all.sort_custom(func(a: TurretData, b: TurretData) -> bool: return a.order < b.order)
+		for era in TURRET_ERAS:
+			for t in all:
+				var tt: TurretData = t
+				if tt.era != era or not meta.turret_unlocked(tt):
+					continue
+				list.add_child(_turret_row(tt))
+	_msg = UiKit.label(msg, 18, UiKit.TITLE)
+	_tur_box.add_child(_msg)
+
+
+func _turret_row(td: TurretData) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(UiKit.label(td.full_name(), 17, UiKit.TITLE))
+	var d := UiKit.label(td.desc, 14, UiKit.MUTED)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(500, 0)
+	col.add_child(d)
+	var cost: Array[String] = ["조각 %s" % _num(td.cost_shards)]
+	for id in Meta.MAT_IDS:
+		if int(td.cost_mats.get(String(id), td.cost_mats.get(id, 0))) > 0:
+			cost.append("%s %d" % [Meta.MAT_NAMES[id], int(td.cost_mats.get(String(id), td.cost_mats.get(id, 0)))])
+	var ok: bool = Meta.turret_free or (meta.shards >= td.cost_shards and meta.can_pay(td.cost_mats))
+	col.add_child(UiKit.label("값 없음(시험)" if Meta.turret_free else "  ·  ".join(cost), 14, UiKit.TEXT if ok else UiKit.MUTED))
+	row.add_child(col)
+	var id: StringName = td.id
+	var b := UiKit.button("놓기", func() -> void: _place_turret(id), 40)
+	b.custom_minimum_size = Vector2(120, 40)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.disabled = not ok or meta.raid_defs.size() >= data.raid.max_turrets
+	row.add_child(b)
+	return row
+
+
+func _place_turret(id: StringName) -> void:
+	var td: TurretData = data.turrets.get(id)
+	if not meta.place_turret(_tur_slot, td, data.raid):
+		_render_turret("조각이나 재료가 모자라.")
+		return
+	meta.save()
+	refresh_top()
+	var s: int = _tur_slot
+	close()
+	turret_changed.emit(s)
+
+
+func _remove_turret() -> void:
+	var s: int = _tur_slot
+	if not meta.remove_turret(s, data):
+		return
+	meta.save()
+	refresh_top()
+	close()
+	turret_changed.emit(s)
 
 
 func _build_house() -> void:

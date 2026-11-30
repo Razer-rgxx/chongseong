@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TurretData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/turret_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bronze_wheel"
+display_name = "청동 칼 바퀴"
+desc = "청동 칼날을 단 바퀴가 돌며 둘레를 베고 밀어낸다."
+order = 8
+era = &"past"
+act = &"blade"
+cost_shards = 80
+cost_mats = {"stone": 3, "iron": 6}
+hp = 190.0
+reach = 2.5
+damage = 17.0
+interval = 1.5
+knock = 6.0
+burn = false
+blocks = false
+hidden = false
+power = 19

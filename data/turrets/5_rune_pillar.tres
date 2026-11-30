@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TurretData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/turret_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rune_pillar"
+display_name = "룬 돌기둥"
+desc = "룬에 깃든 번개를 사거리 안 가장 가까운 적에게 내리친다."
+order = 5
+era = &"past"
+act = &"shoot"
+cost_shards = 70
+cost_mats = {"stone": 6, "iron": 2}
+hp = 170.0
+reach = 10.0
+damage = 15.0
+interval = 1.2
+knock = 2.0
+burn = false
+blocks = false
+hidden = false
+power = 18

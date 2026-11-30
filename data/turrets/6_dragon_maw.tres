@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TurretData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/turret_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dragon_maw"
+display_name = "용숨 화구"
+desc = "용의 머리를 깎은 화구. 둘레를 오래 태운다."
+order = 6
+era = &"past"
+act = &"aura"
+cost_shards = 85
+cost_mats = {"stone": 6, "iron": 3}
+hp = 210.0
+reach = 3.5
+damage = 6.5
+interval = 0.5
+knock = 0.0
+burn = true
+blocks = false
+hidden = false
+power = 20

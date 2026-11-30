@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TurretData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/turret_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cyber_blade"
+display_name = "사이버 칼 터렛"
+desc = "빛나는 칼날이 눈에 안 보이게 돌며 둘레를 베고 멀리 날려 보낸다."
+order = 13
+era = &"future"
+act = &"blade"
+cost_shards = 120
+cost_mats = {"iron": 9, "stone": 2}
+hp = 220.0
+reach = 2.8
+damage = 21.0
+interval = 1.3
+knock = 8.0
+burn = false
+blocks = false
+hidden = false
+power = 26

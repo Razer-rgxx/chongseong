@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TurretData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/turret_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rail_turret"
+display_name = "레일 포탑"
+desc = "멀리, 느리게, 세게 쏜다. 맞은 적은 크게 밀려난다."
+order = 9
+era = &"future"
+act = &"shoot"
+cost_shards = 110
+cost_mats = {"iron": 8, "stone": 2}
+hp = 180.0
+reach = 14.0
+damage = 34.0
+interval = 3.0
+knock = 7.0
+burn = false
+blocks = false
+hidden = false
+power = 24

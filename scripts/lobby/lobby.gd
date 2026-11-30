@@ -144,6 +144,7 @@ func _ready() -> void:
 	_build_village_extras()
 	_build_storage()
 	_build_buildings()
+	_build_turrets()
 	_build_residents()
 	_build_tier()
 	_lord = LORD_SCENE.instantiate()
@@ -175,8 +176,10 @@ func _ready() -> void:
 	_hud.job_set.connect(func(_i: int) -> void: _build_residents())
 	_hud.sheath_bought.connect(_on_sheath_bought)
 	_hud.mirror_changed.connect(func() -> void: _lord.set_cosmetics(Meta.cos_look))
+	_hud.turret_changed.connect(_on_turret_changed)
 	add_child(_move_fx)
 	_move_fx.setup(rules)
+	add_child(_turret_fx)   # 원점에 둔다(터렛 효과는 월드 좌표)
 	add_child(_fx)
 	add_child(_enemy_fx)
 	_enemy_fx.setup(rules, _enemy_parts)
@@ -312,6 +315,8 @@ func _physics_process(delta: float) -> void:
 		var _c0: int = rules.powers.dash_charges
 		rules.step(inp)
 		if _defense != null:
+			if _turrets != null:
+				_turrets.step(rules.dt)   # 내 터렛이 덤빈 적을 때린다(rules.step 다음)
 			_defense.step(rules.dt)
 			_defense_admin_check()
 		_dash_buf.end_tick(rules.dt, rules.powers.dash_charges < _c0)
@@ -335,6 +340,8 @@ func _process(delta: float) -> void:
 		("storage" if meta.storage_house else "storage_site"): storage_at + Vector2(-0.3, 1.75)}
 	for b in data.buildings:
 		spots["bld_" + String(b.id)] = b.plot + b.facing * (b.size.y / Grid.CELL / 2.0 + 0.9)
+	for i in RaidLayout.SLOTS.size():
+		spots["t_%d" % i] = _turret_spot(i)
 	for i in _res.size():
 		if _res[i].fled:
 			continue
@@ -413,6 +420,8 @@ func _interact() -> void:
 			_hud.open_storage()
 		_ when _near.begins_with("r_"):
 			_hud.open_jobs(int(_near.substr(2)))
+		_ when _near.begins_with("t_"):
+			_hud.open_turret(int(_near.substr(2)))
 		_ when _near.begins_with("bld_"):
 			var b: BuildingData = data.building(StringName(_near.substr(4)))
 			var open := func() -> void: _hud.open_building(b)
@@ -872,6 +881,9 @@ func _build_buildings() -> void:
 
 
 func _prompt_for(key: String) -> String:
+	if key.begins_with("t_"):
+		var td: TurretData = data.turrets.get(StringName(str(meta.raid_defs.get(key.substr(2), ""))))
+		return "%s을(를) 본다" % td.full_name() if td != null else "터렛 자리를 본다"
 	if key.begins_with("r_"):
 		var i: int = int(key.substr(2))
 		return "%s에게 일을 맡긴다" % meta.residents[i].name if i < meta.residents.size() else ""
@@ -1108,6 +1120,7 @@ func _start_defense() -> void:
 	rules.yard = false
 	rules.start_field()
 	rules.set_blockers(_rects, _circles, _low_rects, _low_circles)
+	_start_turrets()
 	_defense = RiftRaid.Defense.new(rules, data.meta)
 	_defense.wave_started.connect(func(n: int, last: bool) -> void:
 		_camera.add_shake(0.3)
@@ -1137,8 +1150,11 @@ func _defense_admin_check() -> void:
 func _hide_folk(hide: bool) -> void:
 	for id in _folk:
 		(_folk[id].root as Node3D).visible = not hide
-	for r in _res:
-		(r.root as Node3D).visible = not hide and not r.fled
+	for r in _res:   # 일하는 주민은 숨지 않고 창·방패를 든다(약탈 3단계, 모양만)
+		(r.root as Node3D).visible = not r.fled
+		var npc: Variant = (r.P as Dictionary).get("npc")
+		if npc is NpcModel:
+			(npc as NpcModel).arm(hide)
 	for w in _walkers:
 		(w.root as Node3D).visible = not hide
 
@@ -1163,6 +1179,7 @@ func _on_defense_won() -> void:
 
 ## 방어전이 끝나 마을로 돌아간다(규칙은 다시 수련장 모드, 적은 치우고 주민이 돌아온다).
 func _end_defense_mode() -> void:
+	_stop_turrets()
 	for e in rules.enemies.duplicate():
 		if e.pack != &"":
 			e.dead = true
@@ -1183,6 +1200,7 @@ func _on_defense_lost(_won: bool) -> void:
 		return
 	_def_over = true
 	_defense = null
+	_stop_turrets()
 	RiftRaid.defense_lose(meta, data)
 	meta.save()
 	Meta.wake_at_gate = true
@@ -1517,3 +1535,93 @@ static func _mat(c: Color, metal: float = 0.0, rough: float = 0.8, glow: bool = 
 		m.emission = c
 		m.emission_energy_multiplier = 1.2
 	return m
+
+
+
+# ---------------------------------------------------------------- 내 마을 터렛(약탈 3단계, docs/village_raid.md)
+
+var _turret_fx := TurretFx.new()
+var _turret_nodes: Dictionary = {}   ## 자리 → Node3D(터렛 또는 빈 자리 표시)
+var _turret_circles: Array = []      ## _circles에 더한 터렛 막힘
+var _turrets: Turrets = null         ## 방어전 동안만
+
+
+## 자리마다 빈 자리 표시나 놓인 터렛을 세운다. 벽(wall)은 반지름만큼, 서 있는 터렛은 몸만큼 막고 함정은 안 막는다.
+func _build_turrets() -> void:
+	for k in _turret_nodes:
+		(_turret_nodes[k] as Node3D).queue_free()
+	_turret_nodes.clear()
+	for c in _turret_circles:
+		_circles.erase(c)
+	_turret_circles.clear()
+	for i in RaidLayout.SLOTS.size():
+		var at: Vector2 = RaidLayout.SLOTS[i]
+		var td: TurretData = data.turrets.get(StringName(str(meta.raid_defs.get(str(i), ""))))
+		var n: Node3D = TurretArt.build(td.id) if td != null else TurretArt.slot_marker()
+		add_child(n)
+		n.position = Grid.cells_to_world(at)
+		var out: Vector2 = at - TURRET_FACE_FROM
+		n.rotation.y = atan2(-out.x, -out.y)   # 머리(-Z)가 마을 바깥을 본다
+		_turret_nodes[i] = n
+		if td == null:
+			continue
+		var act: StringName = Turrets.act_of(td)
+		if td.hidden:
+			TurretArt.set_shown(n, false)
+		if act == Turrets.TRAP:
+			continue
+		var circ := [at, td.reach if act == Turrets.WALL else TURRET_BODY]
+		_circles.append(circ)
+		_turret_circles.append(circ)
+
+
+const TURRET_FACE_FROM: Vector2 = Vector2(19.0, 12.0)   ## 터렛이 등지는 곳(마을 가운데)
+const TURRET_BODY: float = 0.55                          ## 서 있는 터렛의 막힘 반지름(칸)
+
+
+## E를 받는 자리: 막는 터렛이면 마을 가운데 쪽 앞, 아니면 그 자리.
+func _turret_spot(i: int) -> Vector2:
+	var at: Vector2 = RaidLayout.SLOTS[i]
+	var td: TurretData = data.turrets.get(StringName(str(meta.raid_defs.get(str(i), ""))))
+	if td == null or Turrets.act_of(td) == Turrets.TRAP:
+		return at
+	var r: float = (td.reach if Turrets.act_of(td) == Turrets.WALL else TURRET_BODY) + 0.8
+	return at + (TURRET_FACE_FROM - at).normalized() * r
+
+
+func _on_turret_changed(slot: int) -> void:
+	_build_turrets()
+	var n: Node3D = _turret_nodes.get(slot)
+	if n != null:
+		_sfx.play(&"thump", n.position + Vector3(0, 0.6, 0), -4.0)
+		_turret_fx.wall_hit(n.position + Vector3(0, 0.5, 0), StringName(str(meta.raid_defs.get(str(slot), "palisade"))))
+
+
+## 방어전이 서면 내 터렛이 돈다(Turrets defend). 효과는 TurretFx.
+func _start_turrets() -> void:
+	_turrets = Turrets.new(rules, data.turrets, meta.raid_defs, Turrets.DEFEND)
+	_turrets.fired.connect(func(t: Dictionary, target: Enemy) -> void:
+		_turret_fx.shot(Grid.cells_to_world(t.pos, 2.2), Grid.cells_to_world(target.pos, 1.0), t.kind)
+		_sfx.play(&"swish", Grid.cells_to_world(t.pos, 2.0), -8.0))
+	_turrets.burned.connect(func(t: Dictionary) -> void:
+		_turret_fx.aura(Grid.cells_to_world(t.pos), _turret_reach(t) * Grid.CELL, t.kind))
+	_turrets.stabbed.connect(func(t: Dictionary) -> void:
+		TurretArt.set_shown(_turret_nodes.get(t.slot), true)
+		_turret_fx.stab(Grid.cells_to_world(t.pos), t.kind))
+	_turrets.bladed.connect(func(t: Dictionary) -> void:
+		_turret_fx.blade(_turret_nodes.get(t.slot), Grid.cells_to_world(t.pos), _turret_reach(t) * Grid.CELL, t.kind)
+		_sfx.play(&"swish_big", Grid.cells_to_world(t.pos, 1.2), -6.0))
+
+
+func _turret_reach(t: Dictionary) -> float:
+	var td: TurretData = data.turrets.get(t.kind)
+	return td.reach if td != null else 1.0
+
+
+## 방어전이 끝나면 터렛을 멈추고 드러난 함정을 다시 숨긴다.
+func _stop_turrets() -> void:
+	_turrets = null
+	for i in _turret_nodes:
+		var td: TurretData = data.turrets.get(StringName(str(meta.raid_defs.get(str(i), ""))))
+		if td != null and td.hidden:
+			TurretArt.set_shown(_turret_nodes[i], false)

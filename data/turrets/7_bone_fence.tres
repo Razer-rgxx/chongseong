@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TurretData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/turret_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bone_fence"
+display_name = "거인 뼈 울타리"
+desc = "거인의 갈비뼈로 엮은 울타리. 길을 막고 목책보다 단단하다."
+order = 7
+era = &"past"
+act = &"wall"
+cost_shards = 35
+cost_mats = {"stone": 4, "wood": 4}
+hp = 300.0
+reach = 1.1
+damage = 0.0
+interval = 99.0
+knock = 0.0
+burn = false
+blocks = true
+hidden = false
+power = 8

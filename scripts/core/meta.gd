@@ -140,6 +140,8 @@ var raid_wins: int = 0
 var raid_taken: int = 0
 var raid_lost: int = 0
 var raid_news: String = ""
+## 관리 명령 `터렛 전부`: 이 세션 동안 모든 터렛이 열리고 값 없이 놓인다(저장 안 함, 시험용).
+static var turret_free: bool = false
 ## 닻의 선장의 맹세(기억 넷 + 미래 2막 뒤 선착장에서 받는다). 없으면 봉인 제단이 안 열린다.
 var captain_oath: bool = false
 ## 닻의 선장의 희생(2026-11-26): 흑룡을 쓰러뜨리면 선장이 봉인의 첫 닻이 되어 떠난다(beast_slain이 한 번 켠다). 마을 사람처럼 막을 수 없다.
@@ -2373,14 +2375,30 @@ func _drop_head(chief: String) -> void:
 # ---------------------------------------------------------------- 마을 약탈과 터렛(docs/village_raid.md)
 
 ## 터렛을 자리에 놓는다(조각과 재료를 낸다). 자리가 차 있거나 모자라면 false.
-func place_turret(slot: int, td: TurretData, rd: RaidData) -> bool:
+## free: 값을 내지 않고 잠금도 안 본다(관리 명령 `터렛 전부`의 시험 놓기).
+func place_turret(slot: int, td: TurretData, rd: RaidData, free: bool = false) -> bool:
 	if td == null or not RaidLayout.slot_ok(slot) or raid_defs.has(str(slot)) or raid_defs.size() >= rd.max_turrets:
 		return false
-	if shards < td.cost_shards or not can_pay(td.cost_mats):
+	if free or turret_free:
+		raid_defs[str(slot)] = String(td.id)
+		return true
+	if not turret_unlocked(td) or shards < td.cost_shards or not can_pay(td.cost_mats):
 		return false
 	pay(td.cost_mats)
 	shards -= td.cost_shards
 	raid_defs[str(slot)] = String(td.id)
+	return true
+
+
+## 터렛의 시대가 열렸는가: 당대는 늘, 과거는 past_open(), 미래는 rift_open() 뒤.
+func turret_unlocked(td: TurretData) -> bool:
+	if td == null:
+		return false
+	if turret_free:
+		return true
+	match td.era:
+		&"past": return past_open()
+		&"future": return rift_open()
 	return true
 
 
@@ -2391,7 +2409,7 @@ func remove_turret(slot: int, d: GameData) -> bool:
 		return false
 	var td: TurretData = d.turrets.get(StringName(raid_defs[k]))
 	raid_defs.erase(k)
-	if td != null:
+	if td != null and not turret_free:
 		shards += int(float(td.cost_shards) * d.raid.remove_refund)
 	return true
 

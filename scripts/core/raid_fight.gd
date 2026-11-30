@@ -3,7 +3,7 @@ extends RefCounted
 ## 실시간 마을 약탈 싸움(docs/village_raid.md 2단계). Rules의 1대1 결투 위에 얹는다:
 ## 자리 0 = 방어자(방장, 제 마을), 자리 1 = 공격자. 두 쪽 컴퓨터가 같은 입력으로 같은 결과를 내야 하므로 랜덤을 쓰지 않는다.
 ## - 공격자가 부술 것(공격자 자리의 맞힐 것에 더한다): 창고·건물·터렛·주민 방어병. 모두 Rules의 적(Enemy)이라 Moves가 그대로 맞힌다.
-## - 공격자를 때리는 것: 방어자 영주(결투 그대로), 터렛(쇠뇌·화로·함정), 주민 방어병(다가와 벤다).
+## - 공격자를 때리는 것: 방어자 영주(결투 그대로), 터렛(act: shoot·aura·trap·blade, shoot·blade는 민다), 주민 방어병(다가와 벤다).
 ## - 방어자가 쓰러지면 respawn_time 뒤 창고 옆에서 다시 일어선다.
 ## - 끝(2026-11-30 오픈월드로 고침: 정해진 판 시간이 없다): 공격자가 쓰러지면 막은 것, 창고가 부서지면 털린 것,
 ##   공격자가 마을 가장자리로 빠져나가면(`exit_margin`) 그때까지 부순 만큼. `raid_time`은 끊긴 싸움을 끝내는 안전 상한뿐.
@@ -115,8 +115,8 @@ func _attacker() -> LordState:
 
 
 ## 터렛·주민 방어병이 공격자를 때린다(결투의 맞음 규칙 그대로: 구르기·맞은 뒤 무적·반격 자세).
-func _hit_attacker(damage: float, _from: Vector2) -> void:
-	rules._duel_hurt(ATT, damage, Vector2.ZERO, false)
+func _hit_attacker(damage: float, _from: Vector2, knock: Vector2 = Vector2.ZERO) -> void:
+	rules._duel_hurt(ATT, damage, knock, false)
 
 
 ## 한 틱(rules.step_duel 다음).
@@ -143,10 +143,10 @@ func step(dt: float) -> void:
 		_finish(true)
 
 
-## 마을 가장자리(빠져나가는 자리)인가.
+## 마을 가장자리(빠져나가는 자리)인가. 마을 크기는 RaidLayout.SIZE(변경 땅 안에서 싸워도 마을 칸으로 본다).
 func _at_edge(p: Vector2) -> bool:
 	var m: float = d.raid.exit_margin
-	var sz := Vector2(Grid.size)
+	var sz: Vector2 = RaidLayout.SIZE
 	return p.x <= m or p.y <= m or p.x >= sz.x - m or p.y >= sz.y - m
 
 
@@ -159,14 +159,30 @@ func _step_turrets(dt: float) -> void:
 		if float(t.cd) > 0.0:
 			continue
 		var td: TurretData = d.turrets[t.kind]
-		if td.damage <= 0.0 or td.blocks:
+		var act: StringName = Turrets.act_of(td)
+		if td.damage <= 0.0 or act == Turrets.WALL:
 			continue
-		if (t.pos as Vector2).distance_to(A.pos) > td.reach:
+		var off: Vector2 = A.pos - (t.pos as Vector2)
+		if off.length() > td.reach:
 			continue
-		_hit_attacker(td.damage, t.pos)
+		# shoot·blade는 터렛에서 바깥으로 민다(blade = 둘레 베기, 공격자는 하나뿐). aura·trap은 밀지 않는다.
+		var kick: Vector2 = Vector2.ZERO
+		if (act == Turrets.SHOOT or act == Turrets.BLADE) and td.knock > 0.0:
+			kick = (off.normalized() if off.length() > 0.001 else Vector2.RIGHT) * td.knock
+		_hit_attacker(td.damage, t.pos, kick)
 		t.cd = td.interval
 		t.shown = true
 		turret_fired.emit(t)
+
+
+## 살아 있는 벽 터렛(wall)의 막힘 원 [자리, 반지름]. 장면이 rules.set_blockers에 더한다(부서지면 빠진다).
+func wall_blockers() -> Array:
+	var out: Array = []
+	for t in turrets:
+		var td: TurretData = d.turrets[t.kind]
+		if not (t.e as Enemy).dead and Turrets.act_of(td) == Turrets.WALL:
+			out.append([t.pos, td.reach])
+	return out
 
 
 func _step_guards(dt: float, R: RaidData) -> void:
