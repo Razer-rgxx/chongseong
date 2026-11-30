@@ -212,6 +212,8 @@ static var wake_note: String = ""
 static var wake_at_crypt: bool = false
 ## 녹슨 미래 구역에서 돌아왔다(나왔거나 쓰러졌다): 들판의 갈라진 틈 앞에서 깬다.
 static var wake_at_rift: bool = false
+## 변경 땅(약탈 4단계)에서 돌아왔다(나왔거나 쓰러졌다): 마을 남쪽 길 끝에서 깬다.
+static var wake_at_south: bool = false
 ## 관리 명령 미래: 들판이 읽고 끄며 바로 녹슨 미래 구역으로 간다.
 static var go_future: bool = false
 ## 관리 명령 `시대 과거`·시대 창에서 과거를 골랐다: 들판이 이어받아 과거로 건넌다.
@@ -250,6 +252,7 @@ static func wipe(path: String = SAVE_PATH) -> void:
 	wake_note = ""
 	wake_at_crypt = false
 	wake_at_rift = false
+	wake_at_south = false
 	shards_from = -1
 
 

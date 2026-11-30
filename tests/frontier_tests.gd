@@ -175,6 +175,14 @@ func _flow() -> void:
 	fr.rules.lords[RaidFight.ATT].pos = cottage.plot
 	fr.step(LordInput.new())
 	check.call(fr.rules.lords[RaidFight.ATT].pos != cottage.plot, "변경 땅 약탈: 공격자는 집에 막힌다")
+	# 밀려서는 목책 밖으로 안 나간다(틈으로 제 발로 걸어 나갈 때만)
+	var inn := Vector2(8.0, RaidVillage.FENCE.end.y - 0.8)
+	check.call(FrontierLayout.in_village(fr.keep_in(Vector2(8.0, RaidVillage.FENCE.end.y + 0.8), true, LordInput.new())), "변경 땅 약탈: 밀려 목책을 넘으면 안으로 되돌린다")
+	var gap_out := Vector2(RaidLayout.ENTRY.x, RaidVillage.FENCE.end.y + 0.5)
+	var walk := LordInput.new()
+	walk.move = Vector2(0, 1)
+	check.call(FrontierLayout.in_village(fr.keep_in(gap_out, true, LordInput.new())) and fr.keep_in(gap_out, true, walk) == gap_out, "변경 땅 약탈: 틈으로 밀리면 안으로, 걸어 나가면 그대로(빠져나감)")
+	check.call(fr.keep_in(inn, true, LordInput.new()) == inn, "변경 땅 약탈: 안에서는 그대로")
 	# 결정성: 같은 시드·같은 입력이면 같은 상태
 	var h: Array = []
 	for k in 2:

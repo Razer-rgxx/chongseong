@@ -9,7 +9,7 @@ const HEAD_ALIAS: Dictionary = {
 	"망루": "chief_tower", "늑대": "chief_grove", "발치": "chief_foot", "방패": "chief_keep", "늪": "chief_marsh",
 	"채석": "chief_quarry", "불탄": "chief_hamlet", "까마귀": "chief_pass", "무덤기사": "boss", "무덤주인": "crypt",
 }
-const NAMES: PackedStringArray = ["날씨", "재료", "머리", "낯선이", "미래", "시대", "이야기", "닻", "첫닻", "기억", "룬", "균열", "방어", "리그", "시즌", "꾸미기", "터렛"]
+const NAMES: PackedStringArray = ["날씨", "재료", "머리", "낯선이", "미래", "시대", "이야기", "닻", "첫닻", "기억", "룬", "균열", "방어", "리그", "시즌", "꾸미기", "터렛", "변경"]
 
 
 ## 입력 글이 명령이면 {name, args}, 아니면 빈 사전.
@@ -63,6 +63,8 @@ static func describe(cmd: Dictionary) -> String:
 			return "꾸미기 전부 · 꾸미기 처음 (전부: 망토·머리·베기 빛 항목을 모두 가진 것으로 / 처음: 가진 것과 입은 것을 처음으로). 마을 거울 창에서 입는다"
 		"시즌":
 			return "시즌 다음 (시즌 번호를 하나 올린다: 지난 시즌 최고 티어가 칭호로 남고 3단계 내려간다)"
+		"변경":
+			return "변경 (마을 남쪽 변경 땅으로 바로 간다. 쥔 검은 검집의 검)"
 		"터렛":
 			return "터렛 전부 · 터렛 끔 (전부: 이 세션 동안 모든 시대의 터렛이 열리고 값 없이 놓인다, 시험용 / 끔: 되돌림). 마을 터렛 자리 E"
 		"방어":
@@ -227,6 +229,14 @@ static func apply(cmd: Dictionary, rules: Rules, meta: Meta) -> String:
 			meta.cos_sync()
 			meta.save()
 			return "관리: 꾸미기를 처음으로 돌렸다(조건이 찬 것은 다시 열린다)"
+		"변경":
+			var tree := Engine.get_main_loop() as SceneTree
+			if tree == null:
+				return "장면을 바꿀 수 없습니다."
+			tree.paused = false
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			SceneLoader.go(tree, FrontierLayout.SCENE)
+			return "관리: 변경 땅으로 간다"
 		"터렛":
 			if a.is_empty() or not ["전부", "끔"].has(a[0]):
 				return "터렛 전부, 끔 중 하나를 적으세요."

@@ -126,6 +126,7 @@
 | 2026-11-30 | 마을 약탈 2단계(docs/village_raid.md): 실시간 약탈 싸움 규칙 `RaidFight`(결투 위, 방어자 영주·터렛·무기 든 주민 vs 공격자, 창고·건물·터렛 부수기, 방어자 다시 일어섬, 끝 판정·약탈률), `Meta.raid_lose`(조각·건물 망가짐·방패). 테스트 22 |
 | 2026-11-30 | 마을 약탈을 오픈월드로 고침: 사용자 "판이 아니라 오픈월드, 마크에서 상대 기지 찾는 것처럼". 남쪽 변경 땅에 접속한 사람의 마을이 정해진 자리에 서고(마을만 보임, 지도 표시 없이 탐험), 약탈 싸움은 판 시간 없이 쓰러짐·창고·빠져나감으로 끝난다(`RaidFight` 고침, 테스트 27) |
 | 2026-11-30 | 마을 약탈 3단계 내 마을 터렛(docs/village_raid.md): 터렛 14종(`TurretData.era`·`act`·`full_name()`, 당대 넷 + 수동 칼 터렛, 과거 넷, 미래 다섯), `Turrets`·`RaidFight`가 act로 돈다(blade = 둘레 모두 베고 바깥으로 밂, 신호 `bladed`), 시대 잠금 `Meta.turret_unlocked`(과거 `past_open`, 미래 `rift_open`), `RaidLayout.SIZE`(50×24)로 가장자리. 마을 자리 8을 그림에 맞게 옮기고 빈 자리 표시·터렛 모양, E로 고르기 창(`LobbyHud.open_turret`, 놓기·빼기), 벽과 서 있는 터렛은 막힘, 균열 방어전에서 터렛이 쏘고(`TurretFx`) 일하는 주민이 창·방패를 든다. 관리 `터렛 전부`. 테스트 +34 |
+| 2026-11-30 | 마을 약탈 4단계 변경 땅(docs/village_raid.md): 마을 남쪽 길 끝 E → 검 고르기 → `scenes/frontier/frontier.tscn`(200×160칸, 들판처럼 걷고 무리 넷과 싸움, 낮 고정). 자리·수치 `FrontierLayout`(마을 자리 8, 이름 해시 `site_for`, 무리, 막힘), 흐름 `FrontierRaid`(마을 앉히기·목책 안에 들어서면 call_time 뒤 그 자리에서 `RaidFight`·끝나면 `Meta.raid_win`·판 알림·방패). 시험 마을 셋(`LocalRaidBoard.fill_test`), 쓰러지면 마을 남쪽 길에서 깬다. 관리 `변경`. 테스트 +47 |
 
 ### 버린 방향
 

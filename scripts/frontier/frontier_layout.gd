@@ -43,6 +43,8 @@ const DEF_GRADE_MAX: int = 3
 const TURRET_BODY: float = 0.55
 ## 목책 줄을 막힘 사각형으로 넓히는 폭(칸, 마을과 같다).
 const FENCE_GROW: float = 0.35
+## 약탈 중 남쪽 길 틈으로 "걸어 나간다"고 보는 남쪽 입력(LordInput.move.y). 그보다 약하면 밀려 나가도 안으로 되돌린다.
+const WALK_OUT: float = 0.3
 
 
 ## 이름 → 자리 번호(이름 해시, 찬 자리면 다음). taken: 자리 번호 → 아무 값. 다 찼으면 -1.

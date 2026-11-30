@@ -15,6 +15,8 @@ const DUEL_PATH: String = "res://scenes/duel/duel.tscn"
 @export var shrine_at: Vector2 = Vector2(24.5, 8.0)
 @export var rack_at: Vector2 = Vector2(9.0, 15.0)
 @export var gate_at: Vector2 = Vector2(17.0, 2.5)
+## 남쪽 길 끝(약탈 4단계): E로 변경 땅에 나선다. 돌아오면 여기서 깬다.
+@export var south_at: Vector2 = Vector2(17.0, 21.4)
 @export var reach: float = 2.0
 ## 15단계(docs/village.md): 의뢰판, 수련장(울타리 칸 rect, 서쪽 틈의 y 범위, 허수아비, 검 걸이), 상인의 수레와 상인.
 @export var board_at: Vector2 = Vector2(21.5, 5.2)
@@ -60,7 +62,7 @@ const RECRUITS: Dictionary = {
 }
 
 ## 들를 곳 앞에 섰을 때 아래 띠에 뜨는 말.
-const PROMPTS: Dictionary = {"storage": "검 보관집에 들른다", "storage_site": "검 보관집 터를 본다", "forge": "대장간에 들른다", "shrine": "성소에서 기도한다", "rack": "검 진열대를 본다", "gate": "들판으로 나간다", "board": "의뢰판을 본다", "yard_rack": "검 걸이에서 검을 고른다", "merchant": "떠돌이 상인과 거래한다", "duel": "결투 말뚝을 본다", "mirror": "거울 앞에 선다"}
+const PROMPTS: Dictionary = {"storage": "검 보관집에 들른다", "storage_site": "검 보관집 터를 본다", "forge": "대장간에 들른다", "shrine": "성소에서 기도한다", "rack": "검 진열대를 본다", "gate": "들판으로 나간다", "south": "변경 땅으로 나간다", "board": "의뢰판을 본다", "yard_rack": "검 걸이에서 검을 고른다", "merchant": "떠돌이 상인과 거래한다", "duel": "결투 말뚝을 본다", "mirror": "거울 앞에 선다"}
 @export var max_ticks_per_frame: int = 8
 
 ## 온라인 찾기(22단계). 결투 장면으로 넘어가면 비운다.
@@ -166,6 +168,7 @@ func _ready() -> void:
 	_hud.bought.connect(func(_id: StringName) -> void: _sfx.play(&"thump", Grid.cells_to_world(merchant_at, 1.0), -6.0))
 	_hud.yard_sword_picked.connect(_on_yard_sword)
 	_hud.field_go.connect(_on_field_go)
+	_hud.frontier_go.connect(_on_frontier_go)
 	_hud.duel_go.connect(_on_duel_go)
 	_hud.duel_online.connect(_on_duel_online)
 	_hud.duel_ranked.connect(func(id: int) -> void: _on_duel_online(id, true))
@@ -198,6 +201,15 @@ func _ready() -> void:
 	_refresh_anvil()
 	_hud.area_title("언덕 아래 " + data.meta.tier_names[_tier])
 	_check_tier()
+	if Meta.wake_at_south:   # 변경 땅에서 돌아왔거나 쓰러졌다: 남쪽 길 끝에서 깬다(약탈 4단계)
+		Meta.wake_at_south = false
+		rules.lord.pos = south_at + Vector2(0.0, -1.2)
+		rules.lord.prev_pos = rules.lord.pos
+		_camera.target = Grid.cells_to_world(rules.lord.pos)
+		_camera.snap()
+		if Meta.wake_note != "":
+			_hud.toast(Meta.wake_note)
+			Meta.wake_note = ""
 	if Meta.wake_at_gate:   # 들판에서 쓰러졌다: 잃은 것 없이 북문 앞에서 깬다
 		Meta.wake_at_gate = false
 		rules.lord.pos = gate_at + FieldLayout.WAKE_OFFSET
@@ -335,7 +347,7 @@ func _process(delta: float) -> void:
 	_camera.target = _lord.position
 	var p: Vector2 = rules.lord.pos
 	_near = ""
-	var spots := {"forge": forge_at + Vector2(0, 2.2), "shrine": shrine_at + Vector2(0, 1.8), "rack": rack_at + Vector2(1.6, 0), "gate": gate_at + Vector2(0, 1.0),
+	var spots := {"forge": forge_at + Vector2(0, 2.2), "shrine": shrine_at + Vector2(0, 1.8), "rack": rack_at + Vector2(1.6, 0), "gate": gate_at + Vector2(0, 1.0), "south": south_at,
 		"board": board_at + Vector2(0, 1.3), "yard_rack": yard_rack_at + Vector2(0, 0.9), "merchant": merchant_at, "duel": duel_at + Vector2(0, 1.4), "mirror": mirror_at + Vector2(0, 1.4),
 		("storage" if meta.storage_house else "storage_site"): storage_at + Vector2(-0.3, 1.75)}
 	for b in data.buildings:
@@ -410,6 +422,8 @@ func _interact() -> void:
 			_hud.open_rack()
 		"gate":
 			_hud.open_field_pick()
+		"south":
+			_hud.open_field_pick(true)
 		"duel":
 			_hud.open_duel()
 		"mirror":
@@ -1361,6 +1375,13 @@ func _apply_yard_sword() -> void:
 	_move_fx.tint = MoveArt.STEEL if s == null else (Color(0.9, 0.92, 1.0) if s.grade == 0 else (data.grades.colors[s.grade] as Color).lightened(0.25))
 	if s != null and rules.moves != null:
 		rules.moves.clear()
+
+
+## 남쪽 길에서 검을 골랐다: 변경 땅으로 나선다(약탈 4단계, 고른 검은 Meta.carry_sword로 넘어간다).
+func _on_frontier_go(id: int) -> void:
+	Meta.carry_sword = id
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	SceneLoader.go(get_tree(), FrontierLayout.SCENE)
 
 
 ## 북문에서 검을 골랐다: 들판으로 나선다(고른 검은 Meta.carry_sword로 넘어간다).

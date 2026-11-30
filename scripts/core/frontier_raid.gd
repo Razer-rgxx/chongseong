@@ -114,11 +114,24 @@ func begin(att: Sword, p: Vector2, seed_value: int) -> void:
 func step(att_input: LordInput) -> void:
 	if fight == null or fight.done:
 		return
+	var A: LordState = rules.lords[RaidFight.ATT]
+	var was_in: bool = FrontierLayout.in_village(A.pos)
 	rules.step_duel(LordInput.new(), att_input)
+	A.pos = keep_in(A.pos, was_in, att_input)
+	A.pos = push(A.pos, A.airborne())
 	fight.step(rules.dt)
-	if not fight.done:
-		var A: LordState = rules.lords[RaidFight.ATT]
-		A.pos = push(A.pos, A.airborne())
+
+
+## 목책을 넘어 밀려 나가지 않게(터렛·방어병의 밀기): 목책 안에 있다가 밖으로 나왔는데, 남쪽 길 틈으로 걸어 나가는 게 아니면 안으로 되돌린다.
+## 빠져나감(RaidFight의 가장자리)은 틈으로 제 발로 걸어 나갈 때만 센다.
+func keep_in(p: Vector2, was_in: bool, inp: LordInput) -> Vector2:
+	if not was_in or FrontierLayout.in_village(p):
+		return p
+	var gap: bool = absf(p.x - RaidLayout.ENTRY.x) <= RaidVillage.SOUTH_GAP_HALF
+	if gap and inp != null and inp.move.y > FrontierLayout.WALK_OUT:
+		return p
+	var m := Vector2(FrontierLayout.FENCE_GROW + Blockers.BODY, FrontierLayout.FENCE_GROW + Blockers.BODY)
+	return p.clamp(RaidVillage.FENCE.position + m, RaidVillage.FENCE.end - m)
 
 
 ## 싸우는 마을의 막힘 밖으로 민다(마을 칸): 목책·집·창고·터렛 몸, 부서지지 않은 벽.

@@ -15,6 +15,8 @@ signal bought(id: StringName)
 signal yard_sword_picked(id: int)
 ## 17단계: 북문에서 검을 골라 들판으로 나선다(SwordData.id, 0은 맨손).
 signal field_go(id: int)
+## 남쪽 길(약탈 4단계): 변경 땅으로 들고 나갈 검을 골랐다.
+signal frontier_go(id: int)
 ## 21단계: 결투 말뚝에서 1P와 2P가 들 검을 골라 겨룬다(SwordData.id, 0은 맨손).
 signal duel_go(a: int, b: int)
 ## 22단계: 모르는 사람과 겨루기. 검을 골랐다(찾기 시작) / 찾는 도중에 창을 닫았다(취소).
@@ -79,6 +81,7 @@ var _yard_pick: Label
 var _readout: Label
 ## 17단계: 검 고르기 창이 북문용인지(검 걸이 창을 같이 쓴다)와 거기서 고른 검, 들판의 체력 막대.
 var _gate_mode: bool = false
+var _frontier_mode: bool = false   ## 검 고르기가 남쪽 길(변경 땅)로 나서는 것
 var _gate_pick: int = 0
 ## 검 보관집(2026-11-21): 북문에서 고르는 나머지 칸의 검(칸 2부터, 0은 빈 칸).
 var _gate_more: Array[int] = []
@@ -1190,7 +1193,8 @@ func open_yard_rack() -> void:
 
 
 ## 북문(17단계): 들고 나갈 검을 고른다. 목록은 검 걸이와 같다(검집의 검 + 도감에서 찾은 검 + 맨손).
-func open_field_pick() -> void:
+func open_field_pick(frontier: bool = false) -> void:
+	_frontier_mode = frontier
 	_gate_mode = true
 	_gate_pick = Meta.carry_sword if Meta.carry_sword >= 0 else maxi(0, meta.sheath_id)
 	if not meta.usable(_gate_pick):
@@ -1202,7 +1206,7 @@ func open_field_pick() -> void:
 func _render_yard_rack() -> void:
 	for c in _yard_box.get_children():
 		c.queue_free()
-	UiKit.header(_yard_box, "들판으로 나선다" if _gate_mode else "수련장 검 걸이", func() -> void:
+	UiKit.header(_yard_box, ("변경 땅으로 나선다" if _frontier_mode else "들판으로 나선다") if _gate_mode else "수련장 검 걸이", func() -> void:
 		_gate_mode = false
 		close())
 	if _gate_mode:
@@ -1263,7 +1267,7 @@ func _render_yard_rack() -> void:
 	if _gate_mode:
 		_yard_box.add_child(UiKit.button("나선다", func() -> void:
 			Meta.carry_more = _gate_more.duplicate()
-			field_go.emit(_gate_pick), 40.0))
+			(frontier_go if _frontier_mode else field_go).emit(_gate_pick), 40.0))
 
 
 ## 결투 말뚝(21단계): 같은 PC로 겨루기, 모르는 사람과 겨루기(22단계까지 흐리게).
