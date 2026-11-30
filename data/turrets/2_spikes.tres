@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TurretData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/turret_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"spikes"
+display_name = "가시 함정"
+desc = "밟은 적을 찌른다. 남의 마을에서는 안 보이다가 밟으면 드러난다."
+order = 2
+cost_shards = 30
+cost_mats = {"iron": 3}
+hp = 1.0
+reach = 1.2
+damage = 18.0
+interval = 1.5
+knock = 0.0
+burn = false
+blocks = false
+hidden = true
+power = 10

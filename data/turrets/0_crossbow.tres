@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TurretData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/turret_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"crossbow"
+display_name = "쇠뇌탑"
+desc = "사거리 안 가장 가까운 적을 쏜다. 남의 마을에서는 영주를 쏜다."
+order = 0
+cost_shards = 40
+cost_mats = {"wood": 4, "iron": 2}
+hp = 140.0
+reach = 9.0
+damage = 12.0
+interval = 1.1
+knock = 3.0
+burn = false
+blocks = false
+hidden = false
+power = 14

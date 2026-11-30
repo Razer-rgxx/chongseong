@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TurretData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/turret_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"brazier"
+display_name = "불 화로"
+desc = "둘레의 적을 태운다. 남의 마을에서는 다가온 영주를 태운다."
+order = 1
+cost_shards = 55
+cost_mats = {"stone": 4, "iron": 2}
+hp = 180.0
+reach = 3.0
+damage = 5.0
+interval = 0.5
+knock = 0.0
+burn = true
+blocks = false
+hidden = false
+power = 16

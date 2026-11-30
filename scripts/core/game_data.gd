@@ -20,6 +20,9 @@ var duel: DuelData
 var hill_zone: HillZoneData
 ## 39단계 말의 수치(들판에서만).
 var horse: HorseData
+## 마을 약탈과 터렛(docs/village_raid.md).
+var raid: RaidData
+var turrets: Dictionary = {}   ## id → TurretData
 ## 파일 이름 순서(0 단검, 1 장검, 2 대검, 3 세검).
 var forms: Array[FormData] = []
 ## 파일 이름 순서(001 … 511).
@@ -55,6 +58,10 @@ static func load_default() -> GameData:
 	d.hill_zone = load(DIR + "hill_zone.tres") as HillZoneData if ResourceLoader.exists(DIR + "hill_zone.tres") else null
 	d.duel = load(DIR + "duel.tres") as DuelData if ResourceLoader.exists(DIR + "duel.tres") else DuelData.new()
 	d.horse = load(DIR + "horse.tres") as HorseData if ResourceLoader.exists(DIR + "horse.tres") else HorseData.new()
+	d.raid = load(DIR + "raid.tres") as RaidData if ResourceLoader.exists(DIR + "raid.tres") else RaidData.new()
+	for path in _tres_in(DIR + "turrets/"):
+		var tu := load(path) as TurretData
+		d.turrets[tu.id] = tu
 	for path in _tres_in(DIR + "forms/"):
 		d.forms.append(load(path) as FormData)
 	for path in _tres_in(DIR + "buildings/"):

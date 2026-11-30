@@ -132,6 +132,14 @@ var rr_closed: int = 0
 var rr_cut: int = 0
 ## 터진 균열의 마을 방어전이 아직 안 치러졌다(마을에 들어서면 시작, 이기면 지우고 지면 건물이 망가진다. 2026-11-26 방어전).
 var rr_breach_pending: bool = false
+## 마을 약탈과 터렛(docs/village_raid.md): 자리(글) → 터렛 id, 적용한 털림 기록, 방패 끝(유닉스 초), 기록, 소식.
+var raid_defs: Dictionary = {}
+var raid_seen: Array = []
+var raid_shield_until: int = 0
+var raid_wins: int = 0
+var raid_taken: int = 0
+var raid_lost: int = 0
+var raid_news: String = ""
 ## 닻의 선장의 맹세(기억 넷 + 미래 2막 뒤 선착장에서 받는다). 없으면 봉인 제단이 안 열린다.
 var captain_oath: bool = false
 ## 닻의 선장의 희생(2026-11-26): 흑룡을 쓰러뜨리면 선장이 봉인의 첫 닻이 되어 떠난다(beast_slain이 한 번 켠다). 마을 사람처럼 막을 수 없다.
@@ -250,7 +258,7 @@ func save(path: String = SAVE_PATH) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"shards": shards, "sheath_id": sheath_id, "sheath_lv": sheath_lv, "sheath_peak": sheath_peak, "sheath_ins": Array(sheath_ins), "bless": bless, "found": found, "best": best, "best_kills": best_kills, "best_chain": best_chain, "runs": runs, "mats": {"wood": mat(&"wood"), "stone": mat(&"stone"), "iron": mat(&"iron")}, "mat_spots": Array(mat_spots), "mat_spots_ready": mat_spots_ready, "built": built.keys().map(func(k): return String(k)), "residents": residents.map(func(r): return {"name": r.name, "look": String(r.look), "job": String(r.job)}), "captive_packs": captive_packs, "captives_freed": captives_freed, "captives_ready": captives_ready, "tier_seen": tier_seen, "start_zone": start_zone, "storage_house": storage_house, "storage_lv": storage_lv, "quest_board": quest_board, "quest_active": quest_active, "stock": Array(stock), "pack": Array(pack), "heard": heard, "field_found": field_found, "lore_read": lore_read, "lore_paid": lore_paid, "glints": glints, "glints_ready": glints_ready, "packs_cleared": packs_cleared, "field_clock": field_clock, "field_weather": String(field_weather), "weather_spots": weather_spots.map(func(sp): return [sp.id, String(sp.kind), sp.at.x, sp.at.y, sp.done]), "boss_down": boss_down, "boss_first": boss_first, "chiefs_first": chiefs_first, "chiefs_down": chiefs_down, "recruits": recruits, "wanderer": wanderer, "wanderer_at": wanderer_at, "crypt_cleared": crypt_cleared, "crypt_opened": crypt_opened, "duel_wins": duel_wins, "duel_losses": duel_losses, "league": league, "league_titles": league_titles, "league_offset": league_offset, "league_last": league_last, "league_sword": league_sword, "dropped": dropped, "lost": lost, "sword_log": sword_log, "fallen": fallen, "others": others, "shared_key": shared_key, "field_seen": Marshalls.raw_to_base64(field_seen), "heads": heads.keys(), "head": head, "stranger_seen": stranger_seen, "stranger_done": stranger_done, "stranger_drop": stranger_drop, "story_shards": Array(story_shards), "vault_open": vault_open, "time_traveller": time_traveller, "neon_logs": Array(neon_logs), "harvest_down": harvest_down, "future_hilts": Array(future_hilts), "future_roll_run": future_roll_run, "past_memories": Array(past_memories), "anchor_hand": anchor_hand, "captain_oath": captain_oath, "captain_gone": captain_gone, "time_lock": time_lock, "reforged": reforged, "guide_done": guide_done, "guide_ev": guide_ev, "guide_step": guide_step, "guide_fold": guide_fold, "sword_memory": sword_memory, "sword_runes": sword_runes, "sword_names": sword_names, "rune_bag": rune_bag, "slot_given": slot_given, "rune_placed": rune_placed, "rr_open": rr_open, "rr_spot": rr_spot, "rr_left": rr_left, "rr_since": rr_since, "rr_streak": rr_streak, "rr_ruined": rr_ruined.keys().map(func(k): return String(k)), "rr_fled": rr_fled, "rr_news": rr_news, "rr_closed": rr_closed, "rr_cut": rr_cut, "rr_breach_pending": rr_breach_pending, "cos_owned": cos_owned, "cos_worn": cos_worn, "cos_seen": cos_seen, "cos_secrets": cos_secrets}
+	return {"shards": shards, "sheath_id": sheath_id, "sheath_lv": sheath_lv, "sheath_peak": sheath_peak, "sheath_ins": Array(sheath_ins), "bless": bless, "found": found, "best": best, "best_kills": best_kills, "best_chain": best_chain, "runs": runs, "mats": {"wood": mat(&"wood"), "stone": mat(&"stone"), "iron": mat(&"iron")}, "mat_spots": Array(mat_spots), "mat_spots_ready": mat_spots_ready, "built": built.keys().map(func(k): return String(k)), "residents": residents.map(func(r): return {"name": r.name, "look": String(r.look), "job": String(r.job)}), "captive_packs": captive_packs, "captives_freed": captives_freed, "captives_ready": captives_ready, "tier_seen": tier_seen, "start_zone": start_zone, "storage_house": storage_house, "storage_lv": storage_lv, "quest_board": quest_board, "quest_active": quest_active, "stock": Array(stock), "pack": Array(pack), "heard": heard, "field_found": field_found, "lore_read": lore_read, "lore_paid": lore_paid, "glints": glints, "glints_ready": glints_ready, "packs_cleared": packs_cleared, "field_clock": field_clock, "field_weather": String(field_weather), "weather_spots": weather_spots.map(func(sp): return [sp.id, String(sp.kind), sp.at.x, sp.at.y, sp.done]), "boss_down": boss_down, "boss_first": boss_first, "chiefs_first": chiefs_first, "chiefs_down": chiefs_down, "recruits": recruits, "wanderer": wanderer, "wanderer_at": wanderer_at, "crypt_cleared": crypt_cleared, "crypt_opened": crypt_opened, "duel_wins": duel_wins, "duel_losses": duel_losses, "league": league, "league_titles": league_titles, "league_offset": league_offset, "league_last": league_last, "league_sword": league_sword, "dropped": dropped, "lost": lost, "sword_log": sword_log, "fallen": fallen, "others": others, "shared_key": shared_key, "field_seen": Marshalls.raw_to_base64(field_seen), "heads": heads.keys(), "head": head, "stranger_seen": stranger_seen, "stranger_done": stranger_done, "stranger_drop": stranger_drop, "story_shards": Array(story_shards), "vault_open": vault_open, "time_traveller": time_traveller, "neon_logs": Array(neon_logs), "harvest_down": harvest_down, "future_hilts": Array(future_hilts), "future_roll_run": future_roll_run, "past_memories": Array(past_memories), "anchor_hand": anchor_hand, "captain_oath": captain_oath, "captain_gone": captain_gone, "time_lock": time_lock, "reforged": reforged, "guide_done": guide_done, "guide_ev": guide_ev, "guide_step": guide_step, "guide_fold": guide_fold, "sword_memory": sword_memory, "sword_runes": sword_runes, "sword_names": sword_names, "rune_bag": rune_bag, "slot_given": slot_given, "rune_placed": rune_placed, "rr_open": rr_open, "rr_spot": rr_spot, "rr_left": rr_left, "rr_since": rr_since, "rr_streak": rr_streak, "rr_ruined": rr_ruined.keys().map(func(k): return String(k)), "rr_fled": rr_fled, "rr_news": rr_news, "rr_closed": rr_closed, "rr_cut": rr_cut, "rr_breach_pending": rr_breach_pending, "cos_owned": cos_owned, "cos_worn": cos_worn, "cos_seen": cos_seen, "cos_secrets": cos_secrets, "raid_defs": raid_defs, "raid_seen": raid_seen, "raid_shield_until": raid_shield_until, "raid_wins": raid_wins, "raid_taken": raid_taken, "raid_lost": raid_lost, "raid_news": raid_news}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -469,6 +477,22 @@ func from_dict(d: Dictionary) -> void:
 			if k is String and not cos_owned.has(k) and Cosmetics.table().item(StringName(k)) != null:
 				cos_owned.append(k)
 	cos_worn = Cosmetics.clean(d.get("cos_worn", {}))   # 옛 저장은 빈 사전 = 모두 기본
+	raid_defs = {}
+	var rdf: Variant = d.get("raid_defs", {})
+	if rdf is Dictionary:
+		for k in rdf:
+			if str(k).is_valid_int() and RaidLayout.slot_ok(int(str(k))):
+				raid_defs[str(k)] = str(rdf[k])
+	raid_seen = []
+	var rsn: Variant = d.get("raid_seen", [])
+	if rsn is Array:
+		for k in rsn:
+			raid_seen.append(str(k))
+	raid_shield_until = int(d.get("raid_shield_until", 0))
+	raid_wins = int(d.get("raid_wins", 0))
+	raid_taken = int(d.get("raid_taken", 0))
+	raid_lost = int(d.get("raid_lost", 0))
+	raid_news = str(d.get("raid_news", ""))
 	cos_secrets = []
 	var csc: Variant = d.get("cos_secrets", [])
 	if csc is Array:
@@ -2344,3 +2368,81 @@ func _drop_head(chief: String) -> void:
 	var id: String = Heads.roll(chief, rng)
 	if id != "" and add_head(id):
 		head_drop = id
+
+
+# ---------------------------------------------------------------- 마을 약탈과 터렛(docs/village_raid.md)
+
+## 터렛을 자리에 놓는다(조각과 재료를 낸다). 자리가 차 있거나 모자라면 false.
+func place_turret(slot: int, td: TurretData, rd: RaidData) -> bool:
+	if td == null or not RaidLayout.slot_ok(slot) or raid_defs.has(str(slot)) or raid_defs.size() >= rd.max_turrets:
+		return false
+	if shards < td.cost_shards or not can_pay(td.cost_mats):
+		return false
+	pay(td.cost_mats)
+	shards -= td.cost_shards
+	raid_defs[str(slot)] = String(td.id)
+	return true
+
+
+## 터렛을 뺀다(조각 일부를 돌려받는다).
+func remove_turret(slot: int, d: GameData) -> bool:
+	var k: String = str(slot)
+	if not raid_defs.has(k):
+		return false
+	var td: TurretData = d.turrets.get(StringName(raid_defs[k]))
+	raid_defs.erase(k)
+	if td != null:
+		shards += int(float(td.cost_shards) * d.raid.remove_refund)
+	return true
+
+
+## 털릴 수 있는 조각.
+func raid_vault(rd: RaidData) -> int:
+	return RaidLoot.vault(shards, rd)
+
+
+## 올릴 내 마을 기록.
+func raid_profile(d: GameData, name: String) -> Dictionary:
+	var v: int = raid_vault(d.raid)
+	var t: int = village_tier(d)
+	return {"name": name, "tier": t, "defs": raid_defs.duplicate(), "vault": v, "power": RaidLoot.power(t, raid_defs, v, d.turrets, d.raid), "shield_until": raid_shield_until}
+
+
+## 털린 기록을 받아 조각에서 뺀다(같은 기록은 한 번만). 뺀 조각 합을 돌려준다.
+func apply_raids(entries: Array, me: String, rd: RaidData) -> int:
+	var lost_now: int = 0
+	var sorted: Array = entries.duplicate()
+	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("at", 0)) < int(b.get("at", 0)))
+	for e in sorted:
+		if str(e.get("target", "")) != me:
+			continue
+		var key: String = "%s@%d" % [str(e.get("attacker", "")), int(e.get("at", 0))]
+		if raid_seen.has(key):
+			continue
+		raid_seen.append(key)
+		var n: int = mini(int(e.get("taken", 0)), raid_vault(rd))
+		shards -= n
+		lost_now += n
+		raid_lost += n
+		raid_shield_until = maxi(raid_shield_until, int(e.get("at", 0)) + roundi(rd.shield_hours * 3600.0))
+		raid_news = "%s이(가) 마을을 털어 조각 %d개를 가져갔다" % [str(e.get("attacker", "누군가")), n]
+	while raid_seen.size() > 200:
+		raid_seen.pop_front()
+	return lost_now
+
+
+## 약탈을 마쳤다: 받은 조각을 더한다.
+func raid_win(n: int) -> void:
+	shards += maxi(0, n)
+	raid_taken += maxi(0, n)
+	if n > 0:
+		raid_wins += 1
+
+
+## 습격(컴퓨터)에 졌다: 창고 몫의 raid_lose를 잃는다.
+func raid_defense_lost(rd: RaidData) -> int:
+	var n: int = int(float(raid_vault(rd)) * rd.raid_lose)
+	shards -= n
+	raid_lost += n
+	raid_news = "약탈자들이 창고를 털어 조각 %d개를 잃었다" % n
+	return n
