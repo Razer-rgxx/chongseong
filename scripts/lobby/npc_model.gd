@@ -400,6 +400,100 @@ func hold(item: Node3D, bone: String = "hand_r") -> void:
 	at.add_child(item)
 
 
+## 약탈·방어 때 무기를 든다(docs/village_raid.md): on이면 오른손에 창, 왼손에 둥근 나무 방패, 아니면 뗀다.
+## 몸이 아직 안 지어졌으면 _ready 뒤에 붙인다. 손뼈가 없으면 아무것도 안 한다.
+var _armed: bool = false
+var _arms: Array[Node3D] = []
+
+
+func arm(on: bool) -> void:
+	_armed = on
+	for a in _arms:
+		if is_instance_valid(a):
+			a.queue_free()
+	_arms.clear()
+	if not on:
+		return
+	if _body == null:
+		if not ready.is_connected(_arm_later):
+			ready.connect(_arm_later, CONNECT_ONE_SHOT)
+		return
+	var skel := _body.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skel == null:
+		return
+	for side in [["hand_r", _spear()], ["hand_l", _shield()]]:
+		var item: Node3D = side[1]
+		if skel.find_bone(side[0]) < 0:
+			item.free()
+			continue
+		var at := BoneAttachment3D.new()
+		at.name = "Arm_" + String(side[0])
+		at.bone_name = side[0]
+		skel.add_child(at)
+		at.add_child(item)
+		_arms.append(at)
+
+
+func _arm_later() -> void:
+	if _armed:
+		arm(true)
+
+
+## 창: 손뼈 공간에서 자루가 손바닥을 가로지른다(손뼈 +Y = 손가락 쪽). 날은 앞 위로.
+func _spear() -> Node3D:
+	var s := Node3D.new()
+	s.name = "Spear"
+	var wood := VillageBuilder.timber()
+	var iron := VillageBuilder.plain(Color(0.22, 0.22, 0.23), 0.35, 0.85)
+	var shaft := Node3D.new()
+	shaft.position = Vector3(0.0, 0.07, 0.0)
+	shaft.basis = _up_to(SPEAR_DIR)
+	s.add_child(shaft)
+	VillageBuilder.cyl(shaft, 0.018, 0.022, 2.0, Vector3(0, 0.55, 0), wood, 6)
+	VillageBuilder.cyl(shaft, 0.026, 0.026, 0.08, Vector3(0, 1.5, 0), iron, 6)
+	VillageBuilder.cyl(shaft, 0.0, 0.045, 0.32, Vector3(0, 1.7, 0), iron, 4).scale = Vector3(1.0, 1.0, 0.35)
+	VillageBuilder.cyl(shaft, 0.024, 0.02, 0.06, Vector3(0, -0.45, 0), iron, 6)
+	return s
+
+
+## 둥근 나무 방패: 판자 원판, 쇠테, 가운데 쇠 돌기. 팔뚝 바깥쪽에 댄다.
+func _shield() -> Node3D:
+	var s := Node3D.new()
+	s.name = "Shield"
+	var face := Node3D.new()
+	face.position = SHIELD_OUT.normalized() * 0.07 + Vector3(0, 0.05, 0)
+	face.basis = _up_to(SHIELD_OUT)
+	s.add_child(face)
+	var wood := VillageBuilder.planks()
+	var iron := VillageBuilder.plain(Color(0.2, 0.19, 0.18), 0.4, 0.8)
+	VillageBuilder.cyl(face, 0.3, 0.3, 0.035, Vector3.ZERO, wood, 18)
+	var rim := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.29
+	t.outer_radius = 0.315
+	t.rings = 24
+	t.ring_segments = 5
+	rim.mesh = t
+	rim.material_override = iron
+	face.add_child(rim)
+	VillageBuilder.ball(face, 0.07, Vector3(0, 0.02, 0), iron, Vector3(1, 0.6, 1))
+	for k in 2:
+		VillageBuilder.box(face, Vector3(0.58, 0.04, 0.035), Vector3(0, 0.021, (k - 0.5) * 0.2), iron)
+	return s
+
+
+## 손뼈 공간의 방향(서 있기 동작에서 잰 값): 창 자루는 몸 공간에서 위로 조금 앞으로, 방패 판의 바깥 면은 왼쪽 앞으로.
+const SPEAR_DIR := Vector3(0.15, -0.59, 0.79)
+const SHIELD_OUT := Vector3(-0.94, 0.33, 0.09)
+
+
+static func _up_to(dir: Vector3) -> Basis:
+	var d: Vector3 = dir.normalized()
+	if absf(d.y) > 0.999:
+		return Basis() if d.y > 0.0 else Basis(Vector3.RIGHT, PI)
+	return Basis(Vector3.UP.cross(d).normalized(), Vector3.UP.angle_to(d))
+
+
 func has(state: String) -> bool:
 	return _lib != null and _lib.has_animation(state)
 
