@@ -90,6 +90,7 @@ func _ready() -> void:
 	_circles = FrontierBuilder.circles.duplicate()
 	_circles.append_array(vb.circles)
 	rules.set_blockers(_rects, _circles)
+	_camera.occluders_rects = _rects.duplicate()   # 목책·집이 영주를 가리면 카메라를 당긴다(작은 터렛 원은 안 셈)
 	HillBuilder.setup(Vector2(FrontierLayout.SIZE) * Grid.CELL)   # 적의 몸이 변경 땅을 싸움터 안으로 본다
 	for id in FrontierLayout.PACKS:
 		if not meta.packs_cleared.has(id):

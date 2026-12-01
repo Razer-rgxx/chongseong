@@ -53,6 +53,12 @@ func _init() -> void:
 	cam.call(&"snap")
 	await _frames(45)
 	root.get_texture().get_image().save_png(out + "frontier_raid.png")
+	# 목책 바로 안쪽: 카메라가 목책 앞으로 당겨지는지(가림)
+	A.pos = Vector2(12.0, RaidLayout.SIZE.y - 3.2)
+	A.prev_pos = A.pos
+	cam.call(&"snap")
+	await _frames(45)
+	root.get_texture().get_image().save_png(out + "frontier_raid_wall.png")
 	print("raid done=", f.done, " guards=", f.guards.size(), " att_hp=", A.hp)
 	print("shots saved to ", out)
 	quit()

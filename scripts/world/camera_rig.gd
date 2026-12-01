@@ -73,6 +73,13 @@ var _push: float = 0.0
 var _push_v: float = 0.0
 var _jolt: Vector3 = Vector3.ZERO
 var _jolt_v: Vector3 = Vector3.ZERO
+## 가림(2026-12-01): 3인칭에서 영주와 카메라 사이에 높은 막힘(목책·집)이 있으면 카메라를 그 앞으로 당긴다.
+## 칸 단위 막힘(Rect2, [중심 Vector2, 반지름])을 장면이 넣는다. 비어 있으면 아무것도 안 한다.
+var occluders_rects: Array[Rect2] = []
+var occluders_circles: Array = []
+## 막힘의 높이(m, 영주 발 기준). 카메라 선이 이보다 낮게 지나가면 가린 것으로 본다.
+var occluder_height: float = 3.6
+var _occl: float = 1.0
 
 
 func _ready() -> void:
@@ -138,7 +145,13 @@ func _process(delta: float) -> void:
 		var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 		var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 		var pivot: Vector3 = _focus + Vector3(0.0, look_height + ride_up * ride, 0.0) + right * shoulder
-		global_position = pivot + back * (third_distance * lerpf(1.0, ride_far, ride) / zoom - _push) + sh * 0.4 + _jolt
+		var dist: float = third_distance * lerpf(1.0, ride_far, ride) / zoom
+		# 몸통 높이(발 + 0.9m)에서 카메라까지의 선으로 본다(머리 위 선은 목책 위로 지나가도 몸은 가려진다)
+		var chest: Vector3 = pivot - Vector3(0.0, look_height + ride_up * ride - 0.9, 0.0)
+		var want: float = _occlusion(chest, pivot + back * dist)
+		# 가릴 때는 바로 당기고, 풀릴 때는 천천히 물러난다
+		_occl = want if want < _occl else lerpf(_occl, want, 1.0 - exp(-4.0 * delta))
+		global_position = pivot + back * (dist * _occl - _push) + sh * 0.4 + _jolt
 		look_at(pivot + sh * 0.4 + _jolt * 0.5, Vector3.UP)
 	else:
 		var p: float = deg_to_rad(pitch_deg)
@@ -163,6 +176,35 @@ func _process(delta: float) -> void:
 		_blur_mat.set_shader_parameter("mask_near", blur_mask_near)
 		_blur_mat.set_shader_parameter("radial", _radial)
 	_prev_xf = global_transform
+
+
+## 영주(pivot) → 카메라(cam) 선이 막힘을 지나면 그 앞까지의 비율(0.2~1), 아니면 1.
+func _occlusion(pivot: Vector3, cam: Vector3) -> float:
+	if occluders_rects.is_empty() and occluders_circles.is_empty():
+		return 1.0
+	var steps: int = 32
+	var start := Vector2(pivot.x, pivot.z) / Grid.CELL
+	for i in range(1, steps + 1):
+		var t: float = float(i) / steps
+		var p: Vector3 = pivot.lerp(cam, t)
+		if p.y - _focus.y >= occluder_height:
+			continue
+		var c := Vector2(p.x, p.z) / Grid.CELL
+		if c.distance_to(start) < 0.6:   # 영주 바로 옆(등진 벽에 붙은 칸)은 세지 않는다
+			continue
+		var hit: bool = false
+		for r in occluders_rects:
+			if r.grow(0.35).has_point(c):
+				hit = true
+				break
+		if not hit:
+			for o in occluders_circles:
+				if c.distance_to(o[0] as Vector2) <= float(o[1]) + 0.35:
+					hit = true
+					break
+		if hit:
+			return clampf((float(i) - 1.0) / steps, 0.15, 1.0)
+	return 1.0
 
 
 ## 시야각을 deg도 좁힌다(줄어들며 돌아온다). 더 큰 값이 이미 있으면 그대로 둔다.
