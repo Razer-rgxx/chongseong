@@ -147,7 +147,7 @@ func _fire_row(fx: TurretFx, turrets: Dictionary, r: int) -> void:
 		match id:
 			&"crossbow": fx.shot(at + Vector3(0, 2.7, 0), foe, id)
 			&"rune_pillar": fx.shot(at + Vector3(0, 3.45, 0), foe, id)
-			&"rail_turret": fx.shot(at + Vector3(0.6, 1.25, 1.6), foe + Vector3(-1.0, 0, 2.0), id)
+			&"rail_turret": fx.shot(at + Vector3(0, 2.2, 0), foe + Vector3(-1.0, 0, 2.0), id)
 			&"brazier", &"dragon_maw", &"tesla_coil": fx.aura(at, 2.8, id)
 			&"spikes", &"mine": fx.stab(at, id)
 			&"manual_blade", &"bronze_wheel", &"cyber_blade": fx.blade(node, at, 2.6, id)

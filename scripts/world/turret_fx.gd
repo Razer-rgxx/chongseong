@@ -12,6 +12,8 @@ const RUNE := Color(0.5, 0.8, 1.0)
 const CYAN := Color(0.15, 0.95, 1.0)
 const PINK := Color(1.0, 0.18, 0.72)
 const DUST := Color(0.42, 0.36, 0.28)
+const RAIL_DROP: float = 0.96        ## 레일 포탑: 받은 from(바닥 + 2.2m)에서 레일 높이로
+const COIL_TOP: float = 2.71         ## 전류 코일 코어 높이(TurretArt._tesla_coil)
 
 var _rng := RandomNumberGenerator.new()
 ## 날아가는 조각: {node, vel, spin, life, max, fade(Material or null)}
@@ -32,7 +34,12 @@ func shot(from: Vector3, to: Vector3, id: StringName) -> void:
 			_flash(to, RUNE, 2.5, 0.15)
 			_burst(to, RUNE, 6, 3.0, 0.3, 0.05)
 		&"rail_turret":
+			from += Vector3(0, -RAIL_DROP, 0)   # 받는 from은 다른 쏘는 터렛과 같은 높이라 레일 높이로 내린다
+			var flat := Vector3(to.x - from.x, 0, to.z - from.z)
+			if flat.length() > 1.0:
+				from += flat.normalized() * 0.6
 			_beam(from, to)
+			_burst(from, CYAN, 5, 3.0, 0.2, 0.03)
 			_flash(from, CYAN, 2.0, 0.1)
 			_flash(to, CYAN, 3.0, 0.2)
 			_ring(to + Vector3(0, 0.05, 0), 0.2, 1.6, CYAN, 0.3)
@@ -45,7 +52,7 @@ func shot(from: Vector3, to: Vector3, id: StringName) -> void:
 func aura(at: Vector3, reach_m: float, id: StringName) -> void:
 	match id:
 		&"tesla_coil":
-			var top: Vector3 = at + Vector3(0, 2.4, 0)
+			var top: Vector3 = at + Vector3(0, COIL_TOP, 0)
 			for k in _n(5):
 				var a: float = _rng.randf() * TAU
 				var r: float = _rng.randf_range(0.4, 1.0) * reach_m
@@ -69,6 +76,7 @@ func stab(at: Vector3, id: StringName) -> void:
 		_ball(at + Vector3(0, 0.4, 0), 0.2, 2.0, PINK, 0.3)
 		_ball(at + Vector3(0, 0.4, 0), 0.1, 1.2, Color(1.0, 0.9, 1.0), 0.18)
 		_ring(at + Vector3(0, 0.05, 0), 0.3, 3.0, PINK, 0.4)
+		_band(at + Vector3(0, 0.02, 0), 0.4, 3.6, 0.05, CYAN, 0.35, 0.9)
 		_burst(at, CYAN, 8, 7.0, 0.5, 0.05)
 		_debris(at, _black(), _n(8), 6.0, 0.08)
 		_dust(at, _n(6), 1.4)
@@ -105,10 +113,15 @@ func blade(node: Node3D, at: Vector3, reach_m: float, id: StringName) -> void:
 	match id:
 		&"bronze_wheel": c = Color(1.0, 0.72, 0.35)
 		&"cyber_blade": c = CYAN
-	_arc(at + Vector3(0, y * (node.scale.y if node else 1.0), 0), reach_m, c, 0.28)
-	if id == &"cyber_blade":
-		_arc(at + Vector3(0, y + 0.1, 0), reach_m * 0.85, PINK, 0.22)
-	elif id == &"bronze_wheel":
+	if id == &"cyber_blade":   # 칼날 높이의 얇고 날카로운 청록 원호, 바로 위아래 가는 자홍 잔상
+		_band(at + Vector3(0, y - 0.03, 0), reach_m * 0.6, reach_m, 0.06, CYAN, 0.26, 0.9)
+		_band(at + Vector3(0, y - 0.1, 0), reach_m * 0.5, reach_m * 0.92, 0.2, CYAN, 0.22, 0.25)
+		_band(at + Vector3(0, y + 0.07, 0), reach_m * 0.5, reach_m * 0.85, 0.025, PINK, 0.2, 0.8)
+		_band(at + Vector3(0, y - 0.12, 0), reach_m * 0.45, reach_m * 0.8, 0.025, PINK, 0.2, 0.6)
+		_flat_ring(at + Vector3(0, y, 0), reach_m * 0.6, reach_m, 0.9, CYAN, 0.26, 0.8)   # 위에서 보이는 칼 길
+	else:
+		_arc(at + Vector3(0, y * (node.scale.y if node else 1.0), 0), reach_m, c, 0.28)
+	if id == &"bronze_wheel":
 		_arc(at + Vector3(0, y - 0.1, 0), reach_m * 0.8, RUNE, 0.22)
 	_burst(at + Vector3(0, y, 0), c, 6, 4.0, 0.3, 0.035, reach_m * 0.6)
 
@@ -300,33 +313,46 @@ func _bolt(from: Vector3, to: Vector3, c: Color, strands: int, time: float) -> v
 		tw.tween_callback(root.queue_free)
 
 
-## 레일 광선: 굵은 청록 기둥이 번쩍 나타났다가 가늘어지며 사라진다.
+## 레일 광선: 가늘고 흰 심과 청록 겉빛이 번쩍 나타났다가 가늘어지며 사라진다. 둘레를 자홍 나선 고리가 감고, 고리는 퍼지며 흐려진다.
 func _beam(from: Vector3, to: Vector3) -> void:
 	var root := Node3D.new()
 	add_child(root)
-	var core := _add(Color(0.85, 1.0, 1.0), 1.0)
-	var outer := _add(CYAN, 0.55)
-	var c := TurretArt._rod(root, from, to, 0.07, core, 8)
-	var o := TurretArt._rod(root, from, to, 0.22, outer, 10)
-	for mi in [c, o]:
+	var core := _add(Color(0.9, 1.0, 1.0), 1.0)
+	var outer := _add(CYAN, 0.5)
+	var haze := _add(CYAN, 0.14)
+	var c := TurretArt._rod(root, from, to, 0.035, core, 8)
+	var o := TurretArt._rod(root, from, to, 0.1, outer, 10)
+	var h := TurretArt._rod(root, from, to, 0.3, haze, 10)
+	for mi in [c, o, h]:
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var dir: Vector3 = (to - from).normalized()
-	for k in 4:   # 광선 둘레 고리
+	var dist: float = from.distance_to(to)
+	var rings: int = clampi(int(dist / 0.9), 2, _n(14))
+	var ring_mat := _add(PINK, 0.8)
+	for k in rings:   # 나선 고리: 앞으로 갈수록 작고, 조금씩 기운다
 		var r := MeshInstance3D.new()
 		var t := TorusMesh.new()
-		t.inner_radius = 0.24
-		t.outer_radius = 0.3
+		var rr: float = lerpf(0.2, 0.1, float(k) / rings)
+		t.inner_radius = rr
+		t.outer_radius = rr + 0.018
+		t.rings = 20
+		t.ring_segments = 4
 		r.mesh = t
-		r.material_override = outer
-		r.position = from + dir * (0.8 + k * 1.1)
-		r.basis = TurretArt._align(dir)
+		r.material_override = ring_mat if k % 2 == 0 else outer
+		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r.position = from + dir * (0.5 + k * dist / rings)
+		r.basis = TurretArt._align(dir) * Basis(Vector3.RIGHT, 0.25 * sin(k * 1.7))
 		root.add_child(r)
+		var tr := r.create_tween()
+		tr.tween_property(r, "scale", Vector3(2.2, 1.0, 2.2), 0.3).set_ease(Tween.EASE_OUT)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(c, "scale", Vector3(0.2, 1.0, 0.2), 0.3)
-	tw.tween_property(o, "scale", Vector3(0.1, 1.0, 0.1), 0.3)
+	tw.tween_property(c, "scale", Vector3(0.3, 1.0, 0.3), 0.3)
+	tw.tween_property(o, "scale", Vector3(0.15, 1.0, 0.15), 0.3)
 	tw.tween_property(core, "albedo_color:a", 0.0, 0.32)
 	tw.tween_property(outer, "albedo_color:a", 0.0, 0.3)
+	tw.tween_property(haze, "albedo_color:a", 0.0, 0.2)
+	tw.tween_property(ring_mat, "albedo_color:a", 0.0, 0.3)
 	tw.chain().tween_callback(root.queue_free)
 
 
@@ -383,6 +409,23 @@ func _arc(at: Vector3, reach_m: float, c: Color, time: float) -> void:
 	var tw := mi.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(mi, "scale", Vector3(reach_m, 0.03, reach_m), time).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, time).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+## 납작한 빛 고리(안쪽 비율 inner): 반지름 r0 → r1로 퍼지며 사라진다. 위에서 보는 카메라용.
+func _flat_ring(at: Vector3, r0: float, r1: float, inner: float, c: Color, time: float, alpha: float) -> void:
+	var t := TorusMesh.new()
+	t.inner_radius = inner
+	t.outer_radius = 1.0
+	t.rings = 48
+	t.ring_segments = 3
+	var mat := _add(c, alpha)
+	var mi := _mesh(t, mat, at)
+	mi.scale = Vector3(r0, 0.02, r0)
+	var tw := mi.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(r1, 0.02, r1), time).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "albedo_color:a", 0.0, time).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(mi.queue_free)
 
