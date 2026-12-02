@@ -27,7 +27,11 @@ const DEF_EDGES: Array[Vector2] = [Vector2(2.5, 19.0), Vector2(47.0, 11.2), Vect
 
 ## 3막을 마쳤나(흑룡을 쓰러뜨렸다). 그 전에는 균열에 관한 것이 어디에도 안 나온다(길라잡이 포함).
 static func unlocked(m: Meta) -> bool:
-	return m.anchor_hand
+	return m.anchor_hand or admin_force
+
+
+## 관리 명령 `균열 터짐`·`열기`로 연 균열은 3막 전에도 방어전이 선다(이 실행 동안만, 저장 안 함, 2026-12-02).
+static var admin_force: bool = false
 
 
 static func from_dict(m: Meta, d: Dictionary) -> void:

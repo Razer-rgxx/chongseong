@@ -198,14 +198,16 @@ static func apply(cmd: Dictionary, rules: Rules, meta: Meta) -> String:
 			var text: String = ""
 			match a[0]:
 				"열기":
+					RiftRaid.admin_force = true
 					text = "관리: 균열을 열었다(들판 %d번 자리, %d판 안에 닫아야 한다)" % [meta.rr_spot, meta.rr_left] if RiftRaid.open(meta, gd.meta) else "이미 균열이 열려 있습니다."
 				"닫기":
 					meta.rr_open = false
 					meta.rr_left = 0
 					text = "관리: 균열을 닫았다(보상 없음)"
 				"터짐":
+					RiftRaid.admin_force = true   # 3막 전이어도 방어전이 서게
 					RiftRaid.breach(meta)
-					text = "관리: 균열이 터졌다. 마을에 들어서면 방어전이 선다(`방어 승리`·`방어 패배`로 바로 끝낼 수 있다)."
+					text = "관리: 균열이 터졌다. 마을에서 치면 바로, 밖에서 치면 마을에 들어설 때 방어전이 선다(`방어 승리`·`방어 패배`로 바로 끝낼 수 있다)."
 			meta.save()
 			return text
 		"리그", "시즌":

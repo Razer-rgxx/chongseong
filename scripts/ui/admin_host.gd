@@ -151,3 +151,7 @@ func _on_shards(n: int) -> void:
 
 func _on_command(cmd: Dictionary) -> void:
 	AdminCmd.apply(cmd, _rules(), _meta())
+	# 마을에서 `균열 터짐`을 치면 다시 들어올 필요 없이 바로 방어전(2026-12-02 "균열이 안 터짐")
+	var s: Node = get_tree().current_scene
+	if cmd.get("name", "") == "균열" and s != null and s.has_method("_start_defense"):
+		s.call_deferred("_start_defense")
