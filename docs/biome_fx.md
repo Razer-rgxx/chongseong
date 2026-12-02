@@ -29,3 +29,13 @@
   - 웹판(`Juice.web()`)이면 입자 수를 줄이고 무거운 것은 끈다
   - 갤러리 `scripts/debug/shots/shot_biomes.gd`
 - 기능팀: field.gd(`_area`가 바뀔 때), past.gd(`_region`), future.gd(옛 폐허/네온), frontier.gd, crypt.gd에서 `attach`·`set_biome`·`update`를 부른다. 처음인지는 장면이 이미 세는 것(`_shown` 등)을 쓴다.
+
+## 연결(기능팀, 2026-12-02)
+
+- 다섯 장면 모두 `_ready` 끝 `WebQuality.apply` 바로 뒤에 `_biome = BiomeFx.attach(self, _camera, env)`.
+- 들판(field.gd): `_area`가 바뀔 때 `set_biome(area, not _shown.has(area))`(첫 지역도 여기서, 검은 띠는 `_shown`과 같이 그 방문에 처음 보는 지역만), `update(delta, _lord.position, FieldLayout.night_amount(field_clock))`. 늪 안개·날씨·낮밤은 그대로 장면이 쓰고 BiomeFx가 그 위에 얹는다.
+- 과거(past.gd): `_region`이 바뀔 때 `BiomeLooks.past_id(_region)`. 검은 띠는 정적 `_biome_seen`으로 그 바이옴을 처음 볼 때만(판 사이에도 한 번).
+- 미래(future.gd): `future_id(lord.pos)`가 바뀔 때만 set_biome(띠 없이). 띠는 장면 첫 진입 한 번(`_titled`와 같이).
+- 변경 땅(frontier.gd)·지하 무덤(crypt.gd): `frontier`·`crypt` 하나, 띠는 첫 진입 한 번(`_titled`). 변경 땅은 약탈 중에도 frontier 그대로, focus는 카메라 목표(공격자 몸).
+- 밤 값은 들판만 시계에서, 다른 장면은 0.
+- 표 조정: 검은 숲 빛줄기(알파 0.13 → 0.26, 7 → 10개), 늪 안개 자락(0.32 → 0.42, 26 → 32), 변경 땅 먼지(0.6 → 0.72, 220 → 280, 바닥 흙바람 0.16 → 0.22).

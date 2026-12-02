@@ -8,6 +8,7 @@ extends Node3D
 const LORD_SCENE: PackedScene = preload("res://scenes/lord/lord.tscn")
 
 static var _titled: bool = false
+var _biome: BiomeFx   ## 바이옴 연출(docs/biome_fx.md): 약탈 중에도 frontier 그대로
 
 @export var reach: float = 2.0
 @export var max_ticks_per_frame: int = 8
@@ -129,11 +130,14 @@ func _ready() -> void:
 	_camera.yaw = 0.0
 	_camera.snap()
 	_capture(true)
+	var first: bool = not _titled   # 검은 띠는 장면 첫 진입 한 번(판 사이에도)
 	if not _titled:
 		_titled = true
 		_hud.area_title("변경 땅")
 	GuideHud.attach(self, meta, rules, "frontier", _hud, Callable(), _hud.is_open)   # 길라잡이(docs/guide.md)
 	WebQuality.apply(self, env, get_node_or_null("Sun") as DirectionalLight3D, _camera)   # 웹판에서만 가볍게
+	_biome = BiomeFx.attach(self, _camera, env)   # 바이옴 연출(WebQuality 뒤)
+	_biome.set_biome(&"frontier", first)
 
 
 func _site_pos(v: Dictionary) -> Vector3:
@@ -261,10 +265,12 @@ func _process(delta: float) -> void:
 	var alpha: float = clampf(_acc / rules.dt, 0.0, 1.0)
 	if raid.fight != null:
 		_draw_raid(alpha, delta)
+		_biome.update(delta, _camera.target, 0.0)   # 약탈 중엔 공격자 몸을 따라간다
 		return
 	_lord.draw(alpha, delta)
 	_lord.position.y = FrontierBuilder.height(_lord.position.x, _lord.position.z)
 	_camera.target = _lord.position
+	_biome.update(delta, _lord.position, 0.0)
 	_move_fx.draw(alpha)
 	_enemy_fx.draw(alpha)
 	_sync_enemies(alpha, delta)

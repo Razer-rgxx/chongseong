@@ -46,6 +46,7 @@ var _dropped_node: Node3D
 var _field_hud: FieldHud
 var _area: StringName = &""
 var _shown: Dictionary = {}
+var _biome: BiomeFx   ## 바이옴 연출(docs/biome_fx.md), 지역이 바뀌면 set_biome
 var _reading: String = ""
 var _creatures := FieldCreatures.new()
 var _env: Environment
@@ -240,6 +241,7 @@ func _ready() -> void:
 	_capture(true)
 	GuideHud.attach(self, meta, rules, "field", _hud, guide_spot, _hud.is_open)   # 길라잡이(docs/guide.md)
 	WebQuality.apply(self, env, _sun, _camera)   # 웹판에서만 가볍게
+	_biome = BiomeFx.attach(self, _camera, env)   # 바이옴 연출(WebQuality 뒤)
 	FieldMap.prepare()   # 38단계: 지도의 땅 그림(세션에 한 번, 첫 M이 멈칫하지 않게)
 
 
@@ -390,9 +392,12 @@ func _process(delta: float) -> void:
 	var a: StringName = FieldLayout.area_at(p)
 	if a != _area:
 		_area = a
-		if not _shown.has(a):
+		var first: bool = not _shown.has(a)
+		if first:
 			_shown[a] = true
 			_hud.area_title(FieldLayout.AREA_NAMES[a])
+		_biome.set_biome(a, first)
+	_biome.update(delta, _lord.position, FieldLayout.night_amount(rules.field_clock))
 	_sec.refresh(_sec_ctx())
 	_sec.animate(delta, _lord.position)
 	_near = ""

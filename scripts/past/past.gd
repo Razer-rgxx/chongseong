@@ -8,6 +8,7 @@ const FIELD_PATH: String = "res://scenes/field/field.tscn"
 const GLITCH_IN: float = 0.9
 
 static var _titled: bool = false
+static var _biome_seen: Dictionary = {}   ## 검은 띠를 이미 본 과거 바이옴(판 사이에도 한 번만)
 
 @export var max_ticks_per_frame: int = 8
 
@@ -52,6 +53,7 @@ var _dragons: Array[Node3D] = []
 var _hoard: Node3D
 var _cap_talk: float = 0.0
 var _region: String = ""
+var _biome: BiomeFx   ## 바이옴 연출(docs/biome_fx.md)
 var _say_t: float = 0.0
 var _final_on: bool = false
 var _env: Environment
@@ -161,6 +163,8 @@ func _ready() -> void:
 		_hud.area_title("최초의 대장간")
 	GuideHud.attach(self, meta, rules, "past", _hud, Callable(), _hud.is_open)   # 길라잡이(docs/guide.md)
 	WebQuality.apply(self, env, built.sun, _camera)
+	_biome = BiomeFx.attach(self, _camera, env)   # 바이옴 연출(WebQuality 뒤)
+	_set_biome()
 
 
 func _capture(on: bool) -> void:
@@ -254,6 +258,8 @@ func _process(delta: float) -> void:
 	if reg != _region:
 		_region = reg
 		_hud.area_title(reg)
+		_set_biome()
+	_biome.update(delta, _lord.position, 0.0)
 	if _smith:
 		(_smith.get_node("Body") as Node3D).position.y = 0.25 + sin(_t * 1.3) * 0.12
 		_smith.rotation.y = lerp_angle(_smith.rotation.y, atan2(_smith.position.x - _lord.position.x, _smith.position.z - _lord.position.z), 1.0 - exp(-2.0 * delta))
@@ -361,6 +367,14 @@ func _blend_look(delta: float) -> void:
 	_env.background_color = _env.background_color.lerp(look.get("bg", PastLayout.BG), k)
 	if _sun:
 		_sun.light_color = _sun.light_color.lerp(look.get("sun", PastLayout.SUN), k)
+
+
+## 지금 구역의 바이옴(BiomeLooks.past_id). 검은 띠는 그 바이옴을 처음 볼 때만.
+func _set_biome() -> void:
+	var id: StringName = BiomeLooks.past_id(_region)
+	var first: bool = not _biome_seen.has(id)
+	_biome_seen[id] = true
+	_biome.set_biome(id, first)
 
 
 static func _region_at(at: Vector2) -> String:

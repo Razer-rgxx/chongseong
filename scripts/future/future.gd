@@ -7,6 +7,7 @@ const FIELD_PATH: String = "res://scenes/field/field.tscn"
 const GLITCH_IN: float = 0.9   ## 들어올 때 글리치가 가라앉는 시간, 나갈 때 오르는 시간(초)
 
 static var _titled: bool = false
+var _biome: BiomeFx   ## 바이옴 연출(docs/biome_fx.md): 옛 폐허·네온 시가, 바뀔 때만 set_biome
 
 @export var reach: float = 2.0
 @export var max_ticks_per_frame: int = 8
@@ -133,12 +134,15 @@ func _ready() -> void:
 	_glitch_fx.set_amount(1.0)
 	_glitch_t = 0.0
 	_sfx.play(&"glitch", Grid.cells_to_world(rules.lord.pos), -2.0)
+	var first: bool = not _titled   # 검은 띠는 장면 첫 진입 한 번(판 사이에도)
 	if not _titled:
 		_titled = true
 		_hud.area_title("녹슨 미래")
 		get_tree().create_timer(3.5).timeout.connect(func() -> void: _hud.toast("Tab: 내 검 목록"))
 	GuideHud.attach(self, meta, rules, "future", _hud, Callable(), _hud.is_open)   # 길라잡이(docs/guide.md)
 	WebQuality.apply(self, env, built.sun, _camera)
+	_biome = BiomeFx.attach(self, _camera, env)   # 바이옴 연출(WebQuality 뒤)
+	_biome.set_biome(BiomeLooks.future_id(rules.lord.pos), first)
 
 
 var _blockers: Dictionary = {}
@@ -236,6 +240,10 @@ func _process(delta: float) -> void:
 	if neon_now and not _in_neon:
 		_hud.area_title(FutureLayout.NEON_NAME)
 	_in_neon = neon_now
+	var bid: StringName = BiomeLooks.future_id(rules.lord.pos)
+	if bid != _biome.biome():
+		_biome.set_biome(bid, false)
+	_biome.update(delta, _lord.position, 0.0)
 	if _final_st != null:
 		_final_st.update(delta)
 	if _say_t > 0.0:

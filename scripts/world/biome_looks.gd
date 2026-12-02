@@ -93,7 +93,7 @@ const LOOKS: Dictionary = {
 	&"grove": {   # 검은 숲 가장자리: 떨어지는 검은 잎과 나무 사이 빛줄기, 밤엔 푸르스름한 홀씨
 		"air": [
 			{"tex": &"leaf", "col": Color(0.16, 0.15, 0.09, 0.95), "n": 70, "life": 9.0, "size": 0.14, "scale": Vector2(0.6, 1.2), "box": Vector3(16, 4, 16), "y": 6.0, "vel": Vector3(0.3, -0.7, 0.2), "spread": 25.0, "jit": 0.5, "grav": 0.0, "turb": 1.0, "spin": 160.0, "add": false, "when": &"all"},
-			{"tex": &"shaft", "col": Color(1.0, 0.86, 0.6, 0.13), "n": 7, "life": 8.0, "size": 1.0, "scale": Vector2(0.8, 1.4), "box": Vector3(13, 0.5, 13), "y": 5.0, "vel": Vector3(0.0, 0.0, 0.0), "spread": 0.0, "jit": 0.0, "grav": 0.0, "turb": 0.0, "spin": 0.0, "add": true, "when": &"day", "fixed": true, "heavy": true},
+			{"tex": &"shaft", "col": Color(1.0, 0.86, 0.6, 0.26), "n": 10, "life": 8.0, "size": 1.0, "scale": Vector2(0.8, 1.4), "box": Vector3(13, 0.5, 13), "y": 5.0, "vel": Vector3(0.0, 0.0, 0.0), "spread": 0.0, "jit": 0.0, "grav": 0.0, "turb": 0.0, "spin": 0.0, "add": true, "when": &"day", "fixed": true, "heavy": true},
 			{"tex": &"dot", "col": Color(1.0, 0.9, 0.65, 0.4), "n": 60, "life": 8.0, "size": 0.05, "scale": Vector2(0.6, 1.2), "box": Vector3(14, 3, 14), "y": 2.5, "vel": Vector3(0.05, 0.05, 0.05), "spread": 180.0, "jit": 0.7, "grav": 0.0, "turb": 0.4, "spin": 0.0, "add": false, "when": &"day"},
 			{"tex": &"spark", "col": Color(0.45, 0.9, 0.85, 0.85), "n": 50, "life": 8.0, "size": 0.07, "scale": Vector2(0.6, 1.2), "box": Vector3(15, 2.5, 15), "y": 2.0, "vel": Vector3(0.0, 0.12, 0.0), "spread": 60.0, "jit": 0.6, "grav": 0.0, "turb": 0.6, "spin": 0.0, "add": true, "when": &"night", "pulse": 2},
 		],
@@ -129,7 +129,7 @@ const LOOKS: Dictionary = {
 	},
 	&"marsh": {   # 안개 늪: 낮게 기는 안개 자락과 날파리, 밤엔 도깨비불
 		"air": [
-			{"tex": &"wisp", "col": Color(0.82, 0.86, 0.78, 0.32), "n": 26, "life": 12.0, "size": 6.0, "scale": Vector2(0.7, 1.4), "box": Vector3(17, 0.35, 17), "y": 0.6, "vel": Vector3(0.3, 0.0, 0.15), "spread": 40.0, "jit": 0.5, "grav": 0.0, "turb": 0.0, "spin": 4.0, "add": false, "when": &"all"},
+			{"tex": &"wisp", "col": Color(0.82, 0.86, 0.78, 0.42), "n": 32, "life": 12.0, "size": 6.0, "scale": Vector2(0.7, 1.4), "box": Vector3(17, 0.35, 17), "y": 0.6, "vel": Vector3(0.3, 0.0, 0.15), "spread": 40.0, "jit": 0.5, "grav": 0.0, "turb": 0.0, "spin": 4.0, "add": false, "when": &"all"},
 			{"tex": &"dot", "col": Color(0.15, 0.15, 0.12, 0.85), "n": 80, "life": 3.0, "size": 0.035, "scale": Vector2(0.6, 1.2), "box": Vector3(14, 1.5, 14), "y": 1.4, "vel": Vector3(0.0, 0.0, 0.0), "spread": 180.0, "jit": 1.0, "grav": 0.0, "turb": 2.5, "spin": 0.0, "add": false, "when": &"day"},
 			{"tex": &"spark", "col": Color(0.45, 1.0, 0.75, 1.0), "n": 16, "life": 9.0, "size": 0.22, "scale": Vector2(0.7, 1.3), "box": Vector3(15, 0.9, 15), "y": 1.0, "vel": Vector3(0.05, 0.03, 0.05), "spread": 180.0, "jit": 0.8, "grav": 0.0, "turb": 0.5, "spin": 0.0, "add": true, "when": &"night", "pulse": 2},
 		],
@@ -335,9 +335,9 @@ const LOOKS: Dictionary = {
 	# ================= 그 밖 =================
 	&"frontier": {   # 변경 땅: 마른 풀씨와 흙바람, 밤엔 반딧불 몇
 		"air": [
-			{"tex": &"dot", "col": Color(0.94, 0.86, 0.68, 0.6), "n": 220, "life": 5.0, "size": 0.06, "scale": Vector2(0.5, 1.4), "box": Vector3(17, 3, 17), "y": 2.0, "vel": Vector3(2.0, 0.15, 0.6), "spread": 15.0, "jit": 0.5, "grav": 0.0, "turb": 0.7, "spin": 0.0, "add": false, "when": &"all"},
+			{"tex": &"dot", "col": Color(0.94, 0.86, 0.68, 0.72), "n": 280, "life": 5.0, "size": 0.06, "scale": Vector2(0.5, 1.4), "box": Vector3(17, 3, 17), "y": 2.0, "vel": Vector3(2.0, 0.15, 0.6), "spread": 15.0, "jit": 0.5, "grav": 0.0, "turb": 0.7, "spin": 0.0, "add": false, "when": &"all"},
 			{"tex": &"leaf", "col": Color(0.86, 0.76, 0.5, 0.9), "n": 50, "life": 5.0, "size": 0.1, "scale": Vector2(0.5, 1.2), "box": Vector3(16, 2, 16), "y": 1.8, "vel": Vector3(2.4, 0.3, 0.7), "spread": 20.0, "jit": 0.5, "grav": 0.0, "turb": 1.0, "spin": 240.0, "add": false, "when": &"day"},
-			{"tex": &"mote", "col": Color(0.8, 0.7, 0.52, 0.16), "n": 10, "life": 6.0, "size": 3.5, "scale": Vector2(0.7, 1.3), "box": Vector3(15, 0.4, 15), "y": 0.6, "vel": Vector3(2.2, 0.0, 0.6), "spread": 10.0, "jit": 0.4, "grav": 0.0, "turb": 0.0, "spin": 8.0, "add": false, "when": &"all", "heavy": true},
+			{"tex": &"mote", "col": Color(0.8, 0.7, 0.52, 0.22), "n": 12, "life": 6.0, "size": 3.5, "scale": Vector2(0.7, 1.3), "box": Vector3(15, 0.4, 15), "y": 0.6, "vel": Vector3(2.2, 0.0, 0.6), "spread": 10.0, "jit": 0.4, "grav": 0.0, "turb": 0.0, "spin": 8.0, "add": false, "when": &"all", "heavy": true},
 			{"tex": &"spark", "col": Color(0.9, 1.0, 0.5, 0.9), "n": 18, "life": 6.0, "size": 0.09, "scale": Vector2(0.7, 1.2), "box": Vector3(15, 1.5, 15), "y": 1.3, "vel": Vector3(0.2, 0.05, 0.05), "spread": 180.0, "jit": 0.8, "grav": 0.0, "turb": 0.7, "spin": 0.0, "add": true, "when": &"night", "pulse": 3},
 		],
 		"fog": Color(0.6, 0.5, 0.38), "fog_mix": 0.4, "fog_mul": 1.1,

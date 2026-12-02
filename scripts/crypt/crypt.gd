@@ -8,6 +8,7 @@ const FIELD_PATH: String = "res://scenes/field/field.tscn"
 const FLICKER: float = 0.18   ## 횃불 흔들림 폭(꾸밈)
 
 static var _titled: bool = false
+var _biome: BiomeFx   ## 바이옴 연출(docs/biome_fx.md)
 
 @export var reach: float = 2.0
 @export var max_ticks_per_frame: int = 8
@@ -118,11 +119,14 @@ func _ready() -> void:
 	_camera.snap()
 	_sync_doors(false)
 	_capture(true)
+	var first: bool = not _titled   # 검은 띠는 장면 첫 진입 한 번(판 사이에도)
 	if not _titled:
 		_titled = true
 		_hud.area_title("지하 무덤")
 	GuideHud.attach(self, meta, rules, "crypt", _hud, Callable(), _hud.is_open)   # 길라잡이(docs/guide.md)
 	WebQuality.apply(self, env, null, _camera)   # 웹판에서만 가볍게
+	_biome = BiomeFx.attach(self, _camera, env)   # 바이옴 연출(WebQuality 뒤)
+	_biome.set_biome(&"crypt", first)
 
 
 func _capture(on: bool) -> void:
@@ -204,6 +208,7 @@ func _process(delta: float) -> void:
 	var alpha: float = clampf(_acc / rules.dt, 0.0, 1.0)
 	_lord.draw(alpha, delta)
 	_camera.target = _lord.position
+	_biome.update(delta, _lord.position, 0.0)
 	_move_fx.draw(alpha)
 	_enemy_fx.draw(alpha)
 	_sync_enemies(alpha, delta)
