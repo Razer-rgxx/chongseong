@@ -43,7 +43,7 @@ extends Resource
 @export var hitstop_hurt: float = 0.066   ## 영주가 맞았을 때(2틱, 결투에서는 없음)
 ## 마무리 슬로모션(2026-11-24, docs/dopamine.md): 밤을 끝낸 처치·보스·무리/방을 다 쓰러뜨린 순간. 시간 배수와 실제 초.
 @export var finish_slow: float = 0.2   ## 2026-11-30 사용자 고름: 다른 게임 기준 0.2배 1초(docs/hit_juice.md)
-@export var finish_slow_time: float = 1.0
+@export var finish_slow_time: float = 0.4   ## 2026-12-02 사용자 "슬로우 모션 너무 길어": 1.0 → 0.4
 ## 연쇄가 이어질 때마다 피해 숫자를 이만큼(비율) 키운다(연쇄 15까지). 연쇄가 chain_every 이상이면 피도 크게 튄다.
 @export var chain_number_grow: float = 0.03
 ## 휘두르는 모습이 남는 시간.
