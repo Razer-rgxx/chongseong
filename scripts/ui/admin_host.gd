@@ -32,15 +32,21 @@ func _input(event: InputEvent) -> void:
 	if not Account.DEV_ADMIN_KEY:
 		return
 	var k := event as InputEventKey
-	if k == null or not k.pressed or k.echo or k.physical_keycode != KEY_1:
+	if k == null or not k.pressed or k.echo:
 		return
+	# 키보드마다(68키 등)·입력기마다 오는 값이 달라 셋 중 하나라도 1이면 받는다
+	if k.physical_keycode != KEY_1 and k.keycode != KEY_1 and k.unicode != 49 and k.keycode != KEY_KP_1:
+		return
+	print("[관리] 1 키 받음")
 	var focus: Control = get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
+		print("[관리] 글 입력 중이라 안 엶: ", focus.get_path())
 		return
 	if _console != null and _console.visible:
 		return
 	var scene: Node = get_tree().current_scene
 	if scene == null or _picking(scene):
+		print("[관리] 고르기 창이 떠 있어 안 엶")
 		return
 	if not Account.is_admin():
 		Account.dev_admin = true
