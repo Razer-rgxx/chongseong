@@ -831,7 +831,7 @@ func _stranger_pos3(cell: Vector2) -> Vector3:
 func _roll_stranger(forced: bool = false) -> void:
 	if _st != null or _st_shown or _glitch != null:
 		return
-	var r: Dictionary = Stranger.roll(rules.rng, meta.stranger_seen, meta.stranger_done, meta.stranger_drop, rules.field_weather, rules.lord.pos, forced)
+	var r: Dictionary = Stranger.roll(rules.rng, meta.stranger_seen, meta.stranger_done, meta.stranger_drop, rules.field_weather, rules.lord.pos, forced, meta.stranger_open())
 	if r.is_empty():
 		return
 	_st_info = r

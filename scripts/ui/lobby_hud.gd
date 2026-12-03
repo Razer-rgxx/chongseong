@@ -134,6 +134,16 @@ func _ready() -> void:
 	row.add_child(_shards)
 	_toast = Band.make(self, 96.0, 980.0, 50.0, 18)
 	_prompt = Band.make(self, -110.0, 640.0, 50.0, 19)
+	# 게임의 큰 목표(docs/focus.md): 왼쪽 위 작은 줄(길라잡이 추적 줄은 오른쪽, 방향 띠는 위 가운데)
+	_goal_line = UiKit.label("", 15, UiKit.MUTED)
+	_goal_line.position = Vector2(26, 22)
+	_goal_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_line.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_goal_line.add_theme_constant_override("shadow_offset_x", 1)
+	_goal_line.add_theme_constant_override("shadow_offset_y", 1)
+	add_child(_goal_line)
+	if meta != null:
+		set_goal_line(meta)
 	_say = DialogueBox.make(self)   # 대사: 이름 + 줄, 화면 아래 자막
 	_title = AreaTitle.make(self)
 	_forge = _layer()
@@ -367,7 +377,23 @@ func flash(c: Color, strength: float, time: float = 0.5) -> void:
 	create_tween().tween_property(_flash, "color:a", 0.0, time)
 
 
+var _goal_line: Label = null
+
+
+## 왼쪽 위 목표 줄: 언덕을 못 이겼으면 언덕지기와 최고 구역, 이긴 뒤에는 시대의 문.
+func set_goal_line(m: Meta) -> void:
+	if _goal_line == null or m == null:
+		return
+	if m.hill_cleared():
+		_goal_line.text = "시대의 문이 열렸다"
+	elif m.best > 0:
+		_goal_line.text = "목표  언덕 정상의 언덕지기  최고 %d구역" % m.best
+	else:
+		_goal_line.text = "목표  언덕 정상의 언덕지기"
+
+
 func refresh_top() -> void:
+	set_goal_line(meta)
 	_count_shards(meta.shards)
 	if _mats and meta:
 		_mats.refresh(meta, data)
@@ -1298,7 +1324,7 @@ func _render_duel(picking: bool) -> void:
 			if s != null:
 				_duel_pick = [meta.sheath_id, meta.sheath_id]
 			_render_duel(true), 40.0))
-		if data.duel.online_enabled:   # 내보내는 데모에서는 끈다(data/duel.tres, 실제 서버 확인 전)
+		if data.duel.online_enabled and Meta.online_open():   # 내보내는 데모에서는 끈다(data/duel.tres). 키가 없으면 안 보인다(docs/focus.md)
 			_duel_box.add_child(UiKit.button("모르는 사람과 겨루기", func() -> void: _render_online_pick(false), 40.0))
 			_duel_box.add_child(UiKit.button("랭크 결투", func() -> void: _render_online_pick(true), 40.0))
 		_duel_box.add_child(UiKit.button("리그 보기", func() -> void: LeagueWindow.open(self, meta), 40.0))

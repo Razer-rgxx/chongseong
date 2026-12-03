@@ -352,8 +352,11 @@ func _process(delta: float) -> void:
 		("storage" if meta.storage_house else "storage_site"): storage_at + Vector2(-0.3, 1.75)}
 	for b in data.buildings:
 		spots["bld_" + String(b.id)] = b.plot + b.facing * (b.size.y / Grid.CELL / 2.0 + 0.9)
-	for i in RaidLayout.SLOTS.size():
-		spots["t_%d" % i] = _turret_spot(i)
+	if not _online_locked():   # 핵심에 모으기(docs/focus.md): 온라인 키가 없으면 남쪽 길과 터렛 자리 E가 없다
+		for i in RaidLayout.SLOTS.size():
+			spots["t_%d" % i] = _turret_spot(i)
+	else:
+		spots.erase("south")
 	for i in _res.size():
 		if _res[i].fled:
 			continue
@@ -1578,6 +1581,8 @@ func _build_turrets() -> void:
 	for i in RaidLayout.SLOTS.size():
 		var at: Vector2 = RaidLayout.SLOTS[i]
 		var td: TurretData = data.turrets.get(StringName(str(meta.raid_defs.get(str(i), ""))))
+		if td == null and _online_locked():
+			continue   # 잠긴 동안 빈 자리 고리는 안 세운다(이미 놓인 터렛은 그대로 선다)
 		var n: Node3D = TurretArt.build(td.id) if td != null else TurretArt.slot_marker()
 		add_child(n)
 		n.position = Grid.cells_to_world(at)
@@ -1594,6 +1599,17 @@ func _build_turrets() -> void:
 		var circ := [at, td.reach if act == Turrets.WALL else TURRET_BODY]
 		_circles.append(circ)
 		_turret_circles.append(circ)
+
+
+## 남쪽 길·터렛 자리·약탈이 잠겼는가(온라인 키가 없음, 관리 `잠금 풀기`·`터렛 전부`는 연다).
+func _online_locked() -> bool:
+	return not (Meta.online_open() or Meta.turret_free)
+
+
+## 관리 명령(`잠금`·`터렛`) 뒤에 AdminHost가 부른다: 터렛 자리와 목표 줄을 다시 그린다.
+func _refresh_locks() -> void:
+	_build_turrets()
+	_hud.set_goal_line(meta)
 
 
 const TURRET_FACE_FROM: Vector2 = Vector2(19.0, 12.0)   ## 터렛이 등지는 곳(마을 가운데)

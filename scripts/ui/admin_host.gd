@@ -155,3 +155,5 @@ func _on_command(cmd: Dictionary) -> void:
 	var s: Node = get_tree().current_scene
 	if cmd.get("name", "") == "균열" and s != null and s.has_method("_start_defense"):
 		s.call_deferred("_start_defense")
+	if cmd.get("name", "") in ["잠금", "터렛"] and s != null and s.has_method("_refresh_locks"):
+		s.call_deferred("_refresh_locks")

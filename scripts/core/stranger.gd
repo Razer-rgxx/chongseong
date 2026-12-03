@@ -25,9 +25,10 @@ static func is_final(seen: int, done: bool) -> bool:
 
 ## 한 번 굴린다. 안 나타나면 빈 값, 나타나면 {spot, line, final}. 이미 마쳤거나 물건이 놓여 있거나 폭풍이면 나타나지 않는다.
 ## 굴림 수는 늘 같다(난수 한 번) 거기에 나타날 때만 두 번 더.
-static func roll(rng: RandomNumberGenerator, seen: int, done: bool, drop: int, weather: StringName, lord_pos: Vector2, forced: bool = false) -> Dictionary:
+## open이 거짓이면(언덕을 아직 못 이김, Meta.stranger_open, docs/focus.md) 관리 명령(forced)이 아닌 한 나타나지 않는다.
+static func roll(rng: RandomNumberGenerator, seen: int, done: bool, drop: int, weather: StringName, lord_pos: Vector2, forced: bool = false, open: bool = true) -> Dictionary:
 	var r: float = rng.randf()
-	if done or drop >= 0 or weather == &"storm":
+	if done or drop >= 0 or weather == &"storm" or (not open and not forced):
 		return {}
 	var fin: bool = is_final(seen, done)
 	if not forced and r >= (CHANCE_FINAL if fin else CHANCE):

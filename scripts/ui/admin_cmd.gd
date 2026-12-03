@@ -9,7 +9,7 @@ const HEAD_ALIAS: Dictionary = {
 	"망루": "chief_tower", "늑대": "chief_grove", "발치": "chief_foot", "방패": "chief_keep", "늪": "chief_marsh",
 	"채석": "chief_quarry", "불탄": "chief_hamlet", "까마귀": "chief_pass", "무덤기사": "boss", "무덤주인": "crypt",
 }
-const NAMES: PackedStringArray = ["날씨", "재료", "머리", "낯선이", "미래", "시대", "이야기", "닻", "첫닻", "기억", "룬", "균열", "방어", "리그", "시즌", "꾸미기", "터렛", "변경"]
+const NAMES: PackedStringArray = ["날씨", "재료", "머리", "낯선이", "미래", "시대", "이야기", "닻", "첫닻", "기억", "룬", "균열", "방어", "리그", "시즌", "꾸미기", "터렛", "변경", "잠금"]
 
 
 ## 입력 글이 명령이면 {name, args}, 아니면 빈 사전.
@@ -65,6 +65,8 @@ static func describe(cmd: Dictionary) -> String:
 			return "시즌 다음 (시즌 번호를 하나 올린다: 지난 시즌 최고 티어가 칭호로 남고 3단계 내려간다)"
 		"변경":
 			return "변경 (마을 남쪽 변경 땅으로 바로 간다. 쥔 검은 검집의 검)"
+		"잠금":
+			return "잠금 풀기  잠금 되돌리기 (풀기: 이 실행 동안 낯선 사람, 변경 땅, 터렛 자리, 온라인 결투의 잠금을 모두 연다, 저장 안 함 / 되돌리기: 다시 잠근다)"
 		"터렛":
 			return "터렛 전부 · 터렛 끔 (전부: 이 세션 동안 모든 시대의 터렛이 열리고 값 없이 놓인다, 시험용 / 끔: 되돌림). 마을 터렛 자리 E"
 		"방어":
@@ -239,6 +241,11 @@ static func apply(cmd: Dictionary, rules: Rules, meta: Meta) -> String:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			SceneLoader.go(tree, FrontierLayout.SCENE)
 			return "관리: 변경 땅으로 간다"
+		"잠금":
+			if a.is_empty() or not ["풀기", "되돌리기"].has(a[0]):
+				return "잠금 풀기, 되돌리기 중 하나를 적으세요."
+			Meta.unlock_all = a[0] == "풀기"
+			return "관리: 잠금을 모두 풀었다(이 실행 동안)" if Meta.unlock_all else "관리: 잠금을 되돌렸다(언덕을 이기기 전이거나 키가 없으면 다시 잠긴다)"
 		"터렛":
 			if a.is_empty() or not ["전부", "끔"].has(a[0]):
 				return "터렛 전부, 끔 중 하나를 적으세요."

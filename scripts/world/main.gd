@@ -506,7 +506,29 @@ func _update_hud() -> void:
 	var zone_text: String = "%s · %s" % [_zone_name(), GOAL_NAMES.get(rules.goal, "밤") if not rules.last_zone() else "언덕지기"] if night else _zone_name()
 	_hud.set_status(rules.lord.hp, rules.max_hp(), zone_text, sub, k, night or rules.phase == Rules.Phase.OVER)
 	_update_goal_line(night)
+	_update_task(night)
 	_refresh_cards()
+
+
+## 낮의 할 일 줄(docs/focus.md): 이 판에 뽑은 수와 정산(밤) 키 둘만. 밤·끝·갈림길·창이 열리면 숨긴다.
+func _update_task(night: bool) -> void:
+	if night or rules.phase == Rules.Phase.OVER or rules.path_open or _hud.map_open() or _hud.choice_open() or _hud.altar_is_open():
+		_hud.set_task("")
+		return
+	_hud.set_task("뽑음 %d      준비되면 %s" % [rules.pulls, _key_name(&"start_night", "N")])
+
+
+## 입력 맵에서 그 동작의 첫 키 이름(설정 창에서 바꾼 키도 따른다). 없으면 fallback.
+static func _key_name(action: StringName, fallback: String) -> String:
+	if not InputMap.has_action(action):
+		return fallback
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			var k := ev as InputEventKey
+			var code: Key = k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
+			if code != KEY_NONE:
+				return OS.get_keycode_string(code)
+	return fallback
 
 
 ## 위 가운데 목표 진행: 언덕지기·우두머리 체력, 봉화 체력, 포위 쪽. 세계에는 글자를 띄우지 않는다.
@@ -703,11 +725,15 @@ func _on_end(won: bool) -> void:
 	var records: Array[String] = []
 	if bool(r.get("new_best", false)):
 		records.append("새 기록 · 가장 높이 오름 " + ("정상" if won else "%d구역" % (rules.zone + 1)))
+	if bool(r.get("first_win", false)):
+		records.append("처음으로 정상에 섰다  시대의 문이 열렸다")
 	if bool(r.get("new_kills", false)):
 		records.append("새 기록 · 한 판에 쓰러뜨린 적 %d" % rules.kills)
 	if bool(r.get("new_chain", false)):
 		records.append("새 기록 · 가장 긴 연쇄 ×%d" % rules.chain_best)
-	_hud.show_over(title, (" · ".join(got_mats) + "\n" if not got_mats.is_empty() else "") + "뽑은 검 %d자루 · 쓰러뜨린 적 %d · 가장 긴 연쇄 ×%d · 가장 높은 등급 %s\n(처치 %d · 구역 %d · 부러진 검 %d · 정예 %d · 녹인 검 %d%s)" % [rules.pulls, rules.kills, rules.chain_best, best, r.kills, r.zone, r.broken, r.elite, r.melt, (" · 사냥 %d" % r.goal if r.goal > 0 else "") + (" · 갈림길 %d" % r.path if r.path > 0 else "") + (" · 연쇄 %d" % r.chain if r.chain > 0 else "")] + _quest_line(r), int(r.total), records)
+	var top: int = meta.best - 1 if meta.best > rules.zone_count() else meta.best   # best는 정상을 넘으면 구역 수 + 1
+	var best_line: String = "최고 기록 %s / 정상 %d구역" % ["정상" if meta.hill_cleared() else "%d구역" % top, rules.zone_count()]
+	_hud.show_over(title, (" · ".join(got_mats) + "\n" if not got_mats.is_empty() else "") + "뽑은 검 %d자루 · 쓰러뜨린 적 %d · 가장 긴 연쇄 ×%d · 가장 높은 등급 %s\n(처치 %d · 구역 %d · 부러진 검 %d · 정예 %d · 녹인 검 %d%s)" % [rules.pulls, rules.kills, rules.chain_best, best, r.kills, r.zone, r.broken, r.elite, r.melt, (" · 사냥 %d" % r.goal if r.goal > 0 else "") + (" · 갈림길 %d" % r.path if r.path > 0 else "") + (" · 연쇄 %d" % r.chain if r.chain > 0 else "")] + _quest_line(r), int(r.total), records, best_line)
 	_capture(false)
 
 

@@ -81,7 +81,7 @@ func _hidden() -> void:
 	var m := Meta.new()
 	var n: int = Guide.index_of("traveller") + 1   # 미래·타임트래블러가 맨 끝에서 둘(그 뒤는 균열 단계)
 	var base: int = Guide.size() - 2   # 균열 닫기·수리 안내는 3막 전에는 없다
-	check.call(Guide.shown_count(m) == n - 2 and not Guide.shown(n - 1, m) and not Guide.shown(n - 2, m), "길라잡이: 틈이 열리기 전에는 미래·이야기 단계가 목록에 없다")
+	check.call(Guide.shown_count(m) == n - 3 and not Guide.shown(n - 1, m) and not Guide.shown(n - 2, m), "길라잡이: 틈이 열리기 전에는 미래·이야기 단계가 목록에 없다(낯선 사람도 언덕을 이기기 전에는 없다)")
 	m.guide_note("future_enter")
 	m.time_traveller = true
 	check.call(Guide.sync(m).filter(func(i: int) -> bool: return i >= n - 2).is_empty() and Guide.hint_for(n - 2, "field", m) == "", "길라잡이: 열리기 전에는 끝나지도 않고 방향도 없다")

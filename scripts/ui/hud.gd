@@ -19,6 +19,8 @@ const BLUR_DIM: Shader = preload("res://assets/ui/blur_dim.gdshader")
 var _life: LifeBar
 var _zone: Label
 var _sub: Label
+## 낮의 할 일 줄(docs/focus.md): 구역 판 아래 한 줄(뽑은 수와 정산 키).
+var _task: Label
 var _night_bar: ProgressBar
 var _help: Label
 var _cards: Array[RichTextLabel] = []
@@ -48,6 +50,7 @@ var _over_title: Label
 var _over_text: Label
 var _over_shards: Label
 var _over_records: VBoxContainer
+var _over_best: Label
 var _chain: ChainMeter
 var _night_button: Button
 var _altar: Control
@@ -86,6 +89,11 @@ func _ready() -> void:
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub.modulate = UiKit.MUTED
 	mid.add_child(_sub)
+	_task = _label("", 15)
+	_task.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_task.add_theme_color_override("font_color", UiKit.TEXT)
+	_task.visible = false
+	mid.add_child(_task)
 	var spacer2 := Control.new()
 	spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer2)
@@ -185,6 +193,12 @@ func set_status(hp: float, max_hp: float, zone_text: String, sub: String, night_
 	_sub.text = sub
 	_night_bar.value = night_k * 100.0
 	_night_button.visible = not night
+
+
+## 낮의 할 일 줄(docs/focus.md). task가 비면 숨긴다.
+func set_task(task: String) -> void:
+	_task.visible = task != ""
+	_task.text = task
 
 
 ## 위 가운데 목표 진행 줄. title이 비면 숨긴다. k는 막대(0~1, 음수면 막대 없이 글자만), col은 막대 색.
@@ -379,8 +393,12 @@ func pick_path(i: int) -> void:
 
 
 ## 끝 화면. shards > 0이면 큰 조각 숫자가 0부터 세어 올라가고(멈춘 뒤 한 번 튄다), 그다음 새 기록 줄이 하나씩 금빛으로 튀어나온다.
-func show_over(title: String, text: String, shards: int = 0, records: Array[String] = []) -> void:
+## best_line은 최고 기록 한 줄(`최고 기록 N구역 / 정상 10구역`, docs/focus.md).
+func show_over(title: String, text: String, shards: int = 0, records: Array[String] = [], best_line: String = "") -> void:
 	_over_title.text = title
+	_over_best.text = best_line
+	_over_best.visible = best_line != ""
+	set_task("")
 	_over_text.text = text
 	_over.visible = true
 	_chain.modulate.a = 0.0
@@ -535,6 +553,10 @@ func _build_over() -> void:
 	_over_title.add_theme_color_override("font_color", UiKit.TITLE)
 	_over_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_over_title)
+	_over_best = _label("", 15)
+	_over_best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_over_best.modulate = UiKit.MUTED
+	box.add_child(_over_best)
 	_over_shards = _label("", 40)
 	_over_shards.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_over_shards.add_theme_color_override("font_color", ChainMeter.GOLD)
