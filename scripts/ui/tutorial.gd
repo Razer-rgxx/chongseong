@@ -4,6 +4,8 @@ extends CanvasLayer
 ## 규칙(Rules)을 읽기만 한다. 걸음 → 베기 → 검 뽑기 → 사건 이기기 → 깨어난 검 → 정산 순서.
 
 var rules: Rules
+## 창(갈림길·고르기·제단 등)이 떠 있으면 참: 그동안 글을 숨긴다(2026-12-03 플레이테스트: 창 아래에 겹쳐 떴다).
+var busy: Callable = Callable()
 var _label: Label
 var _step: int = 0
 var _start: Vector2
@@ -40,6 +42,8 @@ func setup(r: Rules) -> void:
 
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if not visible:
+		return
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		_swings += 1
 	elif ev is InputEventKey and ev.pressed and (ev as InputEventKey).physical_keycode == KEY_J:
@@ -61,6 +65,7 @@ func _process(delta: float) -> void:
 	if rules == null or _step >= LINES.size() or rules.phase == Rules.Phase.OVER:
 		visible = false
 		return
+	visible = not (busy.is_valid() and bool(busy.call()))
 	_fade += delta
 	if _done(_step):
 		_step += 1

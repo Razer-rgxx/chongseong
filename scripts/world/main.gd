@@ -168,6 +168,7 @@ func _ready() -> void:
 		var tut := Tutorial.new()
 		add_child(tut)
 		tut.setup(rules)
+		tut.busy = func() -> bool: return _hud.choice_open() or _hud.map_open() or _hud.altar_is_open()
 	rules.night_started.connect(_on_night)
 	rules.run_ended.connect(_on_end)
 	rules.pull_started.connect(func(h: Hilt, _g: int) -> void:

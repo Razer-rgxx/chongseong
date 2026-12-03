@@ -13,6 +13,13 @@ var _hole := MeshInstance3D.new()
 ## 화면 흔들림 전용. 게임 규칙의 랜덤(Rules.rng)과 따로 둔다.
 var _rng := RandomNumberGenerator.new()
 var _omen_cleared: bool = false
+## 멀리서 보이는 희미한 빛기둥(2026-12-03 플레이테스트: 언덕이 텅 빈 평지로 보이고 꽂힌 검이 안 보였다).
+## 가까이(BEAM_NEAR m 안)는 사라지고 멀수록 진해진다. 뽑히면 꺼진다. 규칙과 무관한 꾸밈.
+const BEAM_NEAR: float = 9.0
+const BEAM_FAR: float = 26.0
+const BEAM_ALPHA: float = 0.2
+var _beam: MeshInstance3D = null
+var _beam_mat: StandardMaterial3D = null
 
 
 func setup(r: Rules, h: Hilt) -> void:
@@ -40,6 +47,49 @@ func _ready() -> void:
 	add_child(_hole)
 	if hilt.sword == null and hilt.owner.is_empty():
 		OmenArt.apply(self, hilt.seen_omen())
+	_build_beam()
+
+
+func _build_beam() -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill_from = Vector2(0.5, 1.0)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.width = 8
+	tex.height = 64
+	_beam_mat = StandardMaterial3D.new()
+	_beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_beam_mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_beam_mat.no_depth_test = false
+	_beam_mat.albedo_texture = tex
+	_beam_mat.albedo_color = Color(1.0, 0.82, 0.55, 0.0)
+	var q := QuadMesh.new()
+	q.size = Vector2(0.45, 7.0)
+	_beam = MeshInstance3D.new()
+	_beam.mesh = q
+	_beam.material_override = _beam_mat
+	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beam.position.y = 3.5
+	add_child(_beam)
+
+
+func _update_beam() -> void:
+	if _beam == null:
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	var on: bool = not hilt.gone and rules.phase == Rules.Phase.DAY and cam != null
+	var a: float = 0.0
+	if on:
+		var d: float = cam.global_position.distance_to(global_position)
+		a = smoothstep(BEAM_NEAR, BEAM_FAR, d) * BEAM_ALPHA
+	_beam.visible = a > 0.004
+	_beam_mat.albedo_color.a = a
 
 
 ## 지금 보일 조짐(Hilt.seen_omen)을 다시 입힌다. 저주받은 손잡이의 검은 칠은 그대로 둔다.
@@ -62,6 +112,7 @@ func _cursed_paint() -> bool:
 
 
 func _process(_delta: float) -> void:
+	_update_beam()
 	if hilt.gone:
 		_sword.visible = false
 		if not _omen_cleared:

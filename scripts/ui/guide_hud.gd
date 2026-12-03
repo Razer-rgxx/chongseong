@@ -184,7 +184,8 @@ func _refresh() -> void:
 	if meta.rr_open:
 		_t_alert.text = "시대의 균열  ·  터지기까지 %d판" % meta.rr_left
 	elif meta.rr_breach_pending:
-		_t_alert.text = "균열이 터졌다  ·  마을을 지켜라"
+		# 마을 밖에서는 지금 할 수 없는 일이라 "돌아가면"으로 적는다(2026-12-03 플레이테스트)
+		_t_alert.text = "균열이 터졌다  ·  마을을 지켜라" if scene_key == "lobby" else "균열이 터졌다  ·  마을에 돌아가면 방어전"
 	elif alert:
 		_t_alert.text = "무너진 건물 %d채  ·  고치기 전에는 못 쓴다" % meta.rr_ruined.size()
 	_track.visible = (cur >= 0 or alert) and _win == null

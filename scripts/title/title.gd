@@ -377,20 +377,33 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- 계정
 
 ## 메뉴 앞에 로그인 창: 로그인했거나 게스트를 골랐으면 건너뛴다. 저장된 이메일이 있으면 먼저 조용히 자동 로그인을 해 보고 안 되면 연다.
+## 2026-12-03 플레이테스트: 첫 화면을 계정 창이 가리고 "키가 없습니다" 빨간 글이 떠서 고장처럼 보였다 →
+## 여기서는 조용히 자동 로그인만 해 보고, 창은 "시작"을 누를 때 연다(_start). 키가 없으면 창 없이 게스트로 간다.
 func _account_gate() -> void:
 	Account.load_state()
-	if not Account.needs_window():
-		_admin_mark()
-		return
-	if Account.email != "" and Account.available():
+	if Account.needs_window() and Account.email != "" and Account.available():
 		var r: Dictionary = await Account.auto_login()
-		if r.ok or not is_inside_tree():
-			_admin_mark()
+		if not is_inside_tree():
 			return
+	_admin_mark()
+
+
+## "시작"을 누를 때: 아직 로그인·게스트를 안 골랐으면 그때 창을 연다. 온라인 키가 없으면 묻지 않고 게스트.
+func _account_before_start() -> bool:
+	if not Account.needs_window():
+		return true
+	if not Account.available():
+		Account.set_guest(true)
+		return true
+	if _ui.get_node_or_null("UiAccount") != null:
+		return false
 	var w := AccountWindow.new()
 	w.name = "UiAccount"
 	_ui.add_child(w)
-	w.done.connect(_admin_mark)
+	w.done.connect(func() -> void:
+		_admin_mark()
+		_start())
+	return false
 
 
 ## 관리자 계정이면 오른쪽 위에 작은 놋쇠빛 "관리자" 표.
@@ -438,7 +451,7 @@ func _league() -> void:
 # ---------------------------------------------------------------- 메뉴
 
 func _start() -> void:
-	if _leaving:
+	if _leaving or not _account_before_start():
 		return
 	_leaving = true
 	var tw := create_tween()
