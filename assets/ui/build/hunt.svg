@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+	<path d="M32 5 L41 22 L32 18 L23 22 Z" fill="#A88F61" stroke="none"/>
+	<path d="M32 19 L32 51" fill="none" stroke="#A88F61" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="8" stroke-width="2.6"/>
+	<path d="M32 43 L25 50 M32 43 L39 50 M32 49 L26 56 M32 49 L38 56" fill="none" stroke="#A88F61" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="8" stroke-width="2" stroke-opacity="0.70"/>
+	<path d="M11 26 C13 18 18 12 24 9" fill="none" stroke="#A88F61" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="8" stroke-width="2.2" stroke-opacity="0.50"/>
+	<path d="M53 26 C51 18 46 12 40 9" fill="none" stroke="#A88F61" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="8" stroke-width="2.2" stroke-opacity="0.50"/>
+	<path d="M11 38 C13 46 17 51 22 54" fill="none" stroke="#A88F61" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="8" stroke-width="2.2" stroke-opacity="0.50"/>
+	<path d="M53 38 C51 46 47 51 42 54" fill="none" stroke="#A88F61" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="8" stroke-width="2.2" stroke-opacity="0.50"/>
+	<path d="M8 32 L14 32 M50 32 L56 32" fill="none" stroke="#A88F61" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="8" stroke-width="2" stroke-opacity="0.60"/>
+</svg>
