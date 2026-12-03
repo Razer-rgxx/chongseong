@@ -7,6 +7,33 @@ extends RefCounted
 ## 파일이 없으면 그 자리는 단색이나 기본 도형으로 대신한다. 에셋을 바꿀 때는 이 파일만 고친다.
 
 const FLAT: float = 5.0
+## 북쪽 오르막(m): 높이 = e × UP_SLOPE + e² × UP_CURVE (+ 봉우리). e = 평평한 둘레 밖으로의 거리.
+const UP_SLOPE: float = 0.26
+const UP_CURVE: float = 0.0021
+## 높은 봉우리: 싸움터 가운데에서 (x, z) m 떨어진 자리, 높이, 반지름(m)
+const PEAK_AT := Vector2(-40.0, -330.0)
+const PEAK_HEIGHT: float = 170.0
+const PEAK_RADIUS: float = 110.0
+
+## 구역(RunData.zone_names) → 꾸밈 세트. 그림만 바꾼다(규칙·막힘 없음). HillDress.apply_zone이 읽는다.
+## grass: 둘레 풀 남기는 비율, tufts: 싸움터 안 풀 무더기 수, stones: 싸움터 안 작은 돌, bones: 뼈 조각,
+## boulders: 가장자리 바위 무리 수, shrubs: 마른 덤불 수, rut/moss/scorch: 땅 질감(흙길·이끼·그을림),
+## rocky: 바위가 드러난 땅, snow: 평평한 곳 눈 얼룩, snow_line: 이 높이(m) 위 비탈은 눈, cold: 찬빛, damp: 젖은 땅,
+## fog: 안개 띠 판 진하기(0이면 없음), fog_density: 장면 안개, flakes: 눈발 입자 수, tip/dry: 풀 끝 색, fog_color: 낮 안개 빛
+const ZONE_DRESS: Dictionary = {
+	"기슭": {"rocky": 0.0, "grass": 1.0, "tufts": 320, "stones": 40, "bones": 10, "boulders": 4, "shrubs": 26, "rut": 1.0, "moss": 0.7, "scorch": 0.6, "snow": 0.0, "snow_line": 900.0, "cold": 0.0, "damp": 0.35, "fog": 0.0, "fog_density": 0.0045, "flakes": 0, "tip": Color(0.36, 0.38, 0.22), "dry": Color(0.42, 0.36, 0.24), "fog_color": Color(0.44, 0.46, 0.48)},
+	"들머리": {"rocky": 0.05, "grass": 0.95, "tufts": 280, "stones": 50, "bones": 14, "boulders": 5, "shrubs": 24, "rut": 1.0, "moss": 0.55, "scorch": 0.9, "snow": 0.0, "snow_line": 900.0, "cold": 0.0, "damp": 0.2, "fog": 0.0, "fog_density": 0.0045, "flakes": 0, "tip": Color(0.37, 0.37, 0.21), "dry": Color(0.44, 0.37, 0.24), "fog_color": Color(0.44, 0.46, 0.48)},
+	"비탈": {"rocky": 0.2, "grass": 0.85, "tufts": 220, "stones": 70, "bones": 18, "boulders": 7, "shrubs": 22, "rut": 0.8, "moss": 0.4, "scorch": 1.0, "snow": 0.0, "snow_line": 420.0, "cold": 0.05, "damp": 0.1, "fog": 0.0, "fog_density": 0.0045, "flakes": 0, "tip": Color(0.38, 0.36, 0.21), "dry": Color(0.46, 0.38, 0.24), "fog_color": Color(0.44, 0.46, 0.48)},
+	"바위턱": {"rocky": 0.5, "grass": 0.65, "tufts": 160, "stones": 110, "bones": 16, "boulders": 12, "shrubs": 18, "rut": 0.6, "moss": 0.35, "scorch": 0.7, "snow": 0.0, "snow_line": 360.0, "cold": 0.1, "damp": 0.0, "fog": 0.0, "fog_density": 0.005, "flakes": 0, "tip": Color(0.4, 0.37, 0.22), "dry": Color(0.47, 0.39, 0.26), "fog_color": Color(0.45, 0.46, 0.48)},
+	"중턱": {"rocky": 0.6, "grass": 0.55, "tufts": 140, "stones": 130, "bones": 20, "boulders": 14, "shrubs": 16, "rut": 0.5, "moss": 0.5, "scorch": 0.8, "snow": 0.0, "snow_line": 300.0, "cold": 0.12, "damp": 0.1, "fog": 0.15, "fog_density": 0.0055, "flakes": 0, "tip": Color(0.38, 0.37, 0.24), "dry": Color(0.45, 0.4, 0.28), "fog_color": Color(0.46, 0.47, 0.49)},
+	"안개 띠": {"rocky": 0.4, "grass": 0.6, "tufts": 180, "stones": 90, "bones": 22, "boulders": 9, "shrubs": 20, "rut": 0.5, "moss": 0.9, "scorch": 0.3, "snow": 0.0, "snow_line": 240.0, "cold": 0.2, "damp": 0.8, "fog": 1.0, "fog_density": 0.012, "flakes": 0, "tip": Color(0.33, 0.37, 0.26), "dry": Color(0.4, 0.4, 0.3), "fog_color": Color(0.58, 0.6, 0.62)},
+	"능선": {"rocky": 0.6, "grass": 0.4, "tufts": 100, "stones": 140, "bones": 18, "boulders": 14, "shrubs": 12, "rut": 0.4, "moss": 0.25, "scorch": 0.6, "snow": 0.08, "snow_line": 120.0, "cold": 0.35, "damp": 0.0, "fog": 0.35, "fog_density": 0.006, "flakes": 0, "tip": Color(0.42, 0.4, 0.3), "dry": Color(0.5, 0.45, 0.34), "fog_color": Color(0.5, 0.53, 0.57)},
+	"칼바람 마루": {"rocky": 0.55, "grass": 0.3, "tufts": 70, "stones": 150, "bones": 16, "boulders": 12, "shrubs": 8, "rut": 0.3, "moss": 0.1, "scorch": 0.5, "snow": 0.22, "snow_line": 40.0, "cold": 0.6, "damp": 0.0, "fog": 0.25, "fog_density": 0.0065, "flakes": 700, "tip": Color(0.5, 0.5, 0.44), "dry": Color(0.56, 0.53, 0.46), "fog_color": Color(0.56, 0.6, 0.66)},
+	"봉우리 아래": {"rocky": 0.55, "grass": 0.22, "tufts": 50, "stones": 150, "bones": 14, "boulders": 16, "shrubs": 6, "rut": 0.25, "moss": 0.05, "scorch": 0.4, "snow": 0.3, "snow_line": 18.0, "cold": 0.72, "damp": 0.0, "fog": 0.4, "fog_density": 0.007, "flakes": 500, "tip": Color(0.55, 0.55, 0.5), "dry": Color(0.6, 0.58, 0.52), "fog_color": Color(0.58, 0.62, 0.68)},
+	"정상": {"rocky": 0.5, "grass": 0.15, "tufts": 30, "stones": 120, "bones": 24, "boulders": 18, "shrubs": 4, "rut": 0.2, "moss": 0.0, "scorch": 0.6, "snow": 0.38, "snow_line": 6.0, "cold": 0.85, "damp": 0.0, "fog": 0.2, "fog_density": 0.0065, "flakes": 900, "tip": Color(0.6, 0.6, 0.56), "dry": Color(0.64, 0.62, 0.58), "fog_color": Color(0.6, 0.64, 0.7)},
+}
+## 이름이 표에 없으면 번호로 고른다(구역 순서).
+const ZONE_ORDER: Array[String] = ["기슭", "들머리", "비탈", "바위턱", "중턱", "안개 띠", "능선", "칼바람 마루", "봉우리 아래", "정상"]
 const HILL_DIR: String = "res://assets/hill/"
 const NATURE_DIR: String = "res://assets/nature/"
 const SKY_DAY: String = "res://assets/sky/overcast_soil_puresky.hdr"
@@ -50,9 +77,19 @@ static func height(x: float, z: float) -> float:
 	if e <= 0.0:
 		return 0.0
 	var h: float = -26.0 * (1.0 - exp(-e / 22.0)) - e * 0.03
-	h += _n.get_noise_2d(x, z) * 5.0 * smoothstep(6.0, 30.0, e)
-	var r: float = Vector2(x - _w * 0.5, z - _d * 0.5).length()
-	h += smoothstep(170.0, 420.0, r) * (55.0 + 55.0 * _r.get_noise_2d(x, z))
+	var bump: float = _n.get_noise_2d(x, z) * 5.0 * smoothstep(6.0, 30.0, e)
+	var c := Vector2(x - _w * 0.5, z - _d * 0.5)
+	var r: float = c.length()
+	# 북쪽(-z, 처음 카메라가 보는 쪽)은 내려가지 않고 오르막이 이어져 높은 봉우리로 간다(언덕을 오르는 길)
+	var north: float = smoothstep(0.1, 0.7, -c.y / maxf(r, 1.0))
+	if north > 0.0:
+		var up: float = e * UP_SLOPE + e * e * UP_CURVE
+		var pk := Vector2(x - _w * 0.5 - PEAK_AT.x, z - PEAK_AT.y)
+		up += PEAK_HEIGHT * exp(-pk.length_squared() / (2.0 * PEAK_RADIUS * PEAK_RADIUS)) * smoothstep(20.0, 120.0, e)
+		h = lerpf(h, up, north)
+		bump *= 1.0 + north * 0.6
+	h += bump
+	h += smoothstep(170.0, 420.0, r) * (55.0 + 55.0 * _r.get_noise_2d(x, z)) * (1.0 - north * 0.5)
 	return h
 
 
@@ -65,10 +102,23 @@ static func build(parent: Node3D, env: Environment, forms: Array[FormData]) -> v
 	_rocks(parent, rng)
 	_logs(parent, rng)
 	_dead_trees(parent, rng)
-	_swords(parent, rng, forms)
 	_floor(parent, rng)
 	_pines(parent, rng)
 	_grass(parent, rng)
+	HillDress.edge(parent, forms)   # 싸움터 둘레의 옛 싸움 잔해·꽂힌 녹슨 검·망루(docs 없음, 2026-12-03 플레이테스트)
+	HillDress.apply_zone(parent, 0, ZONE_ORDER[0])
+
+
+## 구역이 바뀔 때(main이 낮마다) 그 구역의 꾸밈 세트로 바꾼다. 돌려주는 사전: {"fog_color", "fog_density"}.
+static func dress_zone(parent: Node3D, index: int, zone_name: String) -> Dictionary:
+	return HillDress.apply_zone(parent, index, zone_name)
+
+
+## 구역 이름(또는 번호)의 꾸밈 세트.
+static func zone_set(index: int, zone_name: String) -> Dictionary:
+	if ZONE_DRESS.has(zone_name):
+		return ZONE_DRESS[zone_name]
+	return ZONE_DRESS[ZONE_ORDER[clampi(index, 0, ZONE_ORDER.size() - 1)]]
 
 
 # ---------------------------------------------------------------- 마을과 같이 쓰는 것(한 번 만들어 둔다)
@@ -215,7 +265,15 @@ static func _terrain(parent: Node3D) -> void:
 	mi.name = "Terrain"
 	mi.mesh = mesh
 	mi.material_override = _terrain_mat()
+	terrain_material = mi.material_override as ShaderMaterial
 	parent.add_child(mi)
+
+
+## 땅 셰이더 재질(질감이 없으면 null). HillDress가 구역마다 값을 바꾼다.
+static var terrain_material: ShaderMaterial = null
+## 둘레 풀(MultiMesh)과 그 재질. HillDress가 구역마다 남기는 수와 색을 바꾼다.
+static var grass_multimesh: MultiMesh = null
+static var grass_material: ShaderMaterial = null
 
 
 static func _terrain_mat() -> Material:
@@ -246,6 +304,7 @@ static func _terrain_mat() -> Material:
 	tex.generate_mipmaps = true
 	s.set_shader_parameter("macro", tex)
 	s.set_shader_parameter("arena", Vector4(0.0, 0.0, _w, _d))
+	s.set_shader_parameter("path", HillDress.path_params())
 	return s
 
 
@@ -533,32 +592,7 @@ static func _tube(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float,
 		st.add_vertex(p11)
 
 
-# ---------------------------------------------------------------- 꽂힌 검들
-
-## 언덕 둘레에 먼저 온 이들이 남긴 검. 녹슬고 기울고, 반쯤 묻혔다.
-## 뽑을 수 있는 검(HiltView)은 싸움터 안에만 있고, 이것들은 싸움터 밖에만 둔다.
-static func _swords(parent: Node3D, rng: RandomNumberGenerator, forms: Array[FormData]) -> void:
-	var variants: Array[SwordModel] = []
-	for v in 10:
-		var f: FormData = forms[v % forms.size()] if not forms.is_empty() else null
-		variants.append(SwordModel.make(f, 0, 900 + v * 17, Color.WHITE))
-	var holder := Node3D.new()
-	holder.name = "Swords"
-	parent.add_child(holder)
-	for i in 190:
-		# 가까울수록 많이(꼭대기 둘레에 몰리게)
-		var lo: float = 2.8
-		var p: Vector2 = _ring_point(rng, lo, lo + 3.0 + pow(rng.randf(), 2.0) * 45.0)
-		var src: SwordModel = variants[rng.randi() % variants.size()]
-		var sw: Node3D = src.duplicate() as Node3D
-		var lean := Vector3(rng.randf_range(-0.45, 0.45), 0.0, rng.randf_range(-0.45, 0.45))
-		sw.basis = Basis.from_euler(Vector3(PI + lean.x, rng.randf() * TAU, lean.z))
-		# 칼날이 땅에 박혀 코등이가 무릎에서 허리 높이
-		var stick: float = rng.randf_range(0.25, 0.85)
-		sw.position = Vector3(p.x, height(p.x, p.y) + stick, p.y)
-		holder.add_child(sw)
-	for v in variants:
-		v.free()
+# 꽂힌 녹슨 검들은 HillDress.edge가 무리로 심는다(SwordForest MultiMesh).
 
 
 # ---------------------------------------------------------------- 싸움터 바닥
@@ -662,6 +696,7 @@ static func _tube_c(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: floa
 
 static func _grass(parent: Node3D, rng: RandomNumberGenerator) -> void:
 	var mesh := _tuft_mesh(rng)
+	tuft = mesh
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -694,10 +729,16 @@ static func _grass(parent: Node3D, rng: RandomNumberGenerator) -> void:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "Grass"
 	mmi.multimesh = mm
+	grass_multimesh = mm
+	grass_material = mat
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.visibility_range_end = 80.0
 	parent.add_child(mmi)
+
+
+## 둘레 풀 한 포기 메시(HillDress가 싸움터 안 풀 무더기에 같이 쓴다).
+static var tuft: Mesh = null
 
 
 ## 가는 잎 여러 장이 모인 풀 한 포기(높이 약 0.45m). UV.y는 잎의 높이(0 뿌리 ~ 1 끝).

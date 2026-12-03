@@ -115,6 +115,7 @@ func _ready() -> void:
 	Rules.events_default = false
 	meta.save()   # 산 물건은 이 판에서 쓰였다(Meta.pack은 Rules가 비운다)
 	_build_world()
+	_dress_zone()
 	_setup_console()
 	_lord = LORD_SCENE.instantiate()
 	_lord.setup(rules)
@@ -594,6 +595,7 @@ func _on_day(_zone: int) -> void:
 	_hilts.clear()
 	_sync_hilts()
 	_sync_altar()
+	_dress_zone()
 	_set_light(false)
 	_clear_event_view()
 	_hud.area_title(_zone_name())
@@ -1308,6 +1310,15 @@ func _build_world() -> void:
 	HillBuilder.build(self, _env.environment, data.forms)
 	EdgeFog.build(self, Vector2(Grid.size) * Grid.CELL)   # 싸움터 가장자리 낮은 안개(docs/hit_juice.md)
 	_sun.rotation_degrees = Vector3(-55.0, -35.0, 0.0)
+
+
+## 구역의 꾸밈 세트(HillBuilder.ZONE_DRESS: 풀·흙 → 바위 → 안개 → 눈·찬빛). 그림만 바꾼다.
+func _dress_zone() -> void:
+	var look: Dictionary = HillBuilder.dress_zone(self, rules.zone, data.run.zone_names[rules.zone] if rules.zone < data.run.zone_names.size() else "")
+	day_fog = look.fog_color
+	_env.environment.fog_density = float(look.fog_density)
+	if rules.phase != Rules.Phase.NIGHT:
+		_env.environment.fog_light_color = day_fog
 
 
 ## 검의 기억 단계를 넘었다: 한 줄과 낮은 울림(올라가는 소리 없음). 피해 배수는 다음에 쥐고 나갈 때부터.

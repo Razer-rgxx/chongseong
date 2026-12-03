@@ -83,7 +83,7 @@ const TORCH_ENERGY_MUL: float = 1.7            ## 영주 횃불 세기 배수
 const EDGE_FOG_INSET: float = 3.0              ## 안쪽 두 번째 장막이 가장자리에서 들어온 거리(m)
 const EDGE_FOG_HEIGHT: float = 7.0             ## 높이(m)
 const EDGE_FOG_COLOR := Color(0.03, 0.04, 0.06)
-const EDGE_FOG_ALPHA: float = 0.85             ## 바닥에서의 진하기
+const EDGE_FOG_ALPHA: float = 0.45             ## 바닥에서의 진하기. 2026-12-03 0.85 → 0.45(둘레 꾸밈 HillDress가 검은 띠에 묻혀서)
 
 # ---- 10. 쿼터뷰 발밑 고리 ----
 const RING_RADIUS: float = 0.95
