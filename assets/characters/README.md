@@ -9,7 +9,7 @@ Mixamo(Adobe)에서 받은 모델과 동작을 둔다. Mixamo 약관상 원본 �
 
 | `enemies/<적 id>.fbx` | 적 모델(24단계, 고를 수 있음) | 캐릭터 고르고 아무 동작이나, With Skin. 동작은 영주의 것(`lord/anims/`)을 같이 쓴다 |
 
-- 모델이 없으면 기본 도형 영주가 나온다.
+- 모델이 없으면(클라우드·웹판·다른 PC) Quaternius CC0 모델(`assets/characters_cc0/folk/`, 저장소에 있음)로 대신한다: 영주는 Male Ranger, 사람형 적은 적마다 다른 농부·순찰자(`EnemyView.FOLK_FOR`). 뼈 이름을 Mixamo 이름으로 바꿔 쓰고 동작은 Universal Animation Library에서 고른다(`LordCharacter.FOLK_ANIMS`). 그것도 없으면 기본 도형 영주가 나온다.
 - 동작은 파일 이름의 낱말로 고른다: idle, run, roll, impact/hit, death/dying, pull, slash/attack(이름에 great가 있으면 대검 베기). 베기는 여러 개 넣으면 번갈아 튼다. 없는 동작은 서 있기로 대신한다.
 - 점프(30단계, Space): 이름에 `hop`이 있는 동작을 걸어 다니는 점프에 쓴다(Mixamo 검색어 jump · hop, Without Skin, In Place). `jump`는 도약 내려찍기 낱말이라 받은 파일 이름에서 빼고 `hop`을 넣는다(예: `Jump.fbx` → `Hop.fbx`). 없으면 뛰기 전 동작을 멈춰 두고 다리를 코드로 접는다.
 - Godot이 FBX를 읽으면서 `paladin_0.png` 같은 텍스처를 옆에 뽑아 둔다. 이것도 올리지 않는다.

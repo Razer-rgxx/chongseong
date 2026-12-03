@@ -22,6 +22,28 @@ const KEYWORDS: Array = [
 ]
 const LOOPING: Array[String] = ["idle", "walk", "run", "pull"]
 
+## 2026-12-03: Mixamo 파일이 없으면(클라우드·웹판·다른 PC) Quaternius CC0 모델(assets/characters_cc0/folk/)로 선다.
+## 뼈 이름을 Mixamo 이름으로 바꿔 두어(FOLK_BONES) 뼈에 붙이는 코드(CosmeticRig·EnemyArt·LegFold·PullRig)가 그대로 돈다.
+## 동작은 Universal Animation Library(anims.glb)에서 FOLK_ANIMS로 고른다(가져올 때 _Loop 꼬리는 빠진다).
+const FOLK_DIR: String = "res://assets/characters_cc0/folk/"
+const FOLK_ANIMS: Dictionary = {
+	"idle": "Sword_Idle", "walk": "Walk", "run": "Sprint", "roll": "Roll", "hit": "Hit_Chest",
+	"death": "Death01", "slash1": "Sword_Attack",
+}
+const FOLK_BONES: Dictionary = {
+	"pelvis": "mixamorig_Hips", "spine_01": "mixamorig_Spine", "spine_02": "mixamorig_Spine1", "spine_03": "mixamorig_Spine2",
+	"neck_01": "mixamorig_Neck", "Head": "mixamorig_Head",
+	"clavicle_l": "mixamorig_LeftShoulder", "upperarm_l": "mixamorig_LeftArm", "lowerarm_l": "mixamorig_LeftForeArm", "hand_l": "mixamorig_LeftHand",
+	"clavicle_r": "mixamorig_RightShoulder", "upperarm_r": "mixamorig_RightArm", "lowerarm_r": "mixamorig_RightForeArm", "hand_r": "mixamorig_RightHand",
+	"thigh_l": "mixamorig_LeftUpLeg", "calf_l": "mixamorig_LeftLeg", "foot_l": "mixamorig_LeftFoot", "ball_l": "mixamorig_LeftToeBase",
+	"thigh_r": "mixamorig_RightUpLeg", "calf_r": "mixamorig_RightLeg", "foot_r": "mixamorig_RightFoot", "ball_r": "mixamorig_RightToeBase",
+}
+## 어두운 사실풍: Quaternius의 밝은 옷빛을 낮추고(곱), 살빛.
+const FOLK_DIM: Color = Color(0.52, 0.46, 0.44)
+const FOLK_SKIN: Color = Color(0.3, 0.235, 0.2)
+## Quaternius 뼈대의 root 뼈 쉬는 자세(-90° X). 이것을 단위로 펴서 엉덩이가 Mixamo처럼 뼈대 공간에서 움직이게 한다.
+const FOLK_ROOT: String = "root"
+
 ## 칼을 쥔 자리. T자세에서 손바닥 가운데, 칼날은 몸 앞쪽(엄지 쪽)으로 뻗게 스스로 맞춘다.
 ## 동작을 넣고 칼이 손에서 어긋나 보이면 이 두 값으로 더 맞춘다(쥔 자리 기준, 미터와 도).
 @export var grip_offset: Vector3 = Vector3.ZERO
@@ -30,6 +52,14 @@ const LOOPING: Array[String] = ["idle", "walk", "run", "pull"]
 
 ## 읽을 캐릭터 파일. 트리에 넣기 전에 바꾼다(적 모델은 enemy_path).
 var char_path: String = CHAR_PATH
+## Mixamo 파일이 없을 때 쓸 Quaternius 모델 이름(Male_Ranger, Female_Ranger, Male_Peasant, Female_Peasant). 트리에 넣기 전에 바꾼다.
+var folk_model: String = "Male_Ranger"
+## 지금 Quaternius 모델로 섰는지(_ready에서 정한다).
+var folk: bool = false
+## Quaternius 동작(모델마다 같은 뼈대라 한 번만 짓는다): lib, anims, roll.
+static var _folk_cache: Dictionary = {}
+static var _folk_contact: Dictionary = {}
+var _contacts: Dictionary = {}
 var anims: Dictionary = {}
 ## 동작 파일은 한 번만 읽어 모든 캐릭터(영주, 거인 적)가 같이 쓴다.
 static var _lib_cache: AnimationLibrary = null
@@ -63,8 +93,23 @@ var _slash_i: int = 0
 var _sword_visible: bool = true
 
 
+## 사람 모델을 세울 수 있나(Mixamo 기사 또는 Quaternius CC0).
 static func available() -> bool:
+	return mixamo() or folk_ok()
+
+
+## Mixamo 기사 파일이 있나(PC). 있으면 화면은 예전 그대로다.
+static func mixamo() -> bool:
 	return ResourceLoader.exists(CHAR_PATH)
+
+
+static func folk_ok() -> bool:
+	return ResourceLoader.exists(FOLK_DIR + "Male_Ranger.gltf") and ResourceLoader.exists(FOLK_DIR + "anims.glb")
+
+
+## Mixamo가 없어 Quaternius로 서는 경우.
+static func folk_only() -> bool:
+	return not mixamo() and folk_ok()
 
 
 ## 그 적 id의 모델 파일. 없으면 "".
@@ -74,10 +119,16 @@ static func enemy_path(id: StringName) -> String:
 
 
 func _ready() -> void:
-	_body = (load(char_path) as PackedScene).instantiate()
-	_body.rotation.y = PI   # Mixamo 캐릭터는 +Z를 본다. 이 게임의 모델 앞은 -Z다
-	add_child(_body)
+	folk = not ResourceLoader.exists(char_path) and folk_ok()
+	var path: String = FOLK_DIR + folk_model + ".gltf" if folk else char_path
+	if folk and not ResourceLoader.exists(path):
+		path = FOLK_DIR + "Male_Ranger.gltf"
+	_body = (load(path) as PackedScene).instantiate()
+	_body.rotation.y = PI   # Mixamo 캐릭터는 +Z를 본다. 이 게임의 모델 앞은 -Z다(Quaternius도 같다)
 	_skel = _body.find_child("Skeleton3D", true, false) as Skeleton3D
+	if folk:
+		_folk_rig()
+	add_child(_body)
 	if object_head == &"lord":
 		if not ObjectHead.lord_info.is_empty():
 			ObjectHead.attach_info(_skel, ObjectHead.lord_info)   # 쓴 머리(Heads). 안 썼으면 사람 머리 그대로(2026-11-23 사용자: 처음엔 머리 없게)
@@ -87,6 +138,7 @@ func _ready() -> void:
 	if _player == null:
 		# 동작 없이 받은 모델: 동작을 붙일 자리를 만든다(동작 길은 모델 뿌리 기준)
 		_player = AnimationPlayer.new()
+		_player.name = "AnimationPlayer"
 		_body.add_child(_player)
 		_player.root_node = NodePath("..")
 	_load_anims()
@@ -96,7 +148,8 @@ func _ready() -> void:
 	_hand.add_child(_grip)
 	_legs = LegFold.new()
 	_skel.add_child(_legs)
-	if _contact_cache.is_empty():
+	_contacts = _folk_contact if folk else _contact_cache
+	if _contacts.is_empty():
 		_find_contacts()
 	play("idle")
 
@@ -126,12 +179,12 @@ func _find_contacts() -> void:
 					at = t
 			prev = p
 			t += 1.0 / 30.0
-		_contact_cache[name] = at
+		_contacts[name] = at
 	_player.stop()
 
 
 func contact(name: String) -> float:
-	return _contact_cache.get(name, 0.0)
+	return _contacts.get(name, 0.0)
 
 
 ## 아무 손 뼈(mixamorig_LeftHand 등)에 쥔 자리를 만들어 node를 붙인다(24단계: 적의 활·지팡이).
@@ -169,6 +222,9 @@ func _grip_transform() -> Transform3D:
 
 ## 동작 파일을 읽어 이 캐릭터의 AnimationPlayer에 붙인다.
 func _load_anims() -> void:
+	if folk:
+		_load_folk_anims()
+		return
 	if _lib_cache:
 		anims = _anims_cache
 		roll_window = _roll_cache
@@ -210,6 +266,153 @@ func _load_anims() -> void:
 	_anims_cache = anims
 	_roll_cache = roll_window
 	_hop_cache = hop_window
+
+
+## Quaternius 몸을 Mixamo 뼈대처럼 만든다: 뼈 이름을 바꾸고(스킨의 이름도), root 뼈를 펴고, 맨살 몸을 붙이고, 옷빛을 낮춘다.
+func _folk_rig() -> void:
+	if _skel == null:
+		return
+	_add_folk_skin()
+	var root: int = _skel.find_bone(FOLK_ROOT)
+	if root >= 0:
+		var R: Transform3D = _skel.get_bone_rest(root)
+		for i in _skel.get_bone_count():
+			if _skel.get_bone_parent(i) == root:
+				_skel.set_bone_rest(i, R * _skel.get_bone_rest(i))
+		_skel.set_bone_rest(root, Transform3D.IDENTITY)
+	for i in _skel.get_bone_count():
+		var n: String = _skel.get_bone_name(i)
+		if FOLK_BONES.has(n):
+			_skel.set_bone_name(i, FOLK_BONES[n])
+	_skel.reset_bone_poses()
+	for node in _body.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.skin != null:
+			var sk := mi.skin.duplicate() as Skin
+			for b in sk.get_bind_count():
+				var bn: String = String(sk.get_bind_name(b))
+				if FOLK_BONES.has(bn):
+					sk.set_bind_name(b, FOLK_BONES[bn])
+			mi.skin = sk
+		if mi.material_override != null:
+			continue
+		for si in mi.mesh.get_surface_count():
+			var src := mi.get_active_material(si) as BaseMaterial3D
+			if src == null:
+				continue
+			var d := src.duplicate() as BaseMaterial3D
+			d.albedo_color = src.albedo_color * FOLK_DIM
+			d.roughness = maxf(d.roughness, 0.8)
+			d.metallic = 0.0
+			mi.set_surface_override_material(si, d)
+
+
+## 옷 모델에는 머리와 맨살이 없다: 동작 팩의 마네킹 몸을 같은 뼈대에 붙이고 살빛을 입힌다(NpcModel._add_skin과 같은 방법).
+func _add_folk_skin() -> void:
+	var src := (load(FOLK_DIR + "anims.glb") as PackedScene).instantiate()
+	var man := src.find_child("Mannequin", true, false) as MeshInstance3D
+	if man:
+		man.get_parent().remove_child(man)
+		man.owner = null
+		_skel.add_child(man)
+		man.skeleton = NodePath("..")
+		man.mesh = _head_only(man.mesh)   # 옷에 팔·손 살이 이미 있다: 머리와 목만 남겨 옷 밖으로 비치지 않게
+		var m := StandardMaterial3D.new()
+		m.albedo_color = FOLK_SKIN
+		m.roughness = 0.85
+		man.material_override = m
+	src.free()
+
+
+## 마네킹 몸에서 머리와 목(쉬는 자세에서 FOLK_NECK_Y 위, 어깨 안쪽)만 남긴 메시. 스킨 정보는 그대로 둔다.
+static var _head_mesh: ArrayMesh = null
+const FOLK_NECK_Y: float = 1.43
+
+
+static func _head_only(src: Mesh) -> Mesh:
+	if _head_mesh != null:
+		return _head_mesh
+	if src == null:
+		return src
+	var am := ArrayMesh.new()
+	for si in src.get_surface_count():
+		var a: Array = src.surface_get_arrays(si)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		if v.is_empty() or idx.is_empty():
+			continue
+		var keep := PackedInt32Array()
+		for t in range(0, idx.size(), 3):
+			var ok: bool = true
+			for j in 3:
+				var p: Vector3 = v[idx[t + j]]
+				if p.y < FOLK_NECK_Y or absf(p.x) > 0.17:
+					ok = false
+					break
+			if ok:
+				keep.append_array([idx[t], idx[t + 1], idx[t + 2]])
+		if keep.is_empty():
+			continue
+		a[Mesh.ARRAY_INDEX] = keep
+		var flags: int = src.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
+	_head_mesh = am if am.get_surface_count() > 0 else null
+	return _head_mesh if _head_mesh != null else src
+
+
+## Quaternius 동작을 Mixamo 이름의 뼈로 옮겨 "lord" 동작 묶음을 짓는다(한 번만).
+func _load_folk_anims() -> void:
+	if _folk_cache.is_empty():
+		var lib := AnimationLibrary.new()
+		var lens: Dictionary = {}
+		var roll := Vector2(-1.0, -1.0)
+		var src := (load(FOLK_DIR + "anims.glb") as PackedScene).instantiate()
+		var ap := src.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		var R: Basis = Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))   # root 뼈의 쉬는 자세(_folk_rig이 편 것)
+		var sk := src.find_child("Skeleton3D", true, false) as Skeleton3D
+		if sk and sk.find_bone(FOLK_ROOT) >= 0:
+			R = sk.get_bone_rest(sk.find_bone(FOLK_ROOT)).basis
+		for key in FOLK_ANIMS:
+			if ap == null or not ap.has_animation(FOLK_ANIMS[key]):
+				continue
+			var a := ap.get_animation(FOLK_ANIMS[key]).duplicate(true) as Animation
+			_folk_retarget(a, R)
+			if key == "roll":
+				roll = _low_window(a)
+			_in_place(a)
+			a.loop_mode = Animation.LOOP_LINEAR if LOOPING.has(key) else Animation.LOOP_NONE
+			lib.add_animation(key, a)
+			lens[key] = a.length
+		src.free()
+		_folk_cache = {"lib": lib, "anims": lens, "roll": roll}
+	anims = _folk_cache.anims
+	roll_window = _folk_cache.roll
+	hop_window = Vector2(-1.0, -1.0)
+	_player.add_animation_library("lord", _folk_cache.lib)
+
+
+## 길의 뼈 이름을 Mixamo 이름으로 바꾸고, 엉덩이(root 뼈의 자식) 길은 펴 둔 root 자세만큼 돌려 뼈대 공간 값으로 만든다.
+static func _folk_retarget(a: Animation, R: Basis) -> void:
+	var q: Quaternion = R.get_rotation_quaternion()
+	for t in range(a.get_track_count() - 1, -1, -1):
+		var path: String = str(a.track_get_path(t))
+		var at: int = path.rfind(":")
+		if at < 0:
+			continue
+		var bone: String = path.substr(at + 1)
+		if bone == FOLK_ROOT:
+			a.remove_track(t)
+			continue
+		if FOLK_BONES.has(bone):
+			a.track_set_path(t, NodePath(path.substr(0, at + 1) + str(FOLK_BONES[bone])))
+		if bone != "pelvis":
+			continue
+		for k in a.track_get_key_count(t):
+			match a.track_get_type(t):
+				Animation.TYPE_POSITION_3D:
+					a.track_set_key_value(t, k, R * (a.track_get_key_value(t, k) as Vector3))
+				Animation.TYPE_ROTATION_3D:
+					a.track_set_key_value(t, k, (q * (a.track_get_key_value(t, k) as Quaternion)).normalized())
 
 
 static func _key_for(name: String) -> String:
