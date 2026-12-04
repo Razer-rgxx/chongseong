@@ -1,6 +1,7 @@
 extends SceneTree
 ## 언덕 판 밸런스 시험(2026-11-26): 단순한 봇이 언덕 판을 끝까지(또는 쓰러질 때까지) 한다.
 ## 낮: 가장 가까운 손잡이로 가서 뽑고(타이밍 누름은 버팀마다 한 번), 고르기는 등급이 높은 쪽, 거래는 받는다, 갈림길은 첫째.
+## 새김(빌드 쌓기, docs/hill_build.md)은 지금 가장 많은 갈래 쪽(같으면 수가 많은 갈래)을 고른다.
 ## 둘레 12칸 안에 적이 있으면 가장 가까운 적을 벤다. 손잡이가 없으면 밤을 연다.
 ## 돌리기: godot --headless --path . -s scripts/debug/hill_sim.gd [-- 판수 지난판수(runs)]
 ## 찍는 것: 판마다 닿은 구역·이김·처치·뽑음·조각, 끝에 평균.
@@ -47,7 +48,10 @@ func _run(seed: int, runs: int) -> Dictionary:
 	var meta := Meta.new()
 	meta.runs = runs
 	Grid.size = data.run.arena_size
+	Rules.build_default = true
 	var r := Rules.new(data, seed, meta)
+	Rules.build_default = false
+	var zone_t: Array[float] = []
 	var limit: int = roundi(25.0 * 60.0 / r.dt)
 	var t: int = 0
 	var press_k: int = -1
@@ -66,7 +70,16 @@ func _run(seed: int, runs: int) -> Dictionary:
 			var empty: bool = r.slots[worst] == null
 			r.choose(worst if empty or r.pending.grade >= r.slots[worst].grade else -1)
 			continue
+		if not r.mark_offer.is_empty():
+			var c := Build.counts(r)
+			var pick: int = 0
+			for k in r.mark_offer.size():
+				if int(c.get(String(r.mark_offer[k].school), 0)) > int(c.get(String(r.mark_offer[pick].school), 0)):
+					pick = k
+			r.choose_mark(pick)
+			continue
 		if r.path_open:
+			zone_t.append(t * r.dt / 60.0)
 			r.choose_path(0)
 			continue
 		if not r.hz_offer.is_empty():
@@ -127,4 +140,10 @@ func _run(seed: int, runs: int) -> Dictionary:
 		_died_day = was_day and r.phase == Rules.Phase.OVER
 	var s: Dictionary = Meta.run_shards(r, data.meta)
 	print("   끝: %s · 칸 %s · 체력 %.0f" % ["낮" if r.phase == Rules.Phase.DAY or _died_day else "밤", [r.slots[0].data.grade if r.slots[0] else -1, r.slots[1].data.grade if r.slots[1] else -1], r.lord.hp])
+	var tiers: Array[String] = []
+	var bc := Build.counts(r)
+	for sc in bc:
+		if int(bc[sc]) > 0:
+			tiers.append("%s %d" % [data.build.name_of(sc), int(bc[sc])])
+	print("   빌드: %s · 새김 %d · 구역 넘은 때(분) %s" % [", ".join(tiers), r.lord_marks.size(), zone_t.map(func(x: float) -> String: return "%.1f" % x)])
 	return {"zone": r.zone + 1, "won": r.won, "kills": r.kills, "pulls": r.pulls, "shards": int(s.total), "min": t * r.dt / 60.0}

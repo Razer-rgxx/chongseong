@@ -1,6 +1,6 @@
 extends Node3D
 ## 언덕(한 판). 입력을 모아 규칙을 고정 틱으로 돌리고, 규칙의 상태와 신호를 받아 그린다.
-## 낮: 언덕에 꽂힌 검을 E로 뽑는다. 밤(N): 뽑은 검으로 버틴다. 열 구역을 올라 정상의 언덕지기를 쓰러뜨리면 끝.
+## 낮: 언덕에 꽂힌 검을 E로 뽑는다. 밤(N): 뽑은 검으로 버틴다. 여섯 구역을 올라 정상의 언덕지기를 쓰러뜨리면 끝.
 ## 끝나면 조각을 마을(scenes/lobby/lobby.tscn)로 가져간다.
 
 const LORD_SCENE: PackedScene = preload("res://scenes/lord/lord.tscn")
@@ -84,6 +84,8 @@ var _hud_t: float = 0.0
 var _altar_view: Node3D = null
 ## 낮 사건의 효과(쓰일 때, 사라질 때, 저주받은 손잡이의 기운). EventArt로 지은 형체를 움직인다.
 var _efx := EventFx.new()
+## 언덕 빌드 쌓기의 효과 그림(docs/hill_build.md, Rules.effect build_*).
+var _bfx := BuildFx.new()
 ## 이 낮의 사건과 그 형체(EventArt.build가 돌려준 것), 형체를 세운 자리 노드, 저주받은 손잡이의 HiltView.
 var _event: DayEvent = null
 var _event_P: Dictionary = {}
@@ -111,8 +113,10 @@ func _ready() -> void:
 	meta.fix_sheath(data)
 	var s: int = seed_value if seed_value != 0 else int(Time.get_unix_time_from_system())
 	Rules.events_default = true   # 언덕 재설계 시험(docs/hill_events.md): 첫 구역만
+	Rules.build_default = true   # 언덕 빌드 쌓기(docs/hill_build.md)
 	rules = Rules.new(data, s, meta)
 	Rules.events_default = false
+	Rules.build_default = false
 	meta.save()   # 산 물건은 이 판에서 쓰였다(Meta.pack은 Rules가 비운다)
 	_build_world()
 	_dress_zone()
@@ -144,6 +148,16 @@ func _ready() -> void:
 	_night_fx.setup(rules)
 	add_child(_efx)
 	_efx.setup(rules)
+	add_child(_bfx)
+	var bc: Dictionary = {}
+	for i in data.build.schools.size():
+		bc[StringName(data.build.schools[i])] = data.build.colors[i]
+	BuildBar.set_colors(bc)
+	rules.build_changed.connect(func(c: Dictionary) -> void: _hud.show_build(c))
+	rules.build_tier_up.connect(_on_build_tier)
+	rules.mark_offered.connect(_on_marks)
+	_hud.mark_picked.connect(func(i: int) -> void: rules.choose_mark(i))
+	_hud.show_build(Build.counts(rules))
 	rules.path_offered.connect(_on_path_offered)
 	rules.event_placed.connect(_on_event_placed)
 	rules.event_used.connect(_on_event_used)
@@ -169,7 +183,7 @@ func _ready() -> void:
 		var tut := Tutorial.new()
 		add_child(tut)
 		tut.setup(rules)
-		tut.busy = func() -> bool: return _hud.choice_open() or _hud.map_open() or _hud.altar_is_open()
+		tut.busy = func() -> bool: return _hud.choice_open() or _hud.map_open() or _hud.altar_is_open() or _hud.mark_open()
 	rules.night_started.connect(_on_night)
 	rules.run_ended.connect(_on_end)
 	rules.pull_started.connect(func(h: Hilt, _g: int) -> void:
@@ -278,7 +292,7 @@ func _on_console_pick(d: SwordData, slot: int) -> void:
 
 
 func _capture(on: bool) -> void:
-	var want: bool = on and _camera.third() and rules.phase != Rules.Phase.OVER and not _hud.choice_open() and not _hud.altar_is_open() and not _hud.map_open() and not _console.visible
+	var want: bool = on and _camera.third() and rules.phase != Rules.Phase.OVER and not _hud.choice_open() and not _hud.altar_is_open() and not _hud.map_open() and not _hud.mark_open() and not _console.visible
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if want else Input.MOUSE_MODE_VISIBLE
 
 
@@ -513,7 +527,7 @@ func _update_hud() -> void:
 
 ## 낮의 할 일 줄(docs/focus.md): 이 판에 뽑은 수와 정산(밤) 키 둘만. 밤·끝·갈림길·창이 열리면 숨긴다.
 func _update_task(night: bool) -> void:
-	if night or rules.phase == Rules.Phase.OVER or rules.path_open or _hud.map_open() or _hud.choice_open() or _hud.altar_is_open():
+	if night or rules.phase == Rules.Phase.OVER or rules.path_open or not rules.mark_offer.is_empty() or _hud.map_open() or _hud.choice_open() or _hud.altar_is_open() or _hud.mark_open():
 		_hud.set_task("")
 		return
 	_hud.set_task("뽑음 %d      준비되면 %s" % [rules.pulls, _key_name(&"start_night", "N")])
@@ -1018,6 +1032,38 @@ func _on_effect(kind: StringName, at: Vector2, info: Dictionary) -> void:
 			_lord.echo_arc(at, info.face, info.arc, info.reach)
 		&"free_pull":
 			_hud.toast("산 자의 몫: 공짜 뽑기 +1")
+		&"build_wave":
+			var d: Vector2 = info.dir
+			_bfx.slash_wave(Grid.cells_to_world(at), Vector3(d.x, 0.0, d.y), bool(info.pierce), Grid.cells_to_meters(float(info.dist)), float(info.time))
+			_sfx.play(&"swish_big", _lord.position, -8.0, 1.3)
+		&"build_burn":
+			_bfx.burn(Grid.cells_to_world(at))
+		&"build_blast":
+			_bfx.burn_burst(Grid.cells_to_world(at))
+			_camera.add_shake(0.25)
+			_sfx.play(&"hit_heavy", Grid.cells_to_world(at), -2.0, 0.8)
+		&"build_blood":
+			_bfx.blood_burst(Grid.cells_to_world(at))
+			_camera.add_shake(0.15)
+		&"build_bolt":
+			var pts := PackedVector3Array()
+			for p: Vector2 in info.points:
+				pts.append(Grid.cells_to_world(p))
+			_bfx.chain_bolt(pts)
+			_sfx.play(&"anvil", _lord.position, -6.0, 1.7)
+		&"build_dash_cut":
+			_bfx.dash_cut(Grid.cells_to_world(at), Grid.cells_to_world(info.to))
+		&"build_shock":
+			_bfx.shock(Grid.cells_to_world(at), Grid.cells_to_meters(float(info.radius)))
+			_camera.add_shake(0.3)
+		&"build_stun":
+			_bfx.stun_ring(Grid.cells_to_world(at), Grid.cells_to_meters(float(info.radius)), float(info.time))
+		&"build_ghost":
+			var g: Vector2 = info.dir
+			_bfx.ghost_cut(Grid.cells_to_world(at), Vector3(g.x, 0.0, g.y))
+			_sfx.play(&"swish", Grid.cells_to_world(at), -4.0, 0.8)
+		&"build_crit":
+			_hud.flash(BuildBar.color(&"wind"), 0.15, 0.25)
 		&"dex_all":
 			for sw in data.swords:
 				if not sw.field_only and not sw.cyber:   # 언덕의 검만(오픈월드 한정 검은 들판에서, 사이버 검은 미래 구역과 이야기 뒤 뽑기에서만)
@@ -1062,6 +1108,26 @@ func _float(at: Vector3, text: String, c: Color, size: int) -> void:
 
 
 # ---------------------------------------------------------------- 갈림길과 낮 사건(13단계)
+
+## 갈래 단계가 켜졌다(docs/hill_build.md): 칸과 화면 가장자리, 영주 발밑 빛기둥, 알림 한 줄.
+func _on_build_tier(school: StringName, tier: int) -> void:
+	_hud.build_flash(school, tier)
+	_bfx.tier_flash(school, _lord_world())
+	_sfx.play(&"thump", _lord.position, -4.0, 0.8)
+	var B := data.build
+	_hud.toast("%s %d  %s" % [B.name_of(String(school)), tier, B.unlock_text(String(school), tier)])
+
+
+## 밤을 이겼다: 밤의 것을 거두고 새김 고르기 창을 연다. 고르면 Rules가 갈림길을 연다(그전에는 규칙이 멈춰 있다).
+func _on_marks(options: Array) -> void:
+	_move_fx.clear()
+	_enemy_fx.clear()
+	_clear_night_view()
+	_hud.set_goal("")
+	_set_light(false)
+	_hud.open_marks(options)
+	_capture(false)
+
 
 ## 새벽: 밤의 것을 거두고 지도 창을 연다. 길을 고르기 전에는 규칙이 멈춰 있다(Rules.path_open).
 func _on_path_offered(cards: Array) -> void:

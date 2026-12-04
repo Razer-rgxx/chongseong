@@ -208,6 +208,8 @@ func on_move_area(move: StringName, info: Dictionary) -> void:
 
 
 func on_projectile_spawned(p: Projectile) -> void:
+	if p.kind == &"build_wave":   # 빌드 쌓기 칼날의 검기는 BuildFx가 그린다(Rules.effect build_wave)
+		return
 	_build()
 	var key: int = p.get_instance_id()
 	if _shots.has(key):
@@ -269,6 +271,8 @@ func on_projectile_spawned(p: Projectile) -> void:
 
 
 func on_projectile_ended(p: Projectile) -> void:
+	if p.kind == &"build_wave":
+		return
 	_build()
 	var c: Color = _col(p.element)
 	var at: Vector3 = _ground(p.pos, projectile_height - 0.3)

@@ -94,6 +94,7 @@ func attack(input: LordInput) -> void:
 	run.finisher = finisher
 	run.echo_next = finisher and (pat.echo or r.era == Rules.ERA_FUTURE)   # 미래 구역: 마무리 뒤에 데이터 메아리
 	_begin(run, input)
+	r.build.on_swing()   # 빌드 쌓기: 칼날 검기, 원소 번개
 	r.lord_swung.emit(big)
 
 
@@ -417,6 +418,7 @@ func parried(_attacker: Enemy) -> bool:
 	a["main"] = true
 	a["emit"] = true
 	_fire(run, a)
+	r.build.on_counter()   # 빌드 쌓기: 쇠 2·6
 	if m.id == &"draw":
 		r._draw_countered()   # 발검 반격: 뽑기 값을 돌려받는다
 	return true
@@ -615,6 +617,33 @@ func shoot_bullet(origin: Vector2, face: float, mult: float, speed: float, width
 	_shoot(run, origin, face)
 
 
+## 빌드 쌓기 칼날의 검기(Build, docs/hill_build.md): 종류 build_wave. 탄처럼 큰 베기가 아니고 내구도 안 깎는다.
+## pierce가 아니면 처음 맞힌 적에서 사라진다. 화면은 MoveFx가 아니라 BuildFx가 그린다(Rules.effect build_wave).
+func shoot_wave(origin: Vector2, face: float, mult: float, speed: float, width: float, distance: float, pierce: bool) -> void:
+	var st: Dictionary = r.powers.stats()
+	var m: MoveData = r.data.move(&"wave").duplicate() as MoveData
+	m.id = &"build_wave"
+	m.damage = mult
+	m.speed = speed
+	m.distance = distance
+	m.shot_width = width
+	m.shot_max_time = distance / maxf(0.1, speed) + 0.5
+	var run := MoveRun.new()
+	_serial += 1
+	run.id = _serial
+	run.move = m
+	run.st = st
+	run.sword = r.current()
+	run.base = float(st.dmg) * r.memory_mult(run.sword)
+	run.knock = r.data.lord.knockback * (st.form as FormData).knockback * r.powers.knock_mult()
+	run.at = origin
+	run.face = face
+	run.swung = true
+	run.wore = true
+	_shoot(run, origin, face)
+	r.projectiles[r.projectiles.size() - 1].pierce = pierce
+
+
 func _step_shots(dt: float) -> void:
 	var lim := Vector2(Grid.size)
 	for p in r.projectiles.duplicate():
@@ -633,6 +662,8 @@ func _step_shots(dt: float) -> void:
 			p.pos += p.dir * step
 			p.travelled += step
 		_shot_hits(p)
+		if not p.pierce and not p.hit_ids.is_empty():
+			done = true
 		if not p.returning and p.travelled >= p.distance - EPS:
 			if p.kind == &"boomerang":
 				p.returning = true

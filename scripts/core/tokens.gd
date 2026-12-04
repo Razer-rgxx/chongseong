@@ -31,7 +31,7 @@ func total() -> int:
 	var T: PackedInt32Array = r.data.run.attack_tokens
 	if T.is_empty():
 		return 0
-	return T[clampi(r.zone, 0, T.size() - 1)]
+	return T[clampi(r.power_zone(), 0, T.size() - 1)]
 
 
 ## 그 적이 가져가야 하는 표 수(정예는 +1, 이 밤의 표 수를 넘지 않는다). 0이면 표 없이 덤빈다(언덕지기).

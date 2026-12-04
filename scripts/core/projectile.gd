@@ -17,6 +17,8 @@ var travelled: float = 0.0
 var age: float = 0.0
 var max_time: float = 3.0
 var hit_ids: Dictionary = {}
+## false면 처음 맞힌 적에서 사라진다(빌드 쌓기 칼날 2·4단계 검기). 다른 것은 늘 꿰뚫는다.
+var pierce: bool = true
 var run: MoveRun
 ## 적의 화살: 쏜 적, 피해, 영주의 좌클릭에 부러졌는지(화면이 두 동강으로 그린다).
 var owner: Enemy = null

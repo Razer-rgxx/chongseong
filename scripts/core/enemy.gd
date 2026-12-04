@@ -103,3 +103,9 @@ var knee: int = 0
 var confused: float = 0.0
 ## 서리 속성에 맞은 횟수(세 번째면 얼음).
 var ice_hits: int = 0
+
+# ---- 언덕 빌드 쌓기(Build, docs/hill_build.md)
+## 원소 2단계 화상: 남은 시간(초)·초당 피해, 화면 불꽃을 다시 알릴 때까지 남은 시간.
+var scorch_t: float = 0.0
+var scorch_dps: float = 0.0
+var scorch_fx: float = 0.0

@@ -7,9 +7,13 @@ extends Resource
 @export var arena_size: Vector2i = Vector2i(34, 22)
 
 @export_group("구역")
-@export var zone_names: PackedStringArray = PackedStringArray(["기슭", "들머리", "비탈", "바위턱", "중턱", "안개 띠", "능선", "칼바람 마루", "봉우리 아래", "정상"])
-## 구역마다 뽑기 운, 적 체력 배수, 적 피해 배수. 길이는 구역 수와 같다.
-@export var zone_luck: PackedFloat32Array = PackedFloat32Array([1, 1.3, 1.7, 2.2, 3, 4, 5, 6.5, 8, 10])
+@export var zone_names: PackedStringArray = PackedStringArray(["기슭", "비탈", "바위턱", "안개 띠", "칼바람 마루", "정상"])
+## 언덕 구역마다 뽑기 운. 길이는 구역 수와 같다(2026-12-03 10구역 → 6구역, docs/hill_build.md).
+@export var zone_luck: PackedFloat32Array = PackedFloat32Array([1, 1.6, 2.6, 4, 6.5, 10])
+## 언덕 구역 → 세기 단계(아래 세기 표와 공격 표·새 적 확률의 자리). 앞 구역은 쉽게, 정상은 예전 10구역 세기.
+## 들판·무덤·미래·과거는 무리의 구역 수를 그대로 세기 단계로 쓴다(Rules.power_zone).
+@export var zone_power: PackedInt32Array = PackedInt32Array([0, 2, 4, 6, 8, 9])
+## 세기 단계(0 … 9)마다 적 체력 배수, 적 피해 배수. 언덕 구역 수와 따로다.
 @export var zone_hp: PackedFloat32Array = PackedFloat32Array([1, 1.25, 1.5, 1.8, 2.2, 2.6, 3.1, 3.7, 4.4, 5.2])
 @export var zone_damage: PackedFloat32Array = PackedFloat32Array([1, 1.1, 1.2, 1.35, 1.5, 1.65, 1.8, 2, 2.2, 2.4])
 

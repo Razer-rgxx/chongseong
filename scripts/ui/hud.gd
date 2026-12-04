@@ -9,6 +9,8 @@ signal restart_requested()
 signal altar_chosen(index: int)
 ## 갈림길 지도 창에서 길을 골랐다(0, 1).
 signal path_picked(index: int)
+## 새김 고르기 창에서 골랐다(0~2, docs/hill_build.md).
+signal mark_picked(index: int)
 
 ## 두 칸이 다 찼을 때 뜨는 창이, 연출을 넘기던 클릭을 받지 않도록 기다리는 시간.
 @export var choice_guard: float = 0.8
@@ -57,6 +59,9 @@ var _altar: Control
 var _altar_list: VBoxContainer
 var _altar_t: float = 0.0
 var _map: PathMap
+## 언덕 빌드 쌓기(docs/hill_build.md): 검 카드 바로 위 갈래 줄과 새김 고르기 창. 언덕(main)만 show_build로 켠다.
+var _build_bar: BuildBar
+var _mark: MarkPick
 
 
 func _ready() -> void:
@@ -128,13 +133,23 @@ func _ready() -> void:
 	_prompt = Band.make(self, -236.0, 820.0, 46.0, 18)
 	_title = AreaTitle.make(self)
 
+	# 아래 가운데: 갈래 줄(BuildBar) 아래에 검 카드
+	var low := VBoxContainer.new()
+	low.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 14)
+	low.alignment = BoxContainer.ALIGNMENT_END
+	low.add_theme_constant_override("separation", 10)
+	low.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	low.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	low.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(low)
+	_build_bar = BuildBar.new()
+	_build_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_build_bar.visible = false
+	low.add_child(_build_bar)
 	var bottom := HBoxContainer.new()
-	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 14)
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom.add_theme_constant_override("separation", 10)
-	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	add_child(bottom)
+	low.add_child(bottom)
 	for k in 4:   # 검 칸은 2(언덕)·1(들판), 검 보관집이 있으면 3~4. set_cards가 쓰는 만큼만 보인다
 		var r := RichTextLabel.new()
 		r.bbcode_enabled = true
@@ -175,6 +190,11 @@ func _ready() -> void:
 	_build_altar()
 	_map = PathMap.make(self)
 	_map.picked.connect(func(i: int) -> void: path_picked.emit(i))
+	_mark = MarkPick.new()
+	add_child(_mark)
+	_mark.picked.connect(func(i: int) -> void:
+		_hide_hud(false)
+		mark_picked.emit(i))
 	_build_over()
 
 
@@ -322,7 +342,7 @@ var _hud_hidden: Array = []
 func _hide_hud(on: bool) -> void:
 	if on:
 		for c in get_children():
-			if c is CanvasItem and c != _choice and c != _flash and c != _toast and (c as CanvasItem).visible:
+			if c is CanvasItem and c != _choice and c != _mark and c != _flash and c != _toast and (c as CanvasItem).visible:
 				(c as CanvasItem).visible = false
 				_hud_hidden.append(c)
 		for n in get_tree().root.find_children("*", "CanvasLayer", true, false):
@@ -379,6 +399,31 @@ func _arm(k: int) -> void:
 		_slot_btns[j].text = ("이 검을 버릴까요? 한 번 더 (%d)" if j == k else "바꾸기 (%d)") % (j + 1)
 
 
+## 갈래 줄을 켜고(언덕) 수를 넣는다(갈래 id → 수).
+func show_build(counts: Dictionary) -> void:
+	_build_bar.visible = true
+	_build_bar.set_counts(counts)
+
+
+## 갈래 단계가 켜졌다: 그 칸과 화면 가장자리가 갈래 빛으로 번쩍.
+func build_flash(school: StringName, tier: int) -> void:
+	_build_bar.flash(school, tier)
+
+
+## 새김 고르기 창(옵션은 Rules.mark_offered 그대로). 열린 동안 다른 화면 글자를 숨긴다.
+func open_marks(options: Array) -> void:
+	var opts: Array[Dictionary] = []
+	for o in options:
+		opts.append(o)
+	if not _mark.visible:
+		_hide_hud(true)
+	_mark.open(opts)
+
+
+func mark_open() -> bool:
+	return _mark.visible
+
+
 ## 갈림길 지도 창(13단계). 글과 아이콘 id는 main이 만든다(PathMap.open).
 func open_map(title: String, head: String, trail: Array, cards: Array) -> void:
 	_map.open(title, head, trail, cards)
@@ -393,7 +438,7 @@ func pick_path(i: int) -> void:
 
 
 ## 끝 화면. shards > 0이면 큰 조각 숫자가 0부터 세어 올라가고(멈춘 뒤 한 번 튄다), 그다음 새 기록 줄이 하나씩 금빛으로 튀어나온다.
-## best_line은 최고 기록 한 줄(`최고 기록 N구역 / 정상 10구역`, docs/focus.md).
+## best_line은 최고 기록 한 줄(`최고 기록 N구역 / 정상 6구역`, docs/focus.md).
 func show_over(title: String, text: String, shards: int = 0, records: Array[String] = [], best_line: String = "") -> void:
 	_over_title.text = title
 	_over_best.text = best_line

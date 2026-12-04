@@ -115,6 +115,10 @@ signal grave_rise(at: Vector2)
 signal siege_side(side: int)
 ## 갈림길(13단계): 새벽에 다음 구역의 길 두 개를 보인다. 카드는 {goal, rule, reward}. choose_path(i)를 부르기 전에는 낮이 시작되지 않는다.
 signal path_offered(cards: Array)
+## 언덕 빌드 쌓기(docs/hill_build.md): 갈래 수가 바뀌었다(갈래 id → 수), 갈래 단계가 켜졌다(2·4·6), 새김 고르기(MarkPick 옵션 그대로).
+signal build_changed(counts: Dictionary)
+signal build_tier_up(school: StringName, tier: int)
+signal mark_offered(options: Array)
 signal path_chosen(i: int, card: Dictionary)
 ## 낮 사건(13단계): 섰다(day_started 뒤) / 썼다(result는 종류마다 다르다) / 사라졌다(쓴 뒤, 또는 쓰지 않고 밤이 왔을 때).
 ## 못 쓰면(체력이 모자람, 검이 없음) pull_refused로 까닭을 보낸다.
@@ -351,6 +355,14 @@ var last_night: Dictionary = {}
 # ---- 갈림길과 낮 사건(13단계). 화면은 읽기만 한다.
 ## 새벽에 길을 고르는 중이면 시간이 멈추고 낮이 시작되지 않는다(손잡이도 없다).
 var path_open: bool = false
+## 언덕 빌드 쌓기(docs/hill_build.md). build_default는 main·봇·테스트가 켠다(events_default처럼). 들판·결투·약탈·마을은 Build.active가 끈다.
+static var build_default: bool = false
+var build_on: bool = build_default
+var build: Build
+## 영주 새김(각인 key, 판 동안, 최대 BuildData.max_marks). 갈래 셈에만 든다.
+var lord_marks: Array[StringName] = []
+## 새김 고르기 대기({key, name, text, school, from, to, unlock_text}). 비어 있지 않으면 틱이 멈춘다(choose_mark).
+var mark_offer: Array[Dictionary] = []
 ## 고를 길 두 개: {goal, rule, reward}.
 var path_cards: Array[Dictionary] = []
 ## 지나온 구역: {zone, goal, rule, reward}. 1구역은 고르지 않았으니 reward가 &"". 지도 창이 그린다.
@@ -397,6 +409,7 @@ func _init(game_data: GameData, p_seed: int, p_meta: Meta = null) -> void:
 	moves = Moves.new(self)
 	tokens = Tokens.new(self)
 	foes = Foes.new(self)
+	build = Build.new(self)
 	night_total = data.run.night_length
 	lord.hp = max_hp()
 	if meta and meta.start_zone > 1 and meta.start_zones(data).has(meta.start_zone):   # 마을 단계가 연 깊은 구역부터(마을 키우기 5단계)
@@ -423,6 +436,7 @@ func _init(game_data: GameData, p_seed: int, p_meta: Meta = null) -> void:
 		if meta.head != "":
 			head = Heads.info(meta.head, meta)
 			lord.hp = max_hp()
+	build.refresh(false)
 
 
 ## 산 물건을 쓴다(처음 한 번). 물건 값은 data/village.tres.
@@ -513,6 +527,15 @@ func last_zone() -> bool:
 	return zone == zone_count() - 1
 
 
+## 적 세기 표(zone_hp·zone_damage·공격 표·새 적 확률)의 자리. 언덕은 RunData.zone_power로 6구역을 세기 단계에 고르게 나누고,
+## 들판·무덤·미래·과거·결투는 zone을 그대로 쓴다(무리의 구역 수가 곧 세기 단계).
+func power_zone() -> int:
+	var P: PackedInt32Array = data.run.zone_power
+	if field or duel or P.is_empty() or zone < 0 or zone >= P.size():
+		return zone
+	return P[zone]
+
+
 ## 검의 기억에 따른 피해 배수(없으면 1).
 ## 낮밤 중 밤인가(검의 기억이 세는 "밤"): 언덕은 밤 국면, 들판 시계가 켜져 있으면 시계의 밤, 시계가 없으면(무덤·미래·과거) 늘 밤.
 func is_dark() -> bool:
@@ -559,7 +582,7 @@ func pattern() -> PatternData:
 
 
 func luck() -> float:
-	return data.run.zone_luck[mini(zone, data.run.zone_luck.size() - 1)] * (1.0 + _bless("luck")) * powers.luck_mult() * day_luck * _charm()
+	return data.run.zone_luck[clampi(zone, 0, data.run.zone_luck.size() - 1)] * (1.0 + _bless("luck")) * powers.luck_mult() * day_luck * _charm()
 
 
 func step(input: LordInput = null) -> void:
@@ -580,7 +603,8 @@ func step(input: LordInput = null) -> void:
 	if freeze > 0:
 		freeze -= 1
 		return
-	if pending != null or altar_open or path_open or not hz_offer.is_empty():
+	build.refresh()
+	if pending != null or altar_open or path_open or not mark_offer.is_empty() or not hz_offer.is_empty():
 		return
 	if pull_hilt != null:
 		_step_pull(input)
@@ -620,7 +644,7 @@ func step(input: LordInput = null) -> void:
 
 ## 낮에만. 뽑는 중이거나 고르는 중이면 못 한다.
 func start_night() -> void:
-	if phase != Phase.DAY or pull_hilt != null or pending != null or altar_open or path_open:
+	if phase != Phase.DAY or pull_hilt != null or pending != null or altar_open or path_open or not mark_offer.is_empty():
 		return
 	var R := data.run
 	phase = Phase.NIGHT
@@ -757,6 +781,21 @@ func _end_night() -> void:
 	reward["heal"] = lord.hp - before
 	reward.erase("heal_k")
 	last_night = reward
+	if build.wants_mark():
+		phase = Phase.DAY
+		mark_offer = build.make_offer()
+		mark_offered.emit(mark_offer)
+		return
+	_offer_path()
+
+
+## 새김 고르기(틈 사이): i번째 각인을 영주 몸에 새기고 갈림길을 연다.
+func choose_mark(i: int) -> void:
+	if mark_offer.is_empty() or i < 0 or i >= mark_offer.size():
+		return
+	lord_marks.append(StringName(mark_offer[i].key))
+	mark_offer = []
+	build.refresh()
 	_offer_path()
 
 
@@ -1623,7 +1662,7 @@ func _step_night() -> void:
 		return
 	_spawn_t -= dt
 	if _spawn_t <= 0.0 and enemies.size() < R.max_enemies and (night_left > 0.0 or last_zone()):
-		_spawn_t = (R.spawn_start - R.spawn_drop * minf(1.0, prog)) / (1.0 + R.spawn_zone * zone)
+		_spawn_t = (R.spawn_start - R.spawn_drop * minf(1.0, prog)) / (1.0 + R.spawn_zone * power_zone())
 		if zone == 0:
 			_spawn_t *= R.first_night_gap
 		if goal == &"siege":
@@ -1634,8 +1673,8 @@ func _step_night() -> void:
 		var kind: StringName = _pick_extra(r)
 		if kind == &"":
 			r = (r - extra) / maxf(0.0001, 1.0 - extra)
-			var giant_p: float = minf(R.giant_chance.z, R.giant_chance.x + R.giant_chance.y * zone)
-			var wolf_p: float = minf(R.wolf_chance.z, R.wolf_chance.x + R.wolf_chance.y * zone)
+			var giant_p: float = minf(R.giant_chance.z, R.giant_chance.x + R.giant_chance.y * power_zone())
+			var wolf_p: float = minf(R.wolf_chance.z, R.wolf_chance.x + R.wolf_chance.y * power_zone())
 			kind = &"wraith"
 			if zone >= 1 and prog > R.giant_after and r < giant_p:
 				kind = &"giant"
@@ -1656,7 +1695,7 @@ func _extra_total() -> float:
 	var t: float = 0.0
 	for k in RunData.EXTRA_KINDS:
 		if data.enemies.has(k):
-			t += data.run.extra_chance(k, zone)
+			t += data.run.extra_chance(k, power_zone())
 	return minf(t, 1.0)
 
 
@@ -1666,7 +1705,7 @@ func _pick_extra(r: float) -> StringName:
 	for k in RunData.EXTRA_KINDS:
 		if not data.enemies.has(k):
 			continue
-		acc += data.run.extra_chance(k, zone)
+		acc += data.run.extra_chance(k, power_zone())
 		if r < acc:
 			return k
 	return &""
@@ -1704,7 +1743,7 @@ func spawn_at(kind: StringName, p: Vector2) -> Enemy:
 	e.data = D
 	e.pos = p
 	e.prev_pos = p
-	var zi: int = mini(zone, data.run.zone_hp.size() - 1)
+	var zi: int = mini(power_zone(), data.run.zone_hp.size() - 1)
 	e.max_hp = D.hp * (1.0 if D.boss else data.run.zone_hp[zi])
 	e.hp = e.max_hp
 	e.damage = D.damage * (1.0 if D.boss else data.run.zone_damage[zi])
@@ -2637,7 +2676,7 @@ func _spawn_elite() -> Enemy:
 	var extra: StringName = _pick_extra(rng.randf()) if _extra_total() > 0.0 else &""
 	if extra != &"" and extra != &"caller":
 		kind = extra
-	elif zone >= R.elite_giant_from and rng.randf() < R.elite_giant_chance:
+	elif power_zone() >= R.elite_giant_from and rng.randf() < R.elite_giant_chance:
 		kind = &"giant"
 	elif rng.randf() < 0.5:
 		kind = &"wolf"
@@ -2676,7 +2715,7 @@ func _start_goal() -> void:
 	beacon_lost = false
 	if goal == &"defend":
 		beacon_pos = (Grid.middle() + R.beacon_offset).clamp(Vector2(1.0, 1.0), Vector2(Grid.size) - Vector2(1.0, 1.0))
-		beacon_max = R.beacon_hp * R.zone_hp[mini(zone, R.zone_hp.size() - 1)]
+		beacon_max = R.beacon_hp * R.zone_hp[mini(power_zone(), R.zone_hp.size() - 1)]
 		beacon_hp = beacon_max
 	hunt_out = false
 	hunt_boss = null
@@ -2781,7 +2820,7 @@ func _can_appear(kind: StringName) -> bool:
 			return true
 		&"giant":
 			return zone >= 1
-	return RunData.EXTRA_KINDS.has(kind) and data.run.extra_chance(kind, zone) > 0.0
+	return RunData.EXTRA_KINDS.has(kind) and data.run.extra_chance(kind, power_zone()) > 0.0
 
 
 ## 포위: siege_switch초마다 다른 변으로.
@@ -3239,6 +3278,7 @@ func state_hash() -> int:
 			parts.append_array([id, chiefs[id].state, chiefs[id].home, (chiefs[id].e as Enemy).id])
 		for e in enemies:
 			parts.append_array([e.pack, e.home, e.wander_to, e.wander_t])
+	parts.append_array(build.hash_parts())
 	parts.append_array(powers.U.hash_parts())
 	parts.append_array(powers.C.hash_parts())
 	parts.append_array([pull_t, pull_steps, pull_judged, pull_goods, pull_win_step, pull_all_good])
