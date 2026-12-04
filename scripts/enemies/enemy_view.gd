@@ -124,9 +124,6 @@ func _ready() -> void:
 		_build_future(kind, grow, D.color)
 	elif own != "":
 		_build_knight(grow, D.color, hill_boss, own)
-	elif kind in [&"archer", &"charger", &"bomber", &"caller"] and LordCharacter.folk_only():
-		# 2026-12-03: Mixamo가 없으면(클라우드·웹판) 사람형 적도 Quaternius CC0 사람으로 선다(_build_knight, FOLK_FOR)
-		_build_knight(grow, D.color, hill_boss)
 	else:
 		match kind:
 			&"wolf":
@@ -749,23 +746,11 @@ func _animate_wolf(delta: float) -> void:
 
 # ---------------------------------------------------------------- 거인과 언덕지기(기사 모델)
 
-## Mixamo가 없을 때 적마다 쓰는 Quaternius 모델(LordCharacter.folk_model)과 옷빛(곱).
-const FOLK_FOR: Dictionary = {
-	&"archer": "Female_Ranger", &"charger": "Male_Peasant", &"bomber": "Male_Peasant", &"caller": "Female_Peasant",
-	&"giant": "Male_Peasant", &"boss": "Male_Ranger", &"grave_knight": "Male_Ranger", &"crypt_lord": "Male_Ranger",
-	&"shield": "Male_Ranger",
-}
-const FOLK_TINT: Dictionary = {
-	&"archer": Color(0.62, 0.7, 0.56), &"charger": Color(0.6, 0.4, 0.36), &"bomber": Color(0.55, 0.48, 0.38),
-	&"caller": Color(0.6, 0.5, 0.75), &"giant": Color(0.5, 0.47, 0.45),
-}
-
 ## own: 이 적만의 모델 파일(24단계). 비면 영주 기사 모델을 어둡게 칠해 쓴다.
 func _build_knight(grow: float, c: Color, boss: bool, own: String = "") -> void:
 	_knight = LordCharacter.new()
 	if own != "":
 		_knight.char_path = own
-	_knight.folk_model = str(FOLK_FOR.get(enemy.data.acts(), "Male_Ranger"))
 	_body.add_child(_knight)
 	var rust: bool = enemy.data.model_scale > 0.0   # 무덤 기사: 녹슨 빛, 큰 칼
 	var kind: StringName = enemy.data.acts()
@@ -781,13 +766,6 @@ func _build_knight(grow: float, c: Color, boss: bool, own: String = "") -> void:
 	if own != "":
 		# 제 모델은 제 질감을 살려 조금만 어둡게
 		mul = Color(0.8, 0.78, 0.76).lerp(c, 0.35 if chief else 0.1) if not boss else Color(0.7, 0.55, 0.55)
-	elif _knight.folk:
-		# Quaternius 옷(이미 FOLK_DIM으로 낮춘 질감): 표의 색으로 물들여 서로 구별하고, 큰 것은 더 어둡게
-		mul = (FOLK_TINT.get(kind, Color(0.8, 0.78, 0.76)) as Color).lerp(c, 0.35 if chief else 0.15)
-		if boss:
-			mul = Color(0.42, 0.3, 0.3)
-		elif rust:
-			mul = Color(0.62, 0.5, 0.42).lerp(c, 0.3)
 	var mats := _knight.recolor(mul, Color(0.55, 0.22, 0.05) if rust else (Color(0.6, 0.06, 0.02) if boss else Color.BLACK), 0.1 if (boss or rust) else 0.0)
 	for m in mats:
 		_mats.append(m)
