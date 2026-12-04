@@ -33,7 +33,7 @@ const ZONE_DRESS: Dictionary = {
 	"정상": {"rocky": 0.5, "grass": 0.15, "tufts": 30, "stones": 120, "bones": 24, "boulders": 18, "shrubs": 4, "rut": 0.2, "moss": 0.0, "scorch": 0.6, "snow": 0.38, "snow_line": 6.0, "cold": 0.85, "damp": 0.0, "fog": 0.2, "fog_density": 0.0065, "flakes": 900, "tip": Color(0.6, 0.6, 0.56), "dry": Color(0.64, 0.62, 0.58), "fog_color": Color(0.6, 0.64, 0.7)},
 }
 ## 이름이 표에 없으면 번호로 고른다(구역 순서).
-const ZONE_ORDER: Array[String] = ["기슭", "비탈", "바위턱", "안개 띠", "칼바람 마루", "정상"]   # 2026-12-03 6구역(옛 들머리·중턱·능선·봉우리 아래 세트는 이름으로만 남는다)
+const ZONE_ORDER: Array[String] = ["기슭", "들머리", "비탈", "바위턱", "중턱", "안개 띠", "능선", "칼바람 마루", "봉우리 아래", "정상"]
 const HILL_DIR: String = "res://assets/hill/"
 const NATURE_DIR: String = "res://assets/nature/"
 const SKY_DAY: String = "res://assets/sky/overcast_soil_puresky.hdr"

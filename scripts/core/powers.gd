@@ -167,8 +167,7 @@ func stats() -> Dictionary:
 	if using("부러지지 않는 맹세"):
 		dmg *= 1.0 + minf(T.u("부러지지 않는 맹세", "dmg_max"), oath * T.u("부러지지 않는 맹세", "dmg_step"))
 		spd *= 1.0 - minf(T.u("부러지지 않는 맹세", "spd_max"), oath * T.u("부러지지 않는 맹세", "spd_step"))
-	dmg *= r.build.dmg_mult()   # 빌드 쌓기: 피 4
-	var reach: float = D.reach * F.reach * (1.0 + ins("긴 날") / 100.0) * r.build.reach_mult()   # 칼날 6
+	var reach: float = D.reach * F.reach * (1.0 + ins("긴 날") / 100.0)
 	var arc: float = D.arc * F.arc * (1.0 + ins("넓은 날") / 100.0)
 	if giant_t > 0.0:
 		dmg *= T.u("거인 왕의 뼈", "mult")
@@ -218,7 +217,7 @@ func swing_damage(dmg: float, big: bool) -> float:
 	if big and using("핏빛 맹세") and r.lord.hp > T.u("핏빛 맹세", "cost"):
 		r.lord.hp -= T.u("핏빛 맹세", "cost")
 		dmg *= T.u("핏빛 맹세", "mult")
-	return dmg * r.build.swing_mult()   # 빌드 쌓기: 사냥 2, 바람 6
+	return dmg
 
 
 func crowd_mult(n: int) -> float:
@@ -292,7 +291,6 @@ func strike(e: Enemy, dmg: float, knock: Vector2) -> Dictionary:
 	if cv("crit") > 0.0 and r.rng.randf() < cv("crit"):   # 예리의 룬·청금석: 치명타
 		d *= r.data.runes.crit_mult
 	d *= C.strike_mult(e)
-	d *= r.build.strike_mult(e)   # 빌드 쌓기: 사냥 4
 	if using("상처 세는 자") and e.bleed_t > 0.0:
 		d += e.bleed * e.bleed_t
 		e.bleed_t = 0.0
@@ -337,7 +335,6 @@ func strike(e: Enemy, dmg: float, knock: Vector2) -> Dictionary:
 func after_strike(e: Enemy, d: float, base: float) -> void:
 	heal(d * ins("흡혈") / 100.0)
 	C.on_hit(e, d, base)
-	r.build.on_hit(e, base)   # 빌드 쌓기: 원소 2
 	if ins("잔상") > 0.0 and not e.dead and r.rng.randf() < ins("잔상") / 100.0:
 		r.hurt(e, d, Vector2.ZERO, false)
 	if ins("번개") > 0.0:
@@ -372,7 +369,6 @@ func on_kill(e: Enemy) -> void:
 	night_kills += 1
 	U.on_kill(e)
 	C.on_kill(e)
-	r.build.on_kill(e)   # 빌드 쌓기: 피 2·6, 원소 4, 사냥 2·6
 	heal(ins("사냥"))
 	var s := r.current()
 	if s and s.breakable():
@@ -407,7 +403,6 @@ func lord_damage(d: float, attacker: Enemy) -> float:
 	r.note_use("hurt")
 	d *= 1.0 - minf(0.5, cv("guard"))   # 불굴의 룬
 	d *= 1.0 - minf(T.i("버팀_상한"), ins("버팀") / 100.0)
-	d *= r.build.taken_mult()   # 빌드 쌓기: 쇠 4
 	if L.swing > 0.0:
 		d *= 1.0 - minf(T.i("막기_상한"), ins("막기") / 100.0)
 	if using("성주의 저울") and L.hp < r.max_hp() * T.u("성주의 저울", "hp"):
@@ -461,7 +456,7 @@ func save_from_death() -> bool:
 # ---------------------------------------------------------------- 돌진
 
 func dash_cooldown() -> float:
-	return r.data.lord.dash_cooldown * (1.0 - minf(T.i("날랜발_상한"), ins("날랜 발") / 100.0)) * r.build.dash_cd_mult()   # 빌드 쌓기: 바람 2
+	return r.data.lord.dash_cooldown * (1.0 - minf(T.i("날랜발_상한"), ins("날랜 발") / 100.0))
 
 
 func max_charges() -> int:
@@ -471,7 +466,6 @@ func max_charges() -> int:
 func on_dash() -> void:
 	_dash_hit.clear()
 	U.on_dash()
-	r.build.on_dash()   # 빌드 쌓기: 바람 4·6
 	if using("모래시계"):
 		for e in r.enemies:
 			if e.pos.distance_to(r.lord.pos) < T.u("모래시계", "radius"):
@@ -484,7 +478,6 @@ func on_dash() -> void:
 
 ## 돌진 중 매 틱: 지나간 적을 벤다(돌진 베기).
 func dash_tick() -> void:
-	r.build.dash_tick()   # 빌드 쌓기: 바람 4
 	var v: float = ins("돌진 베기")
 	if v <= 0.0:
 		return
@@ -564,7 +557,6 @@ func tick(dt: float) -> void:
 		return
 	U.tick(dt)
 	C.tick(dt)
-	r.build.tick(dt)
 	if using("굶주린 칼"):
 		starve += dt
 		if starve > T.u("굶주린 칼", "starve") and L.hp > 1.0:
@@ -624,9 +616,6 @@ func enemy_tick(e: Enemy, dt: float) -> float:
 				if o != e and not o.dead and o.burn <= 0.0 and o.pos.distance_to(e.pos) < 1.0:
 					o.burn = T.i("불씨_시간")
 					break
-	r.build.enemy_tick(e, dt)   # 빌드 쌓기: 원소 2 화상
-	if e.dead:
-		return 0.0
 	if stop_t > 0.0:
 		return 0.0
 	if e.stun > 0.0:

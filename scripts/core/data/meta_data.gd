@@ -6,7 +6,7 @@ extends Resource
 ## 처치 몇 마리에 조각 하나.
 @export var kills_per_shard: int = 4
 ## 넘은 구역 하나에.
-@export var per_zone: int = 18
+@export var per_zone: int = 10
 ## 정상까지 올랐을 때 더 주는 조각.
 @export var win_bonus: int = 60
 ## 처치 연쇄(2026-11-24): 연쇄가 chain_every의 배수가 될 때마다 조각 chain_shards(언덕에서 판이 끝날 때 받는다).
@@ -19,9 +19,9 @@ extends Resource
 
 @export_group("마을 키우기: 재료 (2026-11-21)")
 ## 언덕 판이 끝날 때 넘긴 구역마다 받는 나무·돌·쇠, 정예 하나에 쇠, 꼭대기까지 이기면 더 받는 쇠.
-@export var run_wood_per_zone: int = 4
-@export var run_stone_per_zone: int = 4
-@export var run_iron_per_zone: int = 2
+@export var run_wood_per_zone: int = 2
+@export var run_stone_per_zone: int = 2
+@export var run_iron_per_zone: int = 1
 @export var run_iron_per_elite: int = 1
 @export var run_iron_win: int = 5
 
@@ -34,7 +34,7 @@ extends Resource
 @export var tier_lights: PackedInt32Array = PackedInt32Array([0, 2, 4, 6])
 @export var tier_walkers: PackedInt32Array = PackedInt32Array([0, 2, 4, 6])
 ## 열리는 것(마을 키우기 5단계): 단계마다 언덕을 몇 구역부터 오를 수 있는지(가장 깊은 곳), 풀무간이 벼려 주는 검의 등급.
-@export var tier_start_zone: PackedInt32Array = PackedInt32Array([1, 2, 3, 4])
+@export var tier_start_zone: PackedInt32Array = PackedInt32Array([1, 3, 5, 7])
 @export var tier_forge_grade: PackedInt32Array = PackedInt32Array([0, 1, 1, 2])
 
 @export_group("마을: 검 보관집 (2026-11-21)")

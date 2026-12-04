@@ -28,7 +28,7 @@ const STEPS: Array[Dictionary] = [
 	{"id": "pack", "ch": 2, "title": "무리 하나 쓰러뜨리기", "goal": "들판에 서성이는 적 무리를 모두 쓰러뜨린다", "need": 1, "reward": {"shards": 10, "mats": {"iron": 2}}, "hint": {"field": "pack"}},
 	{"id": "stable_horse", "ch": 2, "title": "검 받침터와 탈 검", "goal": "마을 바깥 터에 검 받침터를 짓고, 들판에서 H로 탈 검을 부른다", "need": 2, "reward": {"shards": 15}, "hint": {"lobby": "stable"}},
 	## 게임의 목표(docs/focus.md): 언덕 정상의 언덕지기. 처음 이기면 시대의 문(낯선 사람)이 열린다.
-	{"id": "hill_top", "ch": 1, "title": "언덕 정상에 오르기", "goal": "언덕 6구역 정상까지 올라 언덕지기를 쓰러뜨린다. 처음 이기면 시대의 문이 열린다", "need": 1, "reward": {"shards": 30}, "hint": {"lobby": "gate", "field": "trail"}},
+	{"id": "hill_top", "ch": 1, "title": "언덕 정상에 오르기", "goal": "언덕 10구역 정상까지 올라 언덕지기를 쓰러뜨린다. 처음 이기면 시대의 문이 열린다", "need": 1, "reward": {"shards": 30}, "hint": {"lobby": "gate", "field": "trail"}},
 	## lock: 잠긴 동안(docs/focus.md, Meta.stranger_open: 언덕을 이기기 전) 목록에 아예 없다.
 	{"id": "stranger", "ch": 2, "title": "낯선 사람 만나기", "goal": "들판을 거닐다 마주치는 총 든 낯선 사람을 만난다", "need": 1, "reward": {"shards": 10}, "hint": {"field": "stranger"}, "lock": "stranger"},
 	{"id": "first_rune", "ch": 2, "title": "첫 룬 자리 열기", "goal": "한 검으로 적을 100마리 벤다(어디서든). 룬 자리가 열리고 그 검이 가장 많이 쓴 종류의 룬 하나가 룬 주머니에 든다", "need": 1, "reward": {"shards": 15}},

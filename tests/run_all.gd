@@ -139,7 +139,6 @@ func _init() -> void:
 	(load("res://tests/unlock_tests.gd") as GDScript).call("run", d, check)
 	(load("res://tests/guide_tests.gd") as GDScript).call("run", d, check)
 	(load("res://tests/focus_tests.gd") as GDScript).call("run", d, check)
-	(load("res://tests/build_tests.gd") as GDScript).call("run", d, check)
 	(load("res://tests/raid_tests.gd") as GDScript).call("run", d, check)
 	(load("res://tests/frontier_tests.gd") as GDScript).call("run", d, check)
 	(load("res://tests/rift_tests.gd") as GDScript).call("run", d, check)
@@ -281,7 +280,7 @@ func _test_data() -> void:
 	check(d.patterns[0].moves == PackedStringArray(["sweep"]) and d.pattern_for(null) == d.patterns[0], "맨손은 횡베기 하나뿐인 0번 방식")
 	check(d.grades.odds.size() == 6 and d.grades.odds[2] == 40.0 and d.grades.odds[5] == 50000.0, "등급 확률 1/6, 1/40 … 1/50000")
 	check(d.enemies.size() == 29 and (d.enemies[&"boss"] as EnemyData).boss and (d.enemies[&"wraith"] as EnemyData).wraith, "적 29종(새 적 5종, 녹슨 미래 2종과 금고지기·대수확자, 과거 3종과 비룡·흑룡, 허수아비, 무덤 기사, 무덤 주인, 곳마다 우두머리 8 포함)")
-	check(d.run.zone_names.size() == 6 and d.run.zone_luck.size() == 6 and d.run.zone_power.size() == 6 and d.run.zone_hp.size() == 10 and d.run.zone_damage.size() == 10 and d.run.zone_power[5] == 9, "구역 6개(2026-12-03), 언덕 구역 → 세기 단계 10개, 정상은 예전 10구역 세기")
+	check(d.run.zone_names.size() == 10 and d.run.zone_luck.size() == 10 and d.run.zone_hp.size() == 10 and d.run.zone_damage.size() == 10, "구역 10개, 구역 표 길이가 같다")
 	var s := Sword.new(d.sword_by_name("붉은 이삭"), d)
 	check(s.grade == 2 and s.form.display_name == "대검" and s.max_durability == roundf(d.grades.durability[2] * 1.3) and is_equal_approx(s.ins["무리 베기"], 34.0), "전설 대검 붉은 이삭: 내구 %d" % s.max_durability + ", 무리 베기 34")
 	check(Sword.new(d.sword_by_name("언덕"), d).max_durability < 0.0, "무한 검 '언덕'은 부러지지 않는다")
@@ -892,12 +891,12 @@ func _test_run_shards() -> void:
 	r.melted_by_grade[3] = 1
 	r.elites_killed = 2
 	var s := Meta.run_shards(r, d.meta)
-	check(s.kills == 10 and s.zone == 4 * d.meta.per_zone and s.broken == 3 + 10 and s.melt == 60 and s.elite == 30 and s.total == 113 + 4 * d.meta.per_zone, "조각: 처치 10, 구역 4 × per_zone, 부러진 검 13, 녹인 검 60, 정예 30 (%s)" % [s])
+	check(s.kills == 10 and s.zone == 40 and s.broken == 3 + 10 and s.melt == 60 and s.elite == 30 and s.total == 153, "조각: 처치 10, 구역 40, 부러진 검 13, 녹인 검 60, 정예 30 = 153 (%s)" % [s])
 	var m := _meta()
 	r.won = true
 	r.zone = r.zone_count() - 1
 	var got := m.record_run(r, d.meta)
-	check(got.zone == (r.zone_count() - 1) * d.meta.per_zone + 60 and m.best == r.zone_count() + 1 and m.runs == 1 and m.shards == got.total, "정상까지 오르면 조각 60을 더 받고, 기록이 남는다")
+	check(got.zone == 9 * 10 + 60 and m.best == r.zone_count() + 1 and m.runs == 1 and m.shards == got.total, "정상까지 오르면 조각 60을 더 받고, 기록이 남는다")
 
 
 # ---------------------------------------------------------------- 각인과 고유 능력
@@ -2194,9 +2193,9 @@ func _test_foes_data() -> void:
 func _test_foes_spawn() -> void:
 	var r := Rules.new(d, 3)
 	check(r._extra_total() == 0.0 and r._pick_extra(0.0) == &"", "1구역에는 새 적이 없다")
-	r.zone = 3   # 6구역 판의 4구역 = 세기 단계 6(2026-12-03)
-	check(r.power_zone() == 6 and r._pick_extra(0.0) == &"archer" and r._pick_extra(0.999) == &"" and is_equal_approx(r._extra_total(), 0.09 + 0.08 + 0.07 + 0.07 + 0.05), "4구역(세기 6): 다섯 종 모두 나올 수 있다(합 %.2f)" % r._extra_total())
-	# 2구역(세기 2)의 한 밤: 활잡이·방패병만 새로 나온다
+	r.zone = 5
+	check(r._pick_extra(0.0) == &"archer" and r._pick_extra(0.999) == &"" and is_equal_approx(r._extra_total(), 0.09 + 0.08 + 0.06 + 0.07 + 0.05), "6구역: 다섯 종 모두 나올 수 있다(합 %.2f)" % r._extra_total())
+	# 2구역의 한 밤: 활잡이만 새로 나온다
 	var kinds := {}
 	var z1 := Rules.new(d, 8)
 	z1.zone = 1
@@ -2205,7 +2204,7 @@ func _test_foes_spawn() -> void:
 	z1.start_night()
 	for t in 1500:
 		z1.step()
-	check(int(kinds.get(&"archer", 0)) > 0 and not kinds.has(&"charger") and not kinds.has(&"bomber") and not kinds.has(&"caller") and int(kinds.get(&"wraith", 0)) > int(kinds.get(&"archer", 0)), "2구역의 밤: 활잡이·방패병이 조금 나오고 돌격병·자폭병·부르는 자는 없다 %s" % [kinds])
+	check(int(kinds.get(&"archer", 0)) > 0 and not kinds.has(&"shield") and not kinds.has(&"caller") and int(kinds.get(&"wraith", 0)) > int(kinds.get(&"archer", 0)), "2구역의 밤: 활잡이가 조금 나오고 방패병·부르는 자는 없다 %s" % [kinds])
 	# 부르는 자만 나오게 해도 한 밤에 2마리까지(넘으면 망령)
 	var g := GameData.load_default()
 	g.run = d.run.duplicate() as RunData
@@ -2610,7 +2609,7 @@ func _test_foes_replay() -> void:
 ## 그 목표와 구역 규칙의 밤(3구역, 0부터 2). 영주는 다치지 않는다.
 func _goal_rules(goal: StringName, rule: StringName = &"", g: GameData = null, seed: int = 21) -> Rules:
 	var r := Rules.new(g if g else d, seed)
-	r.zone = 1   # 세기 단계 2(2026-12-03 6구역 전의 3구역 세기)
+	r.zone = 2
 	r.debug_god = true
 	r.set_next_night(goal, rule)
 	r.start_night()
@@ -3038,20 +3037,19 @@ func _test_path_cards() -> void:
 	check(r.path_log.size() == 2, "갈림길: 한 번만 고른다")
 	r.start_night()
 	check(r.goal == b.goal and r.rule == b.rule, "갈림길: 그 밤의 목표·규칙이 된다")
-	# 구역 제한: 2~5구역은 표의 값, 마지막 구역은 둘 다 언덕지기(버티기, 규칙 없음)
+	# 구역 제한: 2~9구역은 표의 값, 마지막 구역은 둘 다 언덕지기(버티기, 규칙 없음)
 	var ok: Array[bool] = [true]
 	var hard_seen: Array[int] = [0]
-	var nz: int = d.run.zone_names.size()
-	for z in range(0, nz - 2):
+	for z in range(0, 8):
 		var q := _dawn(z, null, 70 + z)
 		for c in q.path_cards:
 			ok[0] = ok[0] and Rules.GOALS.has(c.goal) and Rules.ZONE_RULES.has(c.rule)
 			hard_seen[0] += d.run.path_hardness(c.goal, c.rule)
-	check(ok[0] and hard_seen[0] > 0, "갈림길: 2~5구역의 길은 표의 목표와 규칙")
-	var last := _dawn(nz - 2)
-	check(last.last_zone() and last.path_cards.size() == 2 and last.path_cards.all(func(c: Dictionary) -> bool: return c.goal == &"survive" and c.rule == &""), "갈림길: 정상(6구역) 앞은 둘 다 언덕지기(보상만 다르다)")
-	check(last.path_cards[0].reward != last.path_cards[1].reward, "갈림길: 정상 앞 두 길의 보상은 다르다")
-	var top := _dawn(nz - 1)
+	check(ok[0] and hard_seen[0] > 0, "갈림길: 2~9구역의 길은 표의 목표와 규칙")
+	var last := _dawn(8)
+	check(last.last_zone() and last.path_cards.size() == 2 and last.path_cards.all(func(c: Dictionary) -> bool: return c.goal == &"survive" and c.rule == &""), "갈림길: 10구역 앞은 둘 다 언덕지기(보상만 다르다)")
+	check(last.path_cards[0].reward != last.path_cards[1].reward, "갈림길: 10구역 앞 두 길의 보상은 다르다")
+	var top := _dawn(9)
 	check(top.phase == Rules.Phase.OVER and not top.path_open, "갈림길: 정상의 밤이 끝나면 길이 없다")
 
 
