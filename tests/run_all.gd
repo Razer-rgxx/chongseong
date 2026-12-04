@@ -2743,9 +2743,9 @@ func _test_hunt() -> void:
 	var left: float = r.night_left
 	r.hurt(b, 999999.0, Vector2.ZERO, false)
 	r.step()
-	check(r.phase == Rules.Phase.DAY and r.path_open and r.zone == 2 and left > 10.0, "사냥: 쓰러뜨리면 그 자리에서 새벽이 온다")
+	check(r.phase == Rules.Phase.DAY and r.path_open and r.zone == 3 and left > 10.0, "사냥: 쓰러뜨리면 그 자리에서 새벽이 온다")
 	r.choose_path(0)
-	check(days == [2], "사냥: (길을 고르면 낮)")
+	check(days == [3], "사냥: (길을 고르면 낮)")
 	check(r.last_night.goal == &"hunt" and r.last_night.ok and not r.last_night.fled, "사냥: 결과에 남는다")
 	# 못 쓰러뜨리면 달아난다
 	var q := _goal_rules(&"hunt")
@@ -2753,7 +2753,7 @@ func _test_hunt() -> void:
 		q.step()
 		if q.phase != Rules.Phase.NIGHT:
 			break
-	check(q.phase == Rules.Phase.DAY and q.zone == 2 and q.last_night.fled and not q.last_night.ok and q.enemies.is_empty(), "사냥: 밤이 끝날 때까지 못 쓰러뜨리면 달아난다")
+	check(q.phase == Rules.Phase.DAY and q.zone == 3 and q.last_night.fled and not q.last_night.ok and q.enemies.is_empty(), "사냥: 밤이 끝날 때까지 못 쓰러뜨리면 달아난다")
 	check(q.goal_shards == 0, "사냥: 달아나면 보상이 없다")
 	# 1구역 적만 나오는 곳에서는 망령·늑대만
 	var only := _goal_rules(&"hunt")
