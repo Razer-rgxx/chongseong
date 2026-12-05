@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CoreFoeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/core_foe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"frost"
+order = 3
+display_name = "서리 기사"
+lore = "드는 척하고 빠르게 벤다"
+hp = 140.0
+gap_min = 0.95
+gap_max = 1.5
+heavy_p = 0.6
+feint_p = 0.38
+def_p = 0.5
+parry_p = 0.45
+guard_stance = false
+heavy_wind = 0.85
+fast_wind = 0.26
+dmg = 1.15
+color = Color(0.6235, 0.8314, 1, 1)
+prize_id = &"frost"
+prize_name = "서리"
+prize_text = "무거운 베기에 맞은 적이 더 오래 휘청인다"
+prize_color = Color(0.6235, 0.8314, 1, 1)
