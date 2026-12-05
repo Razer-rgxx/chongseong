@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CoreFoeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/core_foe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"novice"
+order = 1
+display_name = "성급한 견습생"
+lore = "빠른 베기를 쉬지 않는다"
+hp = 80.0
+gap_min = 0.55
+gap_max = 1.05
+heavy_p = 0.1
+feint_p = 0.0
+def_p = 0.25
+parry_p = 0.2
+guard_stance = false
+heavy_wind = 0.55
+fast_wind = 0.28
+dmg = 0.8
+color = Color(0.7255, 0.6275, 0.4784, 1)
+prize_id = &"wind"
+prize_name = "바람"
+prize_text = "빠른 베기가 더 빨라진다"
+prize_color = Color(0.8118, 0.9098, 0.8157, 1)

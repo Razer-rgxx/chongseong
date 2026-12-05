@@ -50,7 +50,8 @@ func _ready() -> void:
 	_knight()
 	_build_ui()
 	_place_camera(0.0)
-	_account_gate()
+	if not GameMode.CORE_LOOP:   # 핵심 고리(GameMode)에서는 로그인·리그 길을 숨긴다
+		_account_gate()
 	WebQuality.apply(self, _env.environment, _sun, _camera)   # 웹판에서만 가볍게
 
 
@@ -306,6 +307,8 @@ func _build_ui() -> void:
 	_menu.visible = false
 	root.add_child(_menu)
 	var items: Array = [["시작", _start], ["리그", _league], ["설정", _settings]]
+	if GameMode.CORE_LOOP:
+		items = [["시작", _start], ["설정", _settings]]   # 마을·리그는 GameMode.CORE_LOOP가 꺼질 때까지 숨김
 	if not OS.has_feature("web"):
 		items.append(["끝내기", _quit])   # 웹판에는 끝내기가 없다
 	for item in items:
@@ -441,9 +444,10 @@ func _start() -> void:
 	if _leaving:
 		return
 	_leaving = true
+	var target: String = GameMode.HILL if GameMode.CORE_LOOP else LOBBY
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 1.0, 0.7)
-	tw.tween_callback(func() -> void: SceneLoader.go(get_tree(), LOBBY))   # 불러오기 화면(2026-11-24)
+	tw.tween_callback(func() -> void: SceneLoader.go(get_tree(), target))   # 불러오기 화면(2026-11-24)
 
 
 func _settings() -> void:

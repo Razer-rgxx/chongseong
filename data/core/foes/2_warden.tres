@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CoreFoeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/core_foe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"warden"
+order = 2
+display_name = "녹슨 파수꾼"
+lore = "칼을 세우고 기다린다"
+hp = 120.0
+gap_min = 1.5
+gap_max = 2.3
+heavy_p = 0.75
+feint_p = 0.0
+def_p = 0.95
+parry_p = 0.05
+guard_stance = true
+heavy_wind = 0.7
+fast_wind = 0.3
+dmg = 1.0
+color = Color(0.5412, 0.4902, 0.4314, 1)
+prize_id = &"iron"
+prize_name = "철벽"
+prize_text = "무거운 베기를 받아도 자세가 안 깨진다"
+prize_color = Color(0.7882, 0.6431, 0.3608, 1)

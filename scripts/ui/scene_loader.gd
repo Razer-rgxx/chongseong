@@ -33,6 +33,9 @@ const NAMES: Dictionary = {
 	"res://scenes/field/field.tscn": "들판",
 	"res://scenes/crypt/crypt.tscn": "지하 무덤",
 	"res://scenes/duel/duel.tscn": "결투",
+	"res://scenes/core/core_hill.tscn": "검의 언덕",
+	"res://scenes/core/core_duel.tscn": "결투",
+	"res://scenes/core/core_forge.tscn": "대장간",
 }
 const FADE_IN: float = 0.25
 const FADE_OUT: float = 0.45
