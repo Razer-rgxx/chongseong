@@ -5,7 +5,7 @@ extends RefCounted
 ##       검 뽑기 언덕(main)·길라잡이로 가는 길은 시작 화면에서 막거나 숨긴다(코드와 장면은 그대로 있다).
 ## false: 예전 그대로(시작 → 마을).
 
-const CORE_LOOP: bool = true
+const CORE_LOOP := false
 
 const HILL: String = "res://scenes/core/core_hill.tscn"
 const DUEL: String = "res://scenes/core/core_duel.tscn"
