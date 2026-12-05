@@ -33,12 +33,13 @@
 
 - 특정 게임·작가 이름을 프롬프트에 쓰거나, 남의 게임 그림을 참조로 넣지 않는다. 특징은 말로 적는다(위 "느낌").
 - 3D 렌더, 사실적 질감, 광택, 그러데이션 배경, 반짝이 효과 과다, 글자·로고·워터마크.
-- 같은 캐릭터를 동작별로 여러 장 뽑지 않는다(일관성이 깨진다). 동작은 코드로 낸다.
+- 칼은 한 자루에 한 장. 휘두르기·막기·부딪힘은 코드로 낸다(회전, 기울기, 잔상, 불똥).
+- 픽셀 아트가 아니다. 손그림 일러스트 그대로 쓴다.
 
 ## 뽑는 순서
 
 1. **기준 그림 1장**을 먼저 뽑아 `assets/ref/style_ref.png`로 저장한다. 이후 모든 생성에 이 그림을 스타일 참조로 넣는다.
-2. 캐릭터는 한 장씩, 같은 프롬프트 틀에 바뀌는 부분만 바꿔 뽑는다.
+2. 칼은 한 자루씩, 같은 프롬프트 틀에 바뀌는 부분만 바꿔 뽑는다.
 3. 안 맞는 결과는 버린다. 고치려 하지 말고 다시 뽑는다.
 4. 뽑은 그림은 후처리 스크립트(아래)로 하나로 묶는다.
 
@@ -54,46 +55,37 @@ A young wanderer in a large dark high-collared cloak with buttons, standing in a
 dim teal stone dungeon with rust-red stains. Moody, melancholic, slightly messy.
 ```
 
-### 캐릭터 프롬프트 틀 (기준 그림을 참조로 같이 넣는다)
+### 칼 프롬프트 틀 (기준 그림을 참조로 같이 넣는다)
+
+**그림은 칼만 뽑는다.** 사람·배경·아이콘 그림은 없다. 화면에는 내 칼과 상대 칼만 보인다(README "화면").
 
 ```
-Use the attached image as the exact art style reference: same line quality,
-same flat coloring, same palette, same face style.
-Full body character, single figure, 3/4 view facing {LEFT|RIGHT}, standing ready
-with a sword held low, feet visible, whole body inside the frame with margin.
-{CHARACTER}
+Use the attached image as the exact art style reference: same rough ink line
+quality, same flat coloring with one shadow tone, same muted palette.
+A single sword only, no hands, no person. Whole sword inside the frame with margin,
+blade pointing straight up, hilt at the bottom, front view.
+{SWORD}
 Plain flat background in solid #00ff00 (for removal). No text, no logo, no frame.
 ```
 
-`{CHARACTER}` 자리에 아래 목록의 설명을 넣는다. 플레이어는 RIGHT, 상대는 LEFT.
+### 기준 그림을 칼로 바꿀 때
 
-## 필요한 그림 목록
+기준 그림도 칼 한 자루로 뽑아도 된다. 위 "기준 그림 프롬프트"의 마지막 두 줄(인물·배경)을 빼고 `A single old longsword standing upright, worn leather grip, wine-red pommel gem, plain flat background.`를 넣는다.
 
-### 캐릭터 (각 1장, 전신, 서 있는 자세)
+## 필요한 그림 목록 (칼만)
 
-| 파일 | 설명({CHARACTER}) |
-| --- | --- |
-| `assets/chars/player.png` | young swordsman, messy pale straw hair, dark plum high-collared cloak with wine-red buttons, plain steel longsword |
-| `assets/chars/novice.png` | hasty young apprentice, short scruffy hair, oversized cloak, small chipped sword, restless eager eyes |
-| `assets/chars/warden.png` | rusted old gate warden, dented iron helmet hiding eyes, heavy rust-red stained armor under a cloak, large old sword held upright |
-| `assets/chars/frost.png` | frost knight, pale silver hair, cold blue-grey cloak with frost on the hem, thin long sword with a faint cyan glint |
-| `assets/chars/hollow.png` | hollow duelist with a cracked porcelain-like mask, tattered cloak, two short blades |
-| `assets/chars/keeper.png` | the hill keeper (final opponent), tall, ragged dark cloak, crown of broken swords, greatsword, faint magenta glint in the eyes |
+모두 `assets/swords/<id>.png`, 세로 1024×2048 정도, 칼날이 위, 손잡이가 아래.
 
-### 배경 (각 1장, 1920×1080, 인물 없음)
+| id | 누구 칼 | {SWORD} |
+| --- | --- | --- |
+| `mine_plain` | 처음 내 칼 | plain worn steel longsword, dark plum leather grip, small wine-red pommel |
+| `novice` | 성급한 견습생 | short chipped apprentice sword, cheap wrapped grip, nicks on the edge |
+| `warden` | 녹슨 파수꾼 | heavy old rusted broadsword, rust-red stains, thick iron crossguard |
+| `frost` | 서리 기사 | thin long sword, pale silver blade with frost on the edge, faint cyan glint |
+| `hollow` | 가면 쓴 결투사 | pair of short curved blades crossed, cracked porcelain-white hilts |
+| `keeper` | 언덕지기(마지막) | huge dark greatsword, crown-like broken guard, faint magenta glint along the fuller |
 
-| 파일 | 설명 |
-| --- | --- |
-| `assets/bg/dungeon.png` | dim teal stone dungeon hall, rust-red stains, chains |
-| `assets/bg/hill.png` | barren hill at dusk covered with swords stuck in the ground |
-| `assets/bg/ruins.png` | broken stone arches, fog, moonlight |
-| `assets/bg/summit.png` | hill summit, huge sword stuck in the rock, stormy sky |
-
-배경 프롬프트: 캐릭터 틀에서 인물 줄을 빼고 `Wide background scene, no characters, empty center floor for two duelists, 16:9.`를 넣는다.
-
-### 칼 아이콘 (각 1장, 256×256, 대각선으로 놓인 칼 한 자루)
-
-`assets/swords/<id>.png` 약 20개. 프롬프트: `Single sword icon, diagonal, centered, {SWORD}, solid #00ff00 background.` 칼 이름과 설명은 게임 표가 정해지면 채운다.
+여기에 이기면 고르는 보상 칼 약 20자루가 더 붙는다(게임 표가 정해지면 이 표에 이어 적는다). 같은 틀로, `{SWORD}`만 바꿔 뽑는다.
 
 ## 후처리 (뽑은 뒤 반드시)
 
@@ -101,6 +93,6 @@ Plain flat background in solid #00ff00 (for removal). No text, no logo, no frame
 1. `#00ff00` 배경 지우기 → 투명 PNG
 2. 위 팔레트로 색 맞추기(가장 가까운 색으로, 디더링 없이)
 3. 외곽선 색 `#1b1d2b`로 통일
-4. 캐릭터는 발끝 기준으로 같은 높이(예: 900px)로 맞추기
+4. 칼은 손잡이 끝 기준으로 세우고, 같은 길이 비율로 맞추기
 
 이 단계 덕분에 날짜나 생성 횟수가 달라도 한 게임처럼 보인다.
