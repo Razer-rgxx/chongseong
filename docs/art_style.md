@@ -77,6 +77,10 @@ Plain flat background in solid #00ff00 (for removal). No text, no logo, no frame
 - 2026-12-06 SpriteCook `generate_game_art`(모델 gpt-image-2.5-flare, medium, 1K 1:1, `pixel=false`, 투명 배경, style·theme·colors는 위 팔레트). 기준 그림을 참조로 넣으면 한 장에 +8크레딧이라, 참조 없이 같은 style 글로 맞췄다(결이 잘 맞았다). 사용자가 기준 그림 "괜찮다".
 - 뽑음: mine_plain(=기준 그림), novice, warden, frost, hollow. 남음: keeper와 보상 칼(크레딧 충전 뒤).
 
+## 주인 손 (2026-12-06 추가, "나는 칼이다")
+
+칼을 쥔 손만, 손목까지. 같은 style 글, 투명 배경. 주인마다 한 장: 대장장이(굵고 그을린 손, 가죽 팔찌), 노인(마르고 주름진 손, 낡은 붕대), 견습(작고 거친 손, 해진 소매), 결투사(검은 장갑), 상대 쪽 손도 같은 방식.
+
 ## 필요한 그림 목록 (칼만)
 
 모두 `assets/swords/<id>.png`, 세로 1024×2048 정도, 칼날이 위, 손잡이가 아래.
