@@ -72,6 +72,11 @@ Plain flat background in solid #00ff00 (for removal). No text, no logo, no frame
 
 기준 그림도 칼 한 자루로 뽑아도 된다. 위 "기준 그림 프롬프트"의 마지막 두 줄(인물·배경)을 빼고 `A single old longsword standing upright, worn leather grip, wine-red pommel gem, plain flat background.`를 넣는다.
 
+## 뽑은 기록
+
+- 2026-12-06 SpriteCook `generate_game_art`(모델 gpt-image-2.5-flare, medium, 1K 1:1, `pixel=false`, 투명 배경, style·theme·colors는 위 팔레트). 기준 그림을 참조로 넣으면 한 장에 +8크레딧이라, 참조 없이 같은 style 글로 맞췄다(결이 잘 맞았다). 사용자가 기준 그림 "괜찮다".
+- 뽑음: mine_plain(=기준 그림), novice, warden, frost, hollow. 남음: keeper와 보상 칼(크레딧 충전 뒤).
+
 ## 필요한 그림 목록 (칼만)
 
 모두 `assets/swords/<id>.png`, 세로 1024×2048 정도, 칼날이 위, 손잡이가 아래.
