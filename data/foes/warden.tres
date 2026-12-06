@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="FoeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/foe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "warden"
+name = "녹슨 파수꾼"
+texture = "res://assets/swords/warden.png"
+hp = 42
+chips = 7
+damage = 2
+guard_start = 2
+habit = "rhythm"
+omen_time = 1.0
+omen_jitter = 0.0
+heavy_chance = 0.6
+same_chance = 0.0
+late_chance = 0.3
+beat = 0.4
+feint_chance = 0.0
+feint_point = 0.55
+wielder_id = "smith"
+power_name = "녹슨 버팀"
+power_text = "막기 판정 +12"
+power_key = "block_slack"
+power_value = 12.0

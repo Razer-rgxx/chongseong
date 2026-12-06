@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WielderData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/wielder_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "duelist"
+name = "결투사"
+desc = "모으기 한 칸 +0.25초"
+color = Color(0.23921569, 0.20392157, 0.28235295, 1)
+hp = 5
+damage_mul = 1.0
+base_slash_add = 0.0
+parry_add = 0.0
+wobble = 0.0
+block_slack_add = 0.0
+charge_add = 0.25

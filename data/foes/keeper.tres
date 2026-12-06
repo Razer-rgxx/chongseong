@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="FoeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/foe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "keeper"
+name = "언덕지기"
+texture = ""
+hp = 70
+chips = 10
+damage = 3
+guard_start = 0
+habit = "keeper"
+omen_time = 0.9
+omen_jitter = 0.1
+heavy_chance = 0.5
+same_chance = 0.5
+late_chance = 0.3
+beat = 0.35
+feint_chance = 0.5
+feint_point = 0.55
+wielder_id = ""
+power_name = "언덕의 무게"
+power_text = "베기 피해 +25%"
+power_key = "damage_mul"
+power_value = 0.25

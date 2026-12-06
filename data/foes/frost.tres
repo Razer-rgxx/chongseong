@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="FoeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/foe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "frost"
+name = "서리 기사"
+texture = "res://assets/swords/frost.png"
+hp = 48
+chips = 8
+damage = 2
+guard_start = 3
+habit = "feint"
+omen_time = 1.1
+omen_jitter = 0.1
+heavy_chance = 0.3
+same_chance = 0.0
+late_chance = 0.0
+beat = 0.0
+feint_chance = 0.5
+feint_point = 0.55
+wielder_id = "old"
+power_name = "서리"
+power_text = "상대 조짐 +12% 길게"
+power_key = "omen_mul"
+power_value = 0.12

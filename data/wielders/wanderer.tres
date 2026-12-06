@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WielderData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/wielder_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wanderer"
+name = "떠돌이"
+desc = "버릇 없는 손
+처음 나를 쥐었다"
+color = Color(0.8509804, 0.7647059, 0.64705884, 1)
+hp = 5
+damage_mul = 1.0
+base_slash_add = 0.0
+parry_add = 0.0
+wobble = 0.0
+block_slack_add = 0.0
+charge_add = 0.0

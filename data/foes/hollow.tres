@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="FoeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/foe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "hollow"
+name = "가면 쓴 결투사"
+texture = "res://assets/swords/hollow.png"
+hp = 50
+chips = 8
+damage = 2
+guard_start = 1
+habit = "twin"
+omen_time = 0.95
+omen_jitter = 0.1
+heavy_chance = 0.25
+same_chance = 0.0
+late_chance = 0.0
+beat = 0.0
+feint_chance = 0.0
+feint_point = 0.55
+wielder_id = "duelist"
+power_name = "쌍날"
+power_text = "모으기 한 칸 +0.15초"
+power_key = "charge_step"
+power_value = 0.15

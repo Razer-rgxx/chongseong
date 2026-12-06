@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WielderData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/wielder_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "apprentice"
+name = "견습"
+desc = "막기 판정이 넓다
+베기 피해 -20%"
+color = Color(0.9490196, 0.9019608, 0.8117647, 1)
+hp = 5
+damage_mul = 0.8
+base_slash_add = 0.0
+parry_add = 0.0
+wobble = 0.0
+block_slack_add = 18.0
+charge_add = 0.0

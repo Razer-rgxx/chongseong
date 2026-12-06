@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="FoeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/foe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "novice"
+name = "성급한 견습생"
+texture = "res://assets/swords/novice.png"
+hp = 30
+chips = 6
+damage = 1
+guard_start = 0
+habit = "stubborn"
+omen_time = 0.9
+omen_jitter = 0.12
+heavy_chance = 0.15
+same_chance = 0.6
+late_chance = 0.0
+beat = 0.0
+feint_chance = 0.0
+feint_point = 0.55
+wielder_id = "apprentice"
+power_name = "성급함"
+power_text = "베기 피해 +15%"
+power_key = "damage_mul"
+power_value = 0.15

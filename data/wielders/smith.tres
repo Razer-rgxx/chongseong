@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WielderData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/wielder_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "smith"
+name = "대장장이"
+desc = "베기 피해 +40%
+기본 베기 시간 -0.08초"
+color = Color(0.72156864, 0.62352943, 0.41568628, 1)
+hp = 6
+damage_mul = 1.4
+base_slash_add = -0.08
+parry_add = 0.0
+wobble = 0.0
+block_slack_add = 0.0
+charge_add = 0.0
