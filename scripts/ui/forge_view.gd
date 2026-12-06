@@ -12,6 +12,7 @@ const PULL := 300.0
 
 var run: Run
 var art: SwordArt
+var skin: BladeSkin
 var sel: int = -1
 var pulling: bool = false
 var force: float = 0.0
@@ -34,6 +35,7 @@ func _ready() -> void:
 	size = Vector2(1280, 720)
 	add_child(Pal.backdrop())
 	art = SwordArt.get_art("res://assets/swords/mine_plain.png")
+	skin = BladeSkin.new(art)
 	var t := Pal.label("대장간", 34, Pal.HAIR, HORIZONTAL_ALIGNMENT_CENTER)
 	t.position = Vector2(0, 30)
 	t.size = Vector2(1280, 50)
@@ -81,7 +83,7 @@ func open(p_run: Run) -> void:
 	force = 0.0
 	msg.text = ""
 	sparks.clear()
-	owner_label.text = "새 주인: %s" % run.wielder.name
+	owner_label.text = "주인 무리: %s" % "  ".join(run.party.names())
 	_refresh()
 
 
@@ -95,21 +97,16 @@ func to_screen(p: Vector2) -> Vector2:
 
 
 func wound_screen(i: int) -> Vector2:
-	var seen := {}
-	for j in run.blade.wounds.size():
-		var w: Dictionary = run.blade.wounds[j]
-		var k: int = seen.get(w.spot, 0)
-		seen[w.spot] = k + 1
-		if j == i:
-			var sp := WoundArt.spot_pos(art, w.spot, k)
-			var p: Vector2 = sp[0]
-			var e := art.edge(p.y)
-			return to_screen(Vector2(lerpf(p.x, (e.x + e.y) * 0.5, 0.4), p.y))
-	return Vector2.ZERO
+	if i < 0 or i >= run.blade.wounds.size():
+		return Vector2.ZERO
+	var sp := WoundArt.wound_pos(art, run.blade.wounds[i])
+	var p: Vector2 = sp[0]
+	var e := art.edge(p.y)
+	return to_screen(Vector2(lerpf(p.x, (e.x + e.y) * 0.5, 0.4), p.y))
 
 
 func _refresh() -> void:
-	var f := run.foe()
+	var f := run.boss()
 	count.text = "망치 %d번" % run.forge_strikes_left
 	if sel >= 0 and sel < run.blade.wounds.size():
 		var w: Dictionary = run.blade.wounds[sel]
@@ -121,7 +118,7 @@ func _refresh() -> void:
 	carve_btn.text = "새기기: %s (%s)" % [f.power_name, f.power_text]
 	if run.forge_carves_left <= 0:
 		carve_btn.text = "새김은 한 번뿐"
-	var next := run.data.foes[run.foe_index + 1].name if run.foe_index + 1 < run.data.foes.size() else ""
+	var next := run.data.fights[run.fight_index + 1].name if run.fight_index + 1 < run.data.fights.size() else ""
 	leave_btn.text = "떠나기  다음: %s" % next
 	canvas.queue_redraw()
 
@@ -190,7 +187,7 @@ func _strike() -> void:
 
 func _on_carve() -> void:
 	if sel >= 0 and run.forge_carve(sel):
-		msg.text = "%s을 새겼다" % run.foe().power_name
+		msg.text = "%s을 새겼다" % run.boss().power_name
 		msg.add_theme_color_override("font_color", Pal.CYAN)
 		_refresh()
 
@@ -216,7 +213,8 @@ func _draw_canvas() -> void:
 	canvas.draw_rect(Rect2(420, 400, 260, 46), Pal.INK)
 	# 칼(누운 채)
 	canvas.draw_set_transform(ORIGIN, PI * 0.5, Vector2(s, s))
-	canvas.draw_texture(art.texture, -Vector2(art.cx, art.grip_y))
+	skin.sync(run.blade)
+	canvas.draw_texture(skin.texture, -Vector2(art.cx, art.grip_y))
 	WoundArt.draw_wounds(canvas, art, run.blade.wounds, 1.0, Vector2(256, 256) - Vector2(art.cx, art.grip_y))
 	canvas.draw_set_transform(Vector2.ZERO)
 	# 고른 상처 표시

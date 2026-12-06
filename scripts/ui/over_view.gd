@@ -36,13 +36,13 @@ func show_run(run: Run) -> void:
 		title = "칼이 부러졌다"
 		col = Pal.WINE2
 	elif run.end_reason == "owner":
-		title = "주인이 쓰러졌다"
+		title = "주인이 모두 쓰러졌다"
 		col = Pal.WINE2
 	var t := Pal.label(title, 40, col, HORIZONTAL_ALIGNMENT_CENTER)
 	t.position = Vector2(0, 60)
 	t.size = Vector2(1280, 60)
 	body.add_child(t)
-	var reach := Pal.label("넘은 상대 %d / %d" % [run.foe_index + (1 if run.won else 0), run.data.foes.size()], 18, Pal.STONE2, HORIZONTAL_ALIGNMENT_CENTER)
+	var reach := Pal.label("넘은 싸움 %d / %d" % [run.fight_index + (1 if run.won else 0), run.data.fights.size()], 18, Pal.STONE2, HORIZONTAL_ALIGNMENT_CENTER)
 	reach.position = Vector2(0, 120)
 	reach.size = Vector2(1280, 30)
 	body.add_child(reach)

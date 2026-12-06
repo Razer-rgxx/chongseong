@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="FightData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/fight_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "f4"
+name = "가면 무리"
+foe_ids = PackedStringArray("novice", "frost", "hollow")

@@ -1,6 +1,7 @@
 class_name Duel
 extends RefCounted
-## 1:1 칼싸움 한 판의 턴 상태 기계. 노드에 기대지 않는다. 고정 틱(Tuning.tick_rate)마다 step(입력).
+## 칼싸움 한 판의 턴 상태 기계. 노드에 기대지 않는다. 고정 틱(Tuning.tick_rate)마다 step(입력).
+## 내 쪽은 주인 무리(Party)에서 한 명씩, 상대 쪽도 무리(foes)에서 한 명씩 나온다.
 ## 화면은 event 신호와 공개 상태를 읽어 그린다.
 
 signal event(kind: String, info: Dictionary)
@@ -8,8 +9,11 @@ signal event(kind: String, info: Dictionary)
 enum Phase { MY_TURN, SLASH, FOE, GAP, WON, LOST }
 
 var tuning: Tuning
+var foes: Array[FoeData] = []
+var foe_i: int = 0
 var foe: FoeData
-var wielder: WielderData
+var foe_blade: Blade
+var party: Party
 var blade: Blade
 var rng: RandomNumberGenerator
 
@@ -18,14 +22,25 @@ var phase: int = Phase.MY_TURN
 var gap_until: int = 0
 var gap_next: int = Phase.FOE
 var foe_hp: int = 0
-var owner_hp: int = 0
 var stored: float = 0.0          ## 모은 시간(초)
 var slash_start: int = 0
 var slash_end: int = 0
 var guard: int = Geo.UP          ## 상대가 막는 긋기 방향
 var last_cut: int = -1
 var streak: int = 0
-var lost_reason: String = ""     ## broken 부러짐, owner 주인 쓰러짐
+var lost_reason: String = ""     ## broken 부러짐, owner 주인이 모두 쓰러짐
+
+## 지금 싸우는 주인의 체력(무리 안의 값을 읽고 쓴다).
+var owner_hp: int:
+	get:
+		return party.hp[party.active]
+	set(v):
+		party.hp[party.active] = v
+
+## 지금 나를 쥔 주인.
+var wielder: WielderData:
+	get:
+		return party.member()
 
 # 상대 턴
 var atk_dir: int = -1            ## 진짜 방향
@@ -37,6 +52,7 @@ var atk_late: bool = false
 var omen_start: int = 0
 var fill_end: int = 0            ## 빛이 다 차는 틱(리듬의 늦은 박자는 다 찬 뒤 한 박자 더)
 var hit_tick: int = 0
+var tell_tick: int = -1
 var switch_tick: int = -1
 var last_atk: int = -1
 var strokes: Array[Dictionary] = []
@@ -50,15 +66,32 @@ var drag_t0: int = 0
 var drag_pos: Vector2 = Vector2.ZERO
 
 
-func _init(p_tuning: Tuning, p_foe: FoeData, p_wielder: WielderData, p_blade: Blade, p_rng: RandomNumberGenerator) -> void:
+func _init(p_tuning: Tuning, p_foes: Array[FoeData], p_party: Party, p_blade: Blade, p_rng: RandomNumberGenerator) -> void:
 	tuning = p_tuning
-	foe = p_foe
-	wielder = p_wielder
+	foes = p_foes
+	party = p_party
 	blade = p_blade
+	blade.nick_cap = tuning.nick_cap
 	rng = p_rng
+	if not party.alive(party.active):
+		party.active = maxi(0, party.first_alive())
+	_set_foe(0)
+
+
+func _set_foe(i: int) -> void:
+	foe_i = i
+	foe = foes[i]
 	foe_hp = foe.hp
-	owner_hp = wielder.hp
+	foe_blade = Blade.new()
+	foe_blade.nick_cap = tuning.nick_cap
 	guard = foe.guard_start
+	last_cut = -1
+	streak = 0
+	last_atk = -1
+
+
+func foes_left() -> int:
+	return foes.size() - foe_i - 1
 
 
 # ---------- 수치(주인 버릇, 상처, 새김을 합친 값) ----------
@@ -132,11 +165,6 @@ func lane(d: int) -> PackedVector2Array:
 	return PackedVector2Array([tuning.guard_center + v * tuning.lane_reach, tuning.guard_center + v * tuning.lane_inner])
 
 
-func chips_lost() -> int:
-	var lost := float(foe.hp - maxi(foe_hp, 0)) / float(foe.hp)
-	return clampi(floori(lost * foe.chips + 0.0001), 0, foe.chips)
-
-
 # ---------- 틱 ----------
 
 func step(inp: DragInput) -> void:
@@ -150,7 +178,9 @@ func step(inp: DragInput) -> void:
 	drag_pos = inp.pos
 	match phase:
 		Phase.MY_TURN:
-			if charge_hit:
+			if inp.swap >= 0:
+				swap(inp.swap)
+			elif charge_hit:
 				_charge()
 			elif pressed:
 				_start_slash(inp.pos)
@@ -168,6 +198,8 @@ func step(inp: DragInput) -> void:
 				strokes.append(_drag_end(inp.pos))
 			if tick == switch_tick:
 				event.emit("feint", {"from": atk_first, "to": atk_dir})
+			if tick == tell_tick:
+				event.emit("tell", {"dir": atk_dir, "fake": atk_fake, "heavy": atk_heavy})
 			if tick >= hit_tick:
 				_resolve_hit()
 		Phase.GAP:
@@ -215,6 +247,17 @@ func _charge() -> void:
 	_gap(Phase.FOE)
 
 
+## 내 턴에 다른 주인으로 바꾼다(턴을 쓴다). 못 바꾸면 false.
+func swap(i: int) -> bool:
+	if phase != Phase.MY_TURN or i == party.active or not party.alive(i):
+		return false
+	var from := party.active
+	party.active = i
+	event.emit("swap", {"from": from, "to": i, "fallen": false})
+	_gap(Phase.FOE)
+	return true
+
+
 func _start_slash(pos: Vector2) -> void:
 	var t := next_slash()
 	stored = 0.0
@@ -233,7 +276,25 @@ func _end_slash() -> void:
 		_gap(Phase.FOE)
 
 
-## 긋기 하나를 판정한다. 맞으면 피해, 막는 방향이면 튕김.
+## 긋기가 상대 칼에 닿은 높이(0 위 ~ 1 아래).
+func _foe_height(at: Vector2) -> float:
+	return clampf((at.y - (tuning.foe_center.y - tuning.foe_radius)) / (tuning.foe_radius * 2.0), 0.0, 1.0)
+
+
+## 긋기 방향 dir로 상대 칼에 들어가면 상대 칼의 어느 날이 나가나: 오른쪽으로 그으면 왼날, 아래로 그으면 칼끝.
+func _foe_edge(dir: int, at: Vector2) -> Array:
+	var f := _foe_height(at)
+	match dir:
+		Geo.RIGHT:
+			return [Blade.t_in("left", f), -1.0]
+		Geo.LEFT:
+			return [Blade.t_in("right", f), 1.0]
+		Geo.DOWN:
+			return [Blade.t_in("tip", absf(at.x - tuning.foe_center.x) / tuning.foe_radius), 0.0]
+	return [Blade.t_in("base", 1.0 - f), -1.0 if at.x < tuning.foe_center.x else 1.0]
+
+
+## 긋기 하나를 판정한다. 맞으면 피해, 막는 방향이면 튕김. 어느 쪽이든 부딪힌 자리의 날이 나간다.
 func _cut(s: Dictionary) -> void:
 	var a: Vector2 = s.a
 	var b: Vector2 = s.b
@@ -244,18 +305,25 @@ func _cut(s: Dictionary) -> void:
 		return
 	var dir := Geo.classify(v)
 	var at := Geometry2D.get_closest_point_to_segment(tuning.foe_center, a, b)
+	var secs := maxf(1.0, float(s.t1 - s.t0)) / tuning.tick_rate
+	var lm := clampf(length / tuning.len_ref, tuning.len_mul_min, tuning.len_mul_max)
+	var sm := clampf((length / secs) / tuning.speed_ref, tuning.speed_mul_min, tuning.speed_mul_max)
+	var force := clampf((lm * sm - tuning.len_mul_min * tuning.speed_mul_min) \
+		/ (tuning.len_mul_max * tuning.speed_mul_max - tuning.len_mul_min * tuning.speed_mul_min), 0.0, 1.0)
+	var fe := _foe_edge(dir, at)
 	if dir == guard:
-		event.emit("deflect", {"dir": dir, "at": at})
+		# 튕겨 막힘: 내 칼의 앞날이 상대 칼 옆면에 부딪혀 나간다
+		var my_side := 1.0 if v.x >= 0.0 else -1.0
+		var mn := blade.nick(Blade.t_in("left", 0.2 + 0.6 * _foe_height(at)), my_side, tuning.nick_deflect)
+		var fn := foe_blade.nick(fe[0], fe[1], tuning.nick_deflect * 0.6)
+		event.emit("deflect", {"dir": dir, "at": at, "a": a, "b": b, "force": force, "nick": mn, "foe_nick": fn})
 	else:
-		var secs := maxf(1.0, float(s.t1 - s.t0)) / tuning.tick_rate
-		var speed := length / secs
-		var dmg := tuning.slash_damage \
-			* clampf(length / tuning.len_ref, tuning.len_mul_min, tuning.len_mul_max) \
-			* clampf(speed / tuning.speed_ref, tuning.speed_mul_min, tuning.speed_mul_max) \
-			* damage_mul()
+		var dmg := tuning.slash_damage * lm * sm * damage_mul()
 		var n := maxi(1, roundi(dmg))
 		foe_hp -= n
-		event.emit("slash", {"damage": n, "dir": dir, "at": at, "a": a, "b": b})
+		var size := clampf(float(n) / float(foe.hp) * tuning.nick_slash_scale, tuning.nick_slash_min, tuning.nick_slash_max)
+		var fn := foe_blade.nick(fe[0], fe[1], size)
+		event.emit("slash", {"damage": n, "dir": dir, "at": at, "a": a, "b": b, "force": force, "foe_nick": fn})
 	if dir == last_cut:
 		streak += 1
 	else:
@@ -265,9 +333,15 @@ func _cut(s: Dictionary) -> void:
 		guard = dir
 		event.emit("guard", {"dir": dir})
 	if foe_hp <= 0:
-		phase = Phase.WON
 		dragging = false
-		event.emit("won", {})
+		if foe_i < foes.size() - 1:
+			var down := foe_i
+			_set_foe(foe_i + 1)
+			event.emit("foe_next", {"down": down, "next": foe_i})
+			_gap(Phase.FOE)
+		else:
+			phase = Phase.WON
+			event.emit("won", {})
 
 
 # ---------- 상대 턴 ----------
@@ -299,6 +373,7 @@ func _begin_foe() -> void:
 	omen_start = tick
 	fill_end = tick + fill
 	hit_tick = fill_end + extra
+	tell_tick = maxi(omen_start + 1, hit_tick - ticks(tuning.tell_lead))
 	if habit == "feint" and rng.randf() < foe.feint_chance:
 		atk_first = (d + 1 + rng.randi_range(0, 2)) % 4
 		switch_tick = tick + maxi(1, roundi(fill * foe.feint_point))
@@ -321,6 +396,20 @@ func blocks(s: Dictionary, d: int) -> bool:
 	return Geo.seg_seg_dist(a, b, l[0], l[1]) <= block_slack()
 
 
+## 막은 긋기가 길 위 어디서 부딪혔나(0 바깥 끝 ~ 1 안쪽 끝).
+func _contact(s: Dictionary, d: int) -> float:
+	var l := lane(d)
+	var a: Vector2 = s.a
+	var b: Vector2 = s.b
+	var p: Variant = Geometry2D.segment_intersects_segment(a, b, l[0], l[1])
+	var at: Vector2
+	if p != null:
+		at = p
+	else:
+		at = Geometry2D.get_closest_point_to_segment((a + b) * 0.5, l[0], l[1])
+	return clampf((at - l[0]).length() / maxf(1.0, (l[1] - l[0]).length()), 0.0, 1.0)
+
+
 func _resolve_hit() -> void:
 	var cands: Array[Dictionary] = []
 	var hold := ticks(tuning.block_hold)
@@ -330,33 +419,57 @@ func _resolve_hit() -> void:
 	if dragging:
 		cands.append({"a": drag_a, "b": drag_pos, "t0": drag_t0, "t1": tick, "held": true})
 	var result := "hit"
+	var used: Dictionary = {}
 	var parry_from := hit_tick - ticks(parry_window())
 	for s in cands:
 		if blocks(s, atk_dir):
+			used = s
 			if not s.held and s.t1 >= parry_from:
 				result = "parry"
 				break
 			result = "block"
 	strokes.clear()
 	dragging = false
+	var spot := Blade.spot_of(atk_dir)
+	var f := 0.5
 	var at := tuning.guard_center + Geo.dir_vec(atk_dir) * (tuning.lane_reach * 0.5)
+	if not used.is_empty():
+		f = _contact(used, atk_dir)
+		var l := lane(atk_dir)
+		at = l[0].lerp(l[1], f)
+	var side := Blade.side_of(spot)
+	if spot == "base":
+		side = 1.0 if (used.get("b", Vector2.ZERO) - used.get("a", Vector2.ZERO)).x >= 0.0 else -1.0
+	var t := Blade.t_in(spot, f)
+	var foe_spot_t := Blade.t_in("tip", 0.5) if atk_dir == Geo.UP else Blade.t_in("left", 0.3)
 	match result:
 		"parry":
 			stored = minf(stored + tuning.parry_charge, max_store())
-			event.emit("parry", {"dir": atk_dir, "at": at, "stored": stored})
+			var mn := blade.nick(t, side, tuning.nick_parry)
+			var fn := foe_blade.nick(foe_spot_t, 0.0 if atk_dir == Geo.UP else -side if side != 0.0 else 1.0, tuning.nick_parry)
+			event.emit("parry", {"dir": atk_dir, "at": at, "stored": stored, "nick": mn, "foe_nick": fn})
 		"block":
-			var w := blade.take(Blade.spot_of(atk_dir), "bend" if atk_heavy else "chip")
+			var kind := "bend" if atk_heavy else "chip"
+			var size := tuning.wound_size_bend if atk_heavy else tuning.wound_size_chip
+			if blade.has_spot(spot):
+				size = tuning.wound_size_crack
+			var w := blade.take(spot, kind, t, side, size)
 			event.emit("block", {"dir": atk_dir, "at": at, "wound": w})
 			if blade.broken(tuning.crack_limit):
 				_lose("broken")
 				return
 		_:
 			var dmg := roundi(foe.damage * (tuning.heavy_mul if atk_heavy else 1.0))
-			owner_hp -= dmg
+			owner_hp = maxi(0, owner_hp - dmg)
 			event.emit("hit", {"dir": atk_dir, "damage": dmg})
 			if owner_hp <= 0:
-				_lose("owner")
-				return
+				var nxt := party.next_alive()
+				if nxt < 0:
+					_lose("owner")
+					return
+				var from := party.active
+				party.active = nxt
+				event.emit("swap", {"from": from, "to": nxt, "fallen": true})
 	_gap(Phase.MY_TURN)
 
 
@@ -367,6 +480,6 @@ func _lose(reason: String) -> void:
 
 
 func state_hash() -> int:
-	return hash([tick, phase, gap_until, gap_next, foe_hp, owner_hp, snappedf(stored, 0.0001), slash_end,
+	return hash([tick, phase, gap_until, gap_next, foe_i, foe_hp, party.snapshot(), foe_blade.snapshot(), tell_tick, snappedf(stored, 0.0001), slash_end,
 		guard, last_cut, streak, atk_dir, atk_first, atk_fake, atk_heavy, atk_late, hit_tick, switch_tick,
 		last_atk, strokes.size(), dragging, drag_a, rng.state, blade.snapshot(), lost_reason])

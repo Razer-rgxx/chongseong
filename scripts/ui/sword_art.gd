@@ -9,6 +9,7 @@ const STEP := 4          # 모양을 읽을 때 4픽셀마다
 static var _cache := {}
 
 var texture: Texture2D
+var image: Image          ## 깎기 전 원본(BladeSkin이 복사해 깎는다)
 var top: float = 0.0      ## 칼끝
 var bottom: float = 0.0   ## 손잡이 끝
 var guard_y: float = 0.0  ## 코등이
@@ -31,6 +32,7 @@ static func get_art(path: String) -> SwordArt:
 		img.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
 	else:
 		img = placeholder()
+	a.image = img
 	a.texture = ImageTexture.create_from_image(img)
 	a._read(img)
 	_cache[path] = a
@@ -49,6 +51,17 @@ func edge(y: float) -> Vector2:
 			return rows[k]
 		k -= STEP
 	return Vector2(cx - 8, cx + 8)
+
+
+## 칼날 위 자리(t, side)의 날 가장자리 점(텍스처 좌표). side 0은 칼끝(가운데).
+func edge_point(t: float, side: float) -> Vector2:
+	var y := blade_y(t)
+	var e := edge(y)
+	if side < 0.0:
+		return Vector2(e.x, y)
+	if side > 0.0:
+		return Vector2(e.y, y)
+	return Vector2((e.x + e.y) * 0.5, y)
 
 
 ## 칼날 위 비율 t(0 칼끝 ~ 1 코등이)의 y.

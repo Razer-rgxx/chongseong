@@ -10,8 +10,9 @@ var current: String = ""
 func _init() -> void:
 	data = GameData.load_all()
 	for t in ["test_turn_flow", "test_slash", "test_guard_adapt", "test_charge", "test_block_parry",
-			"test_wounds_break", "test_feint", "test_habits", "test_wielders", "test_run_flow",
-			"test_run_lose", "test_forge", "test_victory", "test_hash"]:
+			"test_wounds_break", "test_wound_place", "test_foe_nicks", "test_fast_windows", "test_feint",
+			"test_habits", "test_wielders", "test_party_swap", "test_fallen_next", "test_foe_squad",
+			"test_run_flow", "test_pick_heal", "test_run_lose", "test_forge", "test_victory", "test_hash"]:
 		current = t
 		call(t)
 	print("%d checks, %d failed" % [checks, fails])
@@ -28,13 +29,24 @@ func ok(cond: bool, msg: String) -> void:
 # ---------- 도우미 ----------
 
 func foe(id: String) -> FoeData:
-	return data.foes[GameData.FOE_IDS.find(id)].duplicate()
+	return data.foe(id).duplicate()
 
 
 func duel(foe_id: String = "novice", wielder_id: String = "wanderer", seed: int = 1) -> Duel:
+	return squad([foe_id], [wielder_id], seed)
+
+
+## 상대 무리와 내 주인 무리로 싸움 하나.
+func squad(foe_ids: Array, wielder_ids: Array, seed: int = 1) -> Duel:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	return Duel.new(data.tuning, foe(foe_id), data.wielder(wielder_id), Blade.new(), rng)
+	var fs: Array[FoeData] = []
+	for id in foe_ids:
+		fs.append(foe(id))
+	var ws: Array[WielderData] = []
+	for id in wielder_ids:
+		ws.append(data.wielder(id))
+	return Duel.new(data.tuning, fs, Party.of(ws), Blade.new(), rng)
 
 
 func idle(d: Object, n: int) -> void:
@@ -250,6 +262,201 @@ func test_wounds_break() -> void:
 	ok(kinds(got).has("lost"), "짐")
 
 
+## 길 dir의 f(0 바깥 ~ 1 안쪽) 자리를 직각으로 가로지르는 긋기를 release 틱에 끝낸다.
+func cross_at(d: Duel, dir: int, f: float, release: int) -> void:
+	var l := d.lane(dir)
+	var p := l[0].lerp(l[1], f)
+	var along := (l[1] - l[0]).normalized()
+	var perp := Vector2(-along.y, along.x)
+	idle(d, maxi(0, release - 7 - d.tick))
+	stroke(d, p - perp * 80.0, p + perp * 80.0)
+
+
+func long_foe(d: Duel) -> void:
+	d.foe.omen_time = 1.2
+	d.foe.omen_jitter = 0.0
+
+
+func test_wound_place() -> void:
+	var ts: Array = []
+	for f in [0.1, 0.9]:
+		var d := duel("novice", "wanderer", 5)
+		long_foe(d)
+		d.foe.heavy_chance = 0.0
+		to_foe(d)
+		var dir := d.atk_dir
+		cross_at(d, dir, f, d.hit_tick - 10)
+		until(d, Duel.Phase.GAP)
+		ok(d.blade.wounds.size() == 1, "막으면 상처 하나")
+		var w: Dictionary = d.blade.wounds[0]
+		var r: Vector2 = Blade.SPOT_T[w.spot]
+		ok(w.t >= r.x and w.t <= r.y, "상처 t는 그 자리 범위 안")
+		ok(is_equal_approx(w.size, data.tuning.wound_size_chip), "빠른 공격 크기")
+		if w.spot == "left" or w.spot == "right":
+			ok(w.side == Blade.side_of(w.spot), "왼날 오른날")
+		ts.append(w.t)
+	ok(ts[0] < ts[1], "바깥에서 막으면 칼끝 쪽, 안쪽은 코등이 쪽")
+	# 무거운 공격, 같은 자리 금
+	var h := duel("warden", "wanderer", 5)
+	long_foe(h)
+	h.foe.heavy_chance = 1.0
+	h.foe.late_chance = 0.0
+	to_foe(h)
+	block_at(h, 10)
+	until(h, Duel.Phase.GAP)
+	ok(h.blade.wounds[0].kind == "bend" and is_equal_approx(h.blade.wounds[0].size, data.tuning.wound_size_bend), "무거운 공격은 휨, 더 크게")
+	var b := Blade.new()
+	b.take("tip", "chip", 0.05, 0.0, 0.5)
+	var c := b.take("tip", "chip", 0.1, 0.0, 0.85)
+	ok(c.kind == "crack" and c.size > 0.8, "같은 자리 또 받으면 금, 크게")
+	# 이 나감 한도
+	var n := Blade.new()
+	n.nick_cap = 5
+	for i in 9:
+		n.nick(0.1 * i, 1.0, 0.2)
+	ok(n.nicks.size() == 5 and is_equal_approx(n.nicks[0].t, 0.4), "이 나감은 한도까지, 오래된 것부터 지움")
+	ok(n.ragged() > 0.9, "너덜너덜한 정도")
+
+
+func test_foe_nicks() -> void:
+	var c := data.tuning.foe_center
+	var d := duel()
+	var got := events(d)
+	d.guard = Geo.UP
+	stroke(d, c + Vector2(-160, 0), c + Vector2(160, 0))
+	ok(d.foe_blade.nicks.size() == 1, "벤 자리에 상대 칼 이 나감")
+	var fn: Dictionary = d.foe_blade.nicks[0]
+	ok(fn.side == -1.0, "오른쪽으로 그으면 상대 왼날")
+	var e: Dictionary = got.filter(func(x: Array) -> bool: return x[0] == "slash")[0][1]
+	ok(e.has("force") and e.force >= 0.0 and e.force <= 1.0, "베기 세기 0~1")
+	ok(e.foe_nick == fn, "사건에 이 나감")
+	var d2 := duel()
+	d2.guard = Geo.UP
+	stroke(d2, c + Vector2(30, -160), c + Vector2(30, 160))
+	ok(d2.foe_blade.nicks[0].side == 0.0, "아래로 그으면 칼끝")
+	# 세게 벨수록 크게
+	var weak := duel()
+	stroke(weak, c + Vector2(-70, 0), c + Vector2(70, 0), 10)
+	var strong := duel()
+	stroke(strong, c + Vector2(-220, 0), c + Vector2(220, 0), 3)
+	ok(strong.foe_blade.nicks[0].size > weak.foe_blade.nicks[0].size, "세게 벨수록 크게 나감")
+	# 튕겨 막힘: 둘 다 나감
+	var dd := duel()
+	var gd := events(dd)
+	dd.guard = Geo.RIGHT
+	stroke(dd, c + Vector2(-160, 0), c + Vector2(160, 0))
+	ok(kinds(gd).has("deflect"), "튕겨 막힘")
+	ok(dd.blade.nicks.size() == 1 and dd.foe_blade.nicks.size() == 1, "튕겨 막히면 두 칼 다 조금 나감")
+	ok(dd.blade.wounds.is_empty(), "튕겨 막힘은 상처는 아님")
+	# 튕김
+	var p := duel("novice", "wanderer", 6)
+	to_foe(p)
+	block_at(p, 1)
+	until(p, Duel.Phase.GAP)
+	ok(p.blade.nicks.size() == 1 and p.foe_blade.nicks.size() == 1 and p.blade.wounds.is_empty(), "튕기면 두 칼이 조금 나감")
+
+
+func test_fast_windows() -> void:
+	var t := data.tuning
+	ok(t.parry_window >= 0.06 and t.parry_window <= 0.08, "튕김 창 0.06~0.08초")
+	for id in GameData.FOE_IDS:
+		var f := data.foe(id)
+		ok(f.omen_time >= 0.35 and f.omen_time <= 0.5, "조짐 0.35~0.5초: " + id)
+	var fr := data.foe("frost")
+	var nv := data.foe("novice")
+	ok(fr.omen_time * (1.0 - fr.feint_point) < nv.omen_time, "속임수는 꺾인 뒤 남은 시간이 짧다")
+	var pw := roundi(t.parry_window * t.tick_rate)
+	# 창 판정
+	var cases := [[0, "parry"], [pw, "parry"], [pw + 2, "block"], [roundi(t.block_hold * t.tick_rate) - 1, "block"],
+		[roundi(t.block_hold * t.tick_rate) + 3, "hit"]]
+	for cs in cases:
+		var d := duel("novice", "wanderer", 31)
+		long_foe(d)
+		var got := events(d)
+		to_foe(d)
+		cross_at(d, d.atk_dir, 0.5, d.hit_tick - int(cs[0]))
+		until(d, Duel.Phase.GAP)
+		ok(kinds(got).has(cs[1]), "맞기 %d틱 전에 그으면 %s" % [cs[0], cs[1]])
+	# 마지막 번쩍
+	var d2 := duel("novice", "wanderer", 32)
+	var tells: Array = []
+	d2.event.connect(func(k: String, info: Dictionary) -> void:
+		if k == "tell":
+			tells.append(d2.tick))
+	to_foe(d2)
+	var hit := d2.hit_tick
+	until(d2, Duel.Phase.GAP)
+	ok(tells.size() == 1 and tells[0] == hit - roundi(t.tell_lead * t.tick_rate), "맞기 직전 번쩍 한 번")
+	var span := hit - d2.omen_start
+	ok(span <= roundi(0.55 * t.tick_rate), "빛이 차서 맞기까지 짧다")
+
+
+func test_party_swap() -> void:
+	var d := squad(["novice"], ["wanderer", "smith", "old"], 3)
+	var got := events(d)
+	d.blade.take("tip", "chip")
+	ok(not d.swap(0), "지금 주인으로는 못 바꿈")
+	d.party.hp[2] = 0
+	ok(not d.swap(2), "쓰러진 주인으로는 못 바꿈")
+	d.step(DragInput.make(false, Vector2.ZERO, false, 1))
+	ok(d.party.active == 1 and d.wielder.id == "smith", "교대")
+	ok(kinds(got).has("swap"), "교대 알림")
+	ok(d.phase == Duel.Phase.GAP and d.gap_next == Duel.Phase.FOE, "교대는 턴을 쓴다")
+	ok(d.blade.wounds.size() == 1, "칼의 상처는 그대로")
+	ok(d.slash_base() < data.tuning.base_slash, "새 주인 버릇(대장장이)")
+	until(d, Duel.Phase.FOE)
+	d.step(DragInput.make(false, Vector2.ZERO, false, 0))
+	ok(d.party.active == 1, "상대 턴에는 교대 못 함")
+
+
+func test_fallen_next() -> void:
+	var d := squad(["novice"], ["wanderer", "apprentice"], 4)
+	var got := events(d)
+	d.blade.take("left", "chip")
+	d.owner_hp = 1
+	to_foe(d)
+	until(d, Duel.Phase.GAP)
+	ok(d.party.hp[0] == 0, "첫 주인이 쓰러짐")
+	ok(d.party.active == 1 and d.wielder.id == "apprentice", "다음 주인이 이어 쥔다")
+	var sw: Array = got.filter(func(x: Array) -> bool: return x[0] == "swap")
+	ok(sw.size() == 1 and sw[0][1].fallen, "쓰러져서 교대 알림")
+	ok(d.phase != Duel.Phase.LOST, "아직 안 짐")
+	ok(d.blade.wounds.size() == 1, "상처는 이어짐")
+	until(d, Duel.Phase.MY_TURN)
+	ok(d.phase == Duel.Phase.MY_TURN, "새 주인의 내 턴")
+	d.owner_hp = 1
+	to_foe(d)
+	until(d, Duel.Phase.LOST, 400)
+	ok(d.phase == Duel.Phase.LOST and d.lost_reason == "owner", "모두 쓰러지면 짐")
+
+
+func test_foe_squad() -> void:
+	var d := squad(["novice", "warden", "frost"], ["wanderer"], 5)
+	var got := events(d)
+	var c := data.tuning.foe_center
+	ok(d.foe.id == "novice" and d.foes_left() == 2, "첫 상대, 대기 둘")
+	d.guard = Geo.UP
+	stroke(d, c + Vector2(-160, 0), c + Vector2(160, 0))
+	var nick_before := d.foe_blade.nicks.size()
+	ok(nick_before == 1, "첫 상대 칼이 나감")
+	d.foe_hp = 1
+	until(d, Duel.Phase.MY_TURN)
+	d.owner_hp = 99
+	stroke(d, c + Vector2(-160, 30), c + Vector2(160, 30))
+	ok(kinds(got).has("foe_next"), "다음 상대가 나옴")
+	ok(d.foe.id == "warden" and d.foe_hp == d.foe.hp, "새 상대 체력")
+	ok(d.foe_blade.nicks.is_empty(), "새 상대 칼은 새것")
+	ok(d.guard == d.foe.guard_start and d.streak == 0, "새 상대 막기 자세")
+	ok(d.phase == Duel.Phase.GAP and d.gap_next == Duel.Phase.FOE, "다음 상대가 바로 친다")
+	for i in 2:
+		until(d, Duel.Phase.MY_TURN)
+		d.owner_hp = 99
+		d.foe_hp = 1
+		var dir := Vector2(1, 0) if d.guard != Geo.RIGHT else Vector2(-1, 0)
+		stroke(d, c - dir * 160.0, c + dir * 160.0)
+	ok(d.phase == Duel.Phase.WON, "무리를 다 쓰러뜨리면 이김")
+
+
 func test_feint() -> void:
 	var d := duel("frost", "wanderer", 3)
 	d.foe.feint_chance = 1.0
@@ -352,39 +559,77 @@ func test_wielders() -> void:
 	ok(app.foe.hp - app.foe_hp < base.foe.hp - base.foe_hp, "견습: 베기 피해 작음")
 
 
+## 싸움 하나를 이긴다(상대 무리가 다 쓰러질 때까지 내 턴마다 한 번에 벤다).
 func win_duel(r: Run) -> void:
-	r.duel.foe_hp = 1
 	var c := data.tuning.foe_center
-	var dir := Vector2(1, 0) if r.duel.guard != Geo.RIGHT else Vector2(-1, 0)
-	stroke(r, c - dir * 160.0, c + dir * 160.0)
+	for i in 4000:
+		if r.phase != Run.Phase.DUEL:
+			return
+		for k in r.party.size():
+			r.party.hp[k] = maxi(r.party.hp[k], 1)
+		r.duel.owner_hp = 99
+		if r.duel.phase == Duel.Phase.MY_TURN:
+			r.duel.foe_hp = 1
+			var dir := Vector2(1, 0) if r.duel.guard != Geo.RIGHT else Vector2(-1, 0)
+			stroke(r, c - dir * 160.0, c + dir * 160.0)
+		else:
+			r.step(DragInput.make(false, Vector2.ZERO))
 
 
 func test_run_flow() -> void:
 	var r := Run.new(data, 7)
-	ok(r.phase == Run.Phase.DUEL and r.foe().id == "novice", "첫 상대는 견습생")
+	ok(r.phase == Run.Phase.DUEL and r.duel.foe.id == "novice", "첫 상대는 견습생")
+	ok(r.party.size() == 2 and r.wielder.id == "wanderer", "주인 둘로 시작, 떠돌이가 먼저")
 	win_duel(r)
-	ok(r.phase == Run.Phase.PICK, "이기면 주인 고르기")
-	ok(r.choices.size() == 3, "주인 셋")
-	ok(r.choices[0].id == "apprentice", "쓰러진 상대 쪽 주인 포함")
-	ok(not r.choices.has(r.wielder), "지금 주인은 빼고")
-	var pick := r.choices[1]
-	r.choose(1)
-	ok(r.phase == Run.Phase.FORGE and r.wielder == pick, "고르면 대장간")
+	ok(r.phase == Run.Phase.PICK, "이기면 고르기")
+	ok(r.choices.size() == 3, "카드 셋")
+	ok(r.choices.back().kind == "heal", "마지막은 회복")
+	var joins := r.choices.filter(func(c: Dictionary) -> bool: return c.kind == "join")
+	ok(joins.size() == 2, "합류 둘")
+	ok(joins.all(func(c: Dictionary) -> bool: return not r.party.has(c.wielder)), "무리에 없는 주인만")
+	var pick: WielderData = r.choices[0].wielder
+	r.choose(0)
+	ok(r.phase == Run.Phase.FORGE and r.party.size() == 3 and r.party.has(pick), "고르면 합류하고 대장간")
 	r.forge_leave()
-	ok(r.phase == Run.Phase.DUEL and r.foe().id == "warden", "다음 상대")
-	ok(r.duel.wielder == pick and r.duel.owner_hp == pick.hp, "새 주인 손으로")
-	ok(r.past_wielders.size() == 2, "거쳐 간 주인 기록")
+	ok(r.phase == Run.Phase.DUEL and r.fight_index == 1, "다음 싸움")
+	ok(r.duel.foes.size() == 2 and r.duel.foe.id == "novice", "상대 무리 둘, 한 명씩")
+	ok(r.duel.party == r.party and r.duel.blade == r.blade, "무리와 칼은 이어짐")
+	ok(r.past_wielders.size() == 3, "거쳐 간 주인 기록")
+	# 우두머리 쪽 주인이 무리에 없으면 첫 카드
+	var r2 := Run.new(data, 7)
+	r2.fight_index = 1
+	r2._new_duel()
+	win_duel(r2)
+	ok(r2.choices[0].kind == "join" and r2.choices[0].wielder.id == "smith", "쓰러진 우두머리 쪽 주인 포함")
+
+
+func test_pick_heal() -> void:
+	var r := Run.new(data, 12)
+	win_duel(r)
+	r.party.hp[0] = 1
+	r.party.hp[1] = 0
+	r.choose(r.choices.size() - 1)
+	ok(r.party.hp[0] == r.party.members[0].hp and r.party.hp[1] == r.party.members[1].hp, "회복: 쓰러진 주인도 다시")
+	ok(r.party.size() == 2, "회복은 합류 없음")
+	# 꽉 차면 회복만
+	var full := Run.new(data, 13)
+	for id in ["smith", "old"]:
+		full.party.add(data.wielder(id))
+	win_duel(full)
+	ok(full.party.size() == data.tuning.party_max, "무리 최대")
+	ok(full.choices.size() == 1 and full.choices[0].kind == "heal", "꽉 차면 회복만")
 
 
 func test_run_lose() -> void:
 	var r := Run.new(data, 8)
-	r.duel.owner_hp = 1
-	r.step(DragInput.make(false, Vector2.ZERO, true))
-	for i in 600:
+	for k in r.party.size():
+		r.party.hp[k] = 1
+	for i in 2000:
 		if r.phase == Run.Phase.OVER:
 			break
-		r.step(DragInput.make(false, Vector2.ZERO))
-	ok(r.phase == Run.Phase.OVER and r.end_reason == "owner", "주인이 쓰러지면 판 끝")
+		r.step(DragInput.make(false, Vector2.ZERO, r.duel.phase == Duel.Phase.MY_TURN and i % 2 == 0))
+	ok(r.phase == Run.Phase.OVER and r.end_reason == "owner", "주인이 모두 쓰러지면 판 끝")
+	ok(r.party.living() == 0, "모두 쓰러짐")
 
 
 func test_forge() -> void:
@@ -409,17 +654,23 @@ func test_forge() -> void:
 	ok(r.carve_log.size() == 1, "새김 기록")
 	r.forge_leave()
 	ok(is_equal_approx(r.duel.damage_mul(), r.wielder.damage_mul * 1.15), "새긴 상처는 벌 대신 힘")
+	ok(r.blade.wounds.all(func(w: Dictionary) -> bool: return w.has("t") and w.has("size")), "상처마다 자리와 크기")
+	var before := r.blade.wounds.size()
+	r.forge_strikes_left = 1
+	r.phase = Run.Phase.FORGE
+	ok(r.forge_strike(0, 1.0) == "worse" and r.blade.wounds.size() == before + 1, "금을 또 세게 치면 금이 하나 더")
+	ok(r.blade.wounds.back().kind == "crack" and r.blade.wounds.back().t == r.blade.wounds[0].t, "같은 자리에 금")
 
 
 func test_victory() -> void:
 	var r := Run.new(data, 10)
-	for i in GameData.FOE_IDS.size():
+	for i in GameData.FIGHT_IDS.size():
 		win_duel(r)
 		if r.phase == Run.Phase.PICK:
 			r.choose(0)
 			r.forge_leave()
-	ok(r.phase == Run.Phase.OVER and r.won and r.end_reason == "victory", "다섯을 넘으면 이김")
-	ok(r.past_wielders.size() == 5, "주인 다섯을 거침")
+	ok(r.phase == Run.Phase.OVER and r.won and r.end_reason == "victory", "싸움 다섯을 넘으면 이김")
+	ok(r.past_wielders.size() == data.tuning.party_max, "합류는 무리 최대까지")
 
 
 func test_hash() -> void:
@@ -440,7 +691,8 @@ func test_hash() -> void:
 			if inp.randf() < 0.08:
 				down = not down
 			var p := Vector2(inp.randf_range(300, 980), inp.randf_range(100, 700))
-			r.step(DragInput.make(down, p, inp.randf() < 0.02))
+			var sw := inp.randi_range(0, 3) if inp.randf() < 0.01 else -1
+			r.step(DragInput.make(down, p, inp.randf() < 0.02, sw))
 			if i % 50 == 0:
 				hashes.append(r.state_hash())
 		hashes.append(r.state_hash())
