@@ -264,11 +264,6 @@ func _on_event(e: Dictionary) -> void:
 			_popup_at(v, String(e["name"]), Color("ff8a5a"), 0.9)
 		"skill":
 			_play_skill_fx(v as FighterView, e)
-			var col: Color = UiTheme.ACCENT if e["who"] == "me" else Color("ff8a5a")
-			_popup_at(v, "「%s」" % String(e["name"]), col, 1.2)
-			var nm: String = String(e.get("cost_name", ""))
-			var cost: String = RuleWords.describe_list(e["cost"], true)
-			_popup_at(v, "대가: %s%s" % [(nm + " — ") if nm != "" else "", cost], UiTheme.DIM if e["who"] == "foe" else UiTheme.TEXT, 2.0)
 			if e["who"] == "me":
 				Game.save()   # 판 밖 대가(하루 횟수·금·다음 판 기절)는 쓰는 즉시 저장
 			if e["who"] == "foe":
