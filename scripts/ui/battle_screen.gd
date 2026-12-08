@@ -22,6 +22,8 @@ var _foe_view: FighterView
 var _controls: TouchControls
 var _fx: FxLayer
 var _hud: Control
+## 세로로 든 화면(웹에서 폰을 세로로 들었을 때): 가로로 돌리라고 알리고 싸움을 멈춘다.
+var _rotate: ColorRect
 var _me_bar: ProgressBar
 var _foe_bar: ProgressBar
 var _me_hp: Label
@@ -54,7 +56,7 @@ func _set_landscape(on: bool) -> void:
 	w.content_scale_size = LANDSCAPE if on else PORTRAIT
 	if OS.has_feature("mobile"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE if on else DisplayServer.SCREEN_PORTRAIT)
-	elif not OS.has_feature("headless") and DisplayServer.get_name() != "headless" and not Engine.is_embedded_in_editor():
+	elif not OS.has_feature("web") and not OS.has_feature("headless") and DisplayServer.get_name() != "headless" and not Engine.is_embedded_in_editor():
 		w.size = Vector2i(960, 540) if on else Vector2i(405, 720)
 
 
@@ -160,6 +162,17 @@ func _build() -> void:
 	back.pressed.connect(func() -> void: get_tree().change_scene_to_file(FORGE_SCENE))
 	end_col.add_child(back)
 
+	_rotate = ColorRect.new()
+	_rotate.color = Color(0.03, 0.03, 0.05, 0.94)
+	_rotate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_rotate.visible = false
+	add_child(_rotate)
+	var hint: Label = UiTheme.label("폰을 가로로 돌려 주세요", 44, UiTheme.ACCENT, false)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_rotate.add_child(hint)
+
 
 func _bar_column(parent: Control, title: String, color: Color) -> VBoxContainer:
 	var col: VBoxContainer = VBoxContainer.new()
@@ -187,7 +200,8 @@ func _bar_column(parent: Control, title: String, color: Color) -> VBoxContainer:
 
 
 func _physics_process(_delta: float) -> void:
-	if battle == null or battle.over:
+	_rotate.visible = size.x < size.y
+	if battle == null or battle.over or _rotate.visible:
 		return
 	var evs: Array[Dictionary] = battle.step(_controls.take_input())
 	for e: Dictionary in evs:
