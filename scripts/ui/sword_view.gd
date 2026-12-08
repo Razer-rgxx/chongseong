@@ -61,17 +61,20 @@ func _tex(name: String) -> Texture2D:
 	return null
 
 
-## 아래에서 위로: 손잡이, 날밑, 날. 가운데 맞춤. 그림마다 아래 가운데가 붙는 자리.
+## 아래에서 위로: 손잡이, 날밑, 날. 가운데 맞춤. 이음매는 먹선 한 줄이 겹치게(1픽셀).
 func _layout() -> void:
 	var parts: Array[TextureRect] = [_grip, _guard, _blade]
 	var total_h: int = 0
 	var max_w: int = 0
+	var n: int = 0
 	for r: TextureRect in parts:
 		if r.texture != null:
 			total_h += r.texture.get_height()
 			max_w = maxi(max_w, r.texture.get_width())
+			n += 1
+	total_h -= maxi(0, n - 1)
 	custom_minimum_size = Vector2(max_w * px, total_h * px)
-	var y: int = total_h
+	var bottom: int = total_h
 	for r: TextureRect in parts:
 		if r.texture == null:
 			r.visible = false
@@ -79,9 +82,10 @@ func _layout() -> void:
 		r.visible = true
 		var w: int = r.texture.get_width()
 		var h: int = r.texture.get_height()
-		y -= h
-		r.position = Vector2((max_w - w) / 2 * px, y * px)
+		var top: int = bottom - h
+		r.position = Vector2((max_w - w) / 2 * px, top * px)
 		r.size = Vector2(w * px, h * px)
+		bottom = top + 1
 	queue_redraw()
 
 

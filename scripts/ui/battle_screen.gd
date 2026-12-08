@@ -104,7 +104,7 @@ func _build() -> void:
 	me.add_theme_constant_override("separation", 18)
 	col.add_child(me)
 	_view = SwordView.new()
-	_view.set_shape(_sword.shape, 2)
+	_view.set_shape(_sword.shape, 3)
 	me.add_child(_view)
 	var me_col: VBoxContainer = VBoxContainer.new()
 	me_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
