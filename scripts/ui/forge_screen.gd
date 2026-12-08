@@ -15,6 +15,8 @@ var _status: Label
 var _tickets: Label
 var _card: VBoxContainer
 var _client: ClaudeClient
+var _key_edit: LineEdit
+var _key_state: Label
 
 
 func _ready() -> void:
@@ -72,10 +74,36 @@ func _ready() -> void:
 	_fight_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(BATTLE_SCENE))
 	col.add_child(_fight_btn)
 
+	# API 키: 붙여 넣으면 user://api_key.txt 에만 저장(코드·git에 넣지 않음). 화면엔 가려서 보인다.
+	_key_state = UiTheme.label("", 22, UiTheme.DIM)
+	col.add_child(_key_state)
+	var key_row: HBoxContainer = HBoxContainer.new()
+	key_row.add_theme_constant_override("separation", 10)
+	col.add_child(key_row)
+	_key_edit = LineEdit.new()
+	_key_edit.secret = true
+	_key_edit.placeholder_text = "API 키 붙여 넣기"
+	_key_edit.custom_minimum_size = Vector2(0, 64)
+	_key_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_key_edit.add_theme_font_size_override("font_size", 22)
+	key_row.add_child(_key_edit)
+	var key_save: Button = UiTheme.button("저장", 22)
+	key_save.custom_minimum_size = Vector2(120, 64)
+	key_save.pressed.connect(_on_key_save)
+	key_row.add_child(key_save)
+	var key_del: Button = UiTheme.button("지우기", 22)
+	key_del.custom_minimum_size = Vector2(120, 64)
+	key_del.pressed.connect(func() -> void:
+		ClaudeClient.save_key("")
+		_key_edit.text = ""
+		_refresh_key())
+	key_row.add_child(key_del)
+
 	_client = ClaudeClient.new()
 	add_child(_client)
 	_client.finished.connect(_on_forged)
 	_refresh()
+	_refresh_key()
 
 
 func _line(hint: String) -> LineEdit:
@@ -150,3 +178,18 @@ func _on_forged(r: Dictionary) -> void:
 func _on_ad() -> void:
 	# 보상형 광고는 아직 붙이지 않았다(자리만).
 	_status.text = "광고는 아직 준비 중입니다"
+
+
+func _refresh_key() -> void:
+	_key_state.text = "API 키: 있음" if ClaudeClient.has_key() else "API 키: 없음 (없으면 기본 검)"
+
+
+func _on_key_save() -> void:
+	if _key_edit.text.strip_edges().is_empty():
+		return
+	if ClaudeClient.save_key(_key_edit.text):
+		_status.text = "키를 저장했다"
+	else:
+		_status.text = "키를 저장하지 못했다"
+	_key_edit.text = ""
+	_refresh_key()

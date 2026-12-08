@@ -16,18 +16,9 @@
    (또는 내보내기 → 프로젝트 내보내기 → `.apk` 만든 뒤 `adb install 문장전투.apk`)
 
 ## API 키 넣기 (선택: 없으면 기본 검 + "키 없음")
-키는 앱·git에 넣지 않는다. 디버그 판에서만 폰 안쪽 저장소에 직접 둔다(`user://` = `/data/data/<패키지>/files/`):
-
-```sh
-printf '%s' "키" > api_key.txt          # 이 파일은 .gitignore에 있다
-adb push api_key.txt /data/local/tmp/api_key.txt
-adb shell run-as com.chongseong.sentencebattle cp /data/local/tmp/api_key.txt files/api_key.txt
-adb shell rm /data/local/tmp/api_key.txt
-rm api_key.txt
-```
-
-PC에서 시험할 때는 `user://` 폴더(편집기 → 프로젝트 → 사용자 데이터 폴더 열기)에 `api_key.txt`를 둔다.
-배포판에는 키를 넣지 않고 작은 서버를 거친다(README 4).
+검 만들기 화면 맨 아래 **API 키 붙여 넣기** 칸에 키를 붙여 넣고 **저장**. 폰·PC 같다.
+키는 `user://api_key.txt`(앱 안쪽 저장소)에만 남고 코드·git에는 들어가지 않는다. **지우기**로 없앤다.
+앱을 지웠다 다시 깔면 키도 지워지니 다시 붙여 넣는다. 배포판에는 키를 넣지 않고 작은 서버를 거친다(README 4).
 
 ## 테스트
 ```sh

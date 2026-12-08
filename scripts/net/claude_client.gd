@@ -26,10 +26,29 @@ func _ready() -> void:
 	_http.request_completed.connect(_on_completed)
 
 
-static func read_key() -> String:
-	if not FileAccess.file_exists(KEY_PATH):
+static func read_key(path: String = KEY_PATH) -> String:
+	if not FileAccess.file_exists(path):
 		return ""
-	return FileAccess.get_file_as_string(KEY_PATH).strip_edges()
+	return FileAccess.get_file_as_string(path).strip_edges()
+
+
+## 게임 안 입력 칸에서 붙여 넣은 키를 user://api_key.txt 에만 저장한다. 빈 글이면 지운다.
+static func save_key(key: String, path: String = KEY_PATH) -> bool:
+	var k: String = key.strip_edges().replace("\n", "").replace(" ", "")
+	if k.is_empty():
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		return true
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(k)
+	f.close()
+	return true
+
+
+static func has_key(path: String = KEY_PATH) -> bool:
+	return not read_key(path).is_empty()
 
 
 func forge(cells: Dictionary, table: WeightTable) -> void:

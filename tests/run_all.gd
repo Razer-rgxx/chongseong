@@ -38,6 +38,11 @@ func _init() -> void:
 
 ## 노드가 필요한 테스트(한 틀 뒤): 키가 없으면 AI를 부르지 않고 기본 검 + "키 없음".
 func _finish(count: int) -> void:
+	_current = "test_key_save"
+	var kp: String = "user://test_key.txt"
+	check(ClaudeClient.save_key("  abc \n", kp) and ClaudeClient.read_key(kp) == "abc", "붙여 넣은 키 저장(앞뒤 빈칸·줄바꿈 지움)")
+	check(ClaudeClient.save_key("", kp) and not ClaudeClient.has_key(kp), "빈 글이면 키 지움")
+	count += 1
 	_current = "test_client_without_key"
 	if FileAccess.file_exists(ClaudeClient.KEY_PATH):
 		print("  (user://api_key.txt 가 있어 키 없음 테스트는 건너뜀: 진짜로 부르지 않으려고)")
