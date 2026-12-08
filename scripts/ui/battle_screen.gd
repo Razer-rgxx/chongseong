@@ -128,6 +128,9 @@ func _build() -> void:
 	_world.add_child(_foe_view)
 	_me_view = FighterView.new()
 	_me_view.setup(battle.me, _tex(PLAYER_TEX), _sword.engrave)
+	# 판정 거리를 그려진 칼끝에 맞춘다
+	battle.me.blade = _me_view.sword_view.tip_local().length()
+	battle.foe.blade = _foe_view.sword_view.tip_local().length()
 	_world.add_child(_me_view)
 
 	_fx = FxLayer.new()

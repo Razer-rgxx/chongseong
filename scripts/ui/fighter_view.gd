@@ -88,7 +88,7 @@ func refresh(delta: float) -> void:
 		var fr: Dictionary = frames[idx]
 		var hand: Array = fr["hand"]
 		sword_view.position = Vector2(float(hand[0]) - float(foot[0]), float(hand[1]) - float(foot[1]))
-		sword_view.rotation = deg_to_rad(float(fr["sword"]))
+		sword_view.rotation = deg_to_rad(_lifted(sword_view.position, float(fr["sword"])))
 	# 맞으면 하얗게 번쩍, 기술 준비(예고) 중이면 검이 빛난다
 	if fighter.state == "hurt" and fighter.state_t <= 1:
 		_flash = 1.0
@@ -101,22 +101,56 @@ func refresh(delta: float) -> void:
 	queue_redraw()
 
 
+## 긴 칼이 땅을 뚫고 내려가지 않게: 날 끝이 땅 위에 오도록 칼을 앞으로 든 각도(도).
+func _lifted(hand: Vector2, ang: float) -> float:
+	var tip: Vector2 = sword_view.tip_local()
+	var n: int = 0
+	while ang > 90.0 and n < 40 and (hand + tip.rotated(deg_to_rad(ang))).y > -2.0:
+		ang -= 3.0
+		n += 1
+	return ang
+
+
+## 베기 칸 k(0~2, 사이는 이어 붙임)에서 칼끝 자리(오른쪽을 보는 몸 기준, 발밑이 0).
+func _slash_tip(k: float) -> Vector2:
+	var m: Dictionary = meta()
+	var foot: Vector2 = Vector2(float(m["foot"][0]), float(m["foot"][1]))
+	var start: int = int(m["anims"]["slash"]["start"])
+	var i0: int = clampi(int(floor(k)), 0, 2)
+	var i1: int = mini(i0 + 1, 2)
+	var f: float = k - i0
+	var a: Dictionary = m["frames"][start + i0]
+	var b: Dictionary = m["frames"][start + i1]
+	var ha: Vector2 = Vector2(float(a["hand"][0]), float(a["hand"][1])) - foot
+	var hb: Vector2 = Vector2(float(b["hand"][0]), float(b["hand"][1])) - foot
+	var aa: float = _lifted(ha, float(a["sword"]))
+	var ab: float = _lifted(hb, float(b["sword"]))
+	var hand: Vector2 = ha.lerp(hb, f)
+	var p: Vector2 = hand + sword_view.tip_local().rotated(deg_to_rad(lerpf(aa, ab, f)))
+	p.y = minf(p.y, -2.0)
+	return p
+
+
 func _draw() -> void:
 	if fighter == null:
 		return
-	# 베기 궤적: 칼끝이 지나간 자리에 빛 색 호
-	if fighter.state == "slash" and fighter.state_t >= 4 and fighter.state_t <= 11:
-		var k: float = float(fighter.state_t - 4) / 7.0
-		var col: Color = SwordPainter.glow_color(fighter.sword.design)
-		col.a = 0.85 * (1.0 - k)
-		var a0: float = -1.9
-		var a1: float = -1.9 + 2.5 * minf(1.0, k * 2.0 + 0.3)
-		if fighter.face < 0:
-			var m0: float = PI - a1
-			a1 = PI - a0
-			a0 = m0
-		draw_arc(Vector2(0, -36), fighter.reach() * 0.95, a0, a1, 16, col, 4.0)
-		draw_arc(Vector2(0, -36), fighter.reach() * 0.95 - 5.0, a0, a1, 16, Color(1, 1, 1, col.a * 0.6), 2.0)
+	# 베기 궤적: 칼끝이 실제로 지나간 길(몸 그림의 베기 칸 사이를 이어서)을 빛 색으로
+	if fighter.state == "slash" and fighter.state_t >= 3 and fighter.state_t <= 13:
+		var t: int = fighter.state_t
+		# 몸 그림 칸과 같은 때: 5틱에 앞으로(칸 1), 8틱에 아래로(칸 2)
+		var head: float = clampf((t - 2) / 3.0, 0.0, 1.0) + clampf((t - 5) / 3.0, 0.0, 1.0)
+		var tail: float = maxf(0.0, head - 1.1) + clampf((t - 9) / 4.0, 0.0, 1.0) * 0.9
+		if head - tail > 0.05:
+			var col: Color = SwordPainter.glow_color(fighter.sword.design)
+			var pts: PackedVector2Array = []
+			for i: int in 17:
+				var k: float = lerpf(tail, head, i / 16.0)
+				var p: Vector2 = _slash_tip(k)
+				pts.append(Vector2(p.x * fighter.face, p.y))
+			var fade: float = 1.0 - clampf((t - 9) / 5.0, 0.0, 1.0)
+			col.a = 0.85 * fade
+			draw_polyline(pts, col, 4.0)
+			draw_polyline(pts, Color(1, 1, 1, 0.6 * fade), 2.0)
 	# 막기: 둘레에 얇은 빛 고리
 	if fighter.shield_t > 0:
 		var c: Color = Color(0.6, 0.85, 1.0, 0.35 + 0.15 * sin(Engine.get_process_frames() * 0.2))

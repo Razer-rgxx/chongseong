@@ -20,6 +20,8 @@ const SLASH_DMG: int = 1
 const HURT_TICKS: int = 14
 const HURT_IFRAMES: int = 22
 const CAST_RECOVER: int = 16
+## 베기가 맞는 순간 손(쥐는 점)이 몸 가운데서 앞으로 나간 거리(몸 그림 frames.json 베기 2번째 칸과 맞춤).
+const HAND_REACH: float = 27.0
 
 var name: String = ""
 var sword: SwordData
@@ -49,6 +51,8 @@ var skill: int = -1
 var windup_ticks: int = 0
 var slash_hit: bool = false
 var skill_hit: bool = false
+## 그려진 날 길이(손→날 끝, 칸). 화면이 검 그림에서 재어 넣는다. 없으면(-1) 길이 단계로 어림.
+var blade: float = -1.0
 
 
 func _init(p_name: String, p_sword: SwordData, p_x: float, p_face: int, p_hp: int) -> void:
@@ -61,10 +65,17 @@ func _init(p_name: String, p_sword: SwordData, p_x: float, p_face: int, p_hp: in
 	max_hp = p_hp
 
 
-## 칼이 닿는 거리(검 길이에 따라).
+## 칼이 닿는 거리: 몸 가운데 → 베는 순간의 날 끝. 화면에 보이는 칼끝과 같은 자리.
 func reach() -> float:
+	if blade > 0.0:
+		return HAND_REACH + blade
 	var l: int = int(sword.design.get("length", 3)) if sword else 3
-	return 26.0 + l * 6.0
+	return HAND_REACH + default_blade(l)
+
+
+## 길이 단계(1~5)로 어림한 날 길이(검 그림이 없을 때, 시험용).
+static func default_blade(length: int) -> float:
+	return 40.0 + (clampi(length, 1, 5) - 1) * 10.0
 
 
 func on_ground() -> bool:

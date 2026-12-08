@@ -44,6 +44,7 @@ func _init() -> void:
 		test_default_sword,
 		test_design_seed_twist,
 		test_sword_painter,
+		test_slash_reach_matches_tip,
 		test_extract_response,
 		test_request_body,
 	]
@@ -786,6 +787,29 @@ func test_sword_painter() -> void:
 	var g0: Image = SwordPainter.paint(d5, "")["glow"]
 	check(g1.get_used_rect().size.y > g0.get_used_rect().size.y, "새긴 글은 빛 그림에 남음")
 	check(SwordPainter.paint(d5, "폭풍")["image"].get_data() == SwordPainter.paint(d5, "폭풍")["image"].get_data(), "같은 입력이면 같은 그림")
+
+
+## 베기 판정 = 화면의 칼끝: 날 끝이 닿는 데까지는 맞고, 그 너머는 안 맞는다.
+func test_slash_reach_matches_tip() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 21
+	var m: Dictionary = FighterView.meta()
+	var foot: Vector2 = Vector2(m["foot"][0], m["foot"][1])
+	var strike: Dictionary = m["frames"][int(m["anims"]["slash"]["start"]) + 1]
+	check(absf(float(strike["hand"][0]) - foot.x - Fighter.HAND_REACH) < 1.0, "손 나간 거리 = 몸 그림의 베는 칸")
+	for i: int in 12:
+		var s: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}])
+		s.design = SwordDesign.random(rng)
+		var p: Dictionary = SwordPainter.paint(s.design)
+		var blade: float = (Vector2(p["tip"]) - Vector2(p["hand"])).length()
+		var tip_x: float = float(strike["hand"][0]) - foot.x + Vector2(0, -blade).rotated(deg_to_rad(float(strike["sword"]))).x
+		for dist: float in [tip_x - 4.0, tip_x + Fighter.BODY_HALF + 6.0]:
+			var b: Battle = duel(s, SaveState.new(), 1, dist)
+			b.me.blade = blade
+			var evs: Array[Dictionary] = b.step({"slash": true})
+			evs.append_array(run(b, Fighter.SLASH_TICKS))
+			var hit: bool = kinds(evs, "foe").has("hurt")
+			check(hit == (dist < tip_x), "날 %d칸, 거리 %d: %s" % [blade, dist, "맞아야 함" if dist < tip_x else "안 맞아야 함"])
 
 
 func test_extract_response() -> void:
