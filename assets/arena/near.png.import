@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1mmrs7ouw4tt"
-path="res://.godot/imported/rat_king.png-a63b42874fead679a16bb45d3b125ac4.ctex"
+uid="uid://c4od7p64rnwd1"
+path="res://.godot/imported/near.png-6dd7a01d9aae82104b115dde7220a549.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/enemy/rat_king.png"
-dest_files=["res://.godot/imported/rat_king.png-a63b42874fead679a16bb45d3b125ac4.ctex"]
+source_file="res://assets/arena/near.png"
+dest_files=["res://.godot/imported/near.png-6dd7a01d9aae82104b115dde7220a549.ctex"]
 
 [params]
 

@@ -2,4 +2,5 @@
 
 - 글꼴 `assets/fonts/Galmuri11-ko.ttf`: 갈무리11(Galmuri, 이민서 quiple), SIL Open Font License 1.1 — `assets/fonts/OFL.md`. 한글 2350자·영숫자만 남긴 부분 글꼴. 없는 글자는 기기 글꼴로 넘어간다.
 - 그림 `assets/sword_parts/`(날 10, 홈 5, 날밑 8, 장식 7, 손잡이 6): 직접 만듦(pixelcore 스킬로 구움). 만든 판: `tools/art/sword_kit.js` + `tools/art/px_sprite.js`(pixelcore 프로젝트의 main.js 자리), 자르기: `tools/art/slice_kit.py`.
-- 그림 `assets/enemy/rat_king.png`: 직접 만듦(pixelcore). 만든 판: `tools/art/sword_parts.js`, 자르기: `tools/art/slice.py`.
+- 그림 `assets/swordsman/`(검객 몸·동작 27프레임 × 나/적, frames.json = 손 자리·검 각도): 직접 만듦(pixelcore). 만든 판: `tools/art/swordsman.js` + `swordsman_pose.js`, 정보: `swordsman_meta.mjs`, 자르기: `slice_swordsman.py`.
+- 그림 `assets/arena/`(뒤 벽 far, 싸움 면 near): 직접 만듦(pixelcore). 만든 판: `tools/art/arena_bg.js`, 이어 붙이기: `slice_arena.py`.

@@ -1,0 +1,294 @@
+{
+ "cell": 96,
+ "foot": [
+  44,
+  88
+ ],
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 2
+  },
+  "walk": {
+   "start": 2,
+   "count": 6
+  },
+  "jump": {
+   "start": 8,
+   "count": 2
+  },
+  "roll": {
+   "start": 10,
+   "count": 6
+  },
+  "slash": {
+   "start": 16,
+   "count": 4
+  },
+  "windup": {
+   "start": 20,
+   "count": 2
+  },
+  "cast": {
+   "start": 22,
+   "count": 1
+  },
+  "hurt": {
+   "start": 23,
+   "count": 1
+  },
+  "stun": {
+   "start": 24,
+   "count": 2
+  },
+  "dead": {
+   "start": 26,
+   "count": 1
+  }
+ },
+ "frames": [
+  {
+   "anim": "idle",
+   "i": 0,
+   "hand": [
+    60,
+    54
+   ],
+   "sword": 55
+  },
+  {
+   "anim": "idle",
+   "i": 1,
+   "hand": [
+    61,
+    55
+   ],
+   "sword": 57
+  },
+  {
+   "anim": "walk",
+   "i": 0,
+   "hand": [
+    62,
+    52
+   ],
+   "sword": 58
+  },
+  {
+   "anim": "walk",
+   "i": 1,
+   "hand": [
+    61,
+    53
+   ],
+   "sword": 61
+  },
+  {
+   "anim": "walk",
+   "i": 2,
+   "hand": [
+    61,
+    55
+   ],
+   "sword": 61
+  },
+  {
+   "anim": "walk",
+   "i": 3,
+   "hand": [
+    62,
+    52
+   ],
+   "sword": 58
+  },
+  {
+   "anim": "walk",
+   "i": 4,
+   "hand": [
+    63,
+    53
+   ],
+   "sword": 55
+  },
+  {
+   "anim": "walk",
+   "i": 5,
+   "hand": [
+    63,
+    54
+   ],
+   "sword": 55
+  },
+  {
+   "anim": "jump",
+   "i": 0,
+   "hand": [
+    63,
+    25
+   ],
+   "sword": 25
+  },
+  {
+   "anim": "jump",
+   "i": 1,
+   "hand": [
+    64,
+    46
+   ],
+   "sword": 60
+  },
+  {
+   "anim": "roll",
+   "i": 0,
+   "hand": [
+    82,
+    70
+   ],
+   "sword": 100
+  },
+  {
+   "anim": "roll",
+   "i": 1,
+   "hand": [
+    71,
+    85
+   ],
+   "sword": 160
+  },
+  {
+   "anim": "roll",
+   "i": 2,
+   "hand": [
+    43,
+    86
+   ],
+   "sword": 220
+  },
+  {
+   "anim": "roll",
+   "i": 3,
+   "hand": [
+    25,
+    83
+   ],
+   "sword": 280
+  },
+  {
+   "anim": "roll",
+   "i": 4,
+   "hand": [
+    36,
+    54
+   ],
+   "sword": 340
+  },
+  {
+   "anim": "roll",
+   "i": 5,
+   "hand": [
+    64,
+    47
+   ],
+   "sword": 400
+  },
+  {
+   "anim": "slash",
+   "i": 0,
+   "hand": [
+    40,
+    22
+   ],
+   "sword": -35
+  },
+  {
+   "anim": "slash",
+   "i": 1,
+   "hand": [
+    71,
+    42
+   ],
+   "sword": 90
+  },
+  {
+   "anim": "slash",
+   "i": 2,
+   "hand": [
+    69,
+    61
+   ],
+   "sword": 150
+  },
+  {
+   "anim": "slash",
+   "i": 3,
+   "hand": [
+    63,
+    55
+   ],
+   "sword": 75
+  },
+  {
+   "anim": "windup",
+   "i": 0,
+   "hand": [
+    45,
+    20
+   ],
+   "sword": 0
+  },
+  {
+   "anim": "windup",
+   "i": 1,
+   "hand": [
+    44,
+    21
+   ],
+   "sword": 2
+  },
+  {
+   "anim": "cast",
+   "i": 0,
+   "hand": [
+    73,
+    46
+   ],
+   "sword": 92
+  },
+  {
+   "anim": "hurt",
+   "i": 0,
+   "hand": [
+    37,
+    61
+   ],
+   "sword": 125
+  },
+  {
+   "anim": "stun",
+   "i": 0,
+   "hand": [
+    56,
+    66
+   ],
+   "sword": 172
+  },
+  {
+   "anim": "stun",
+   "i": 1,
+   "hand": [
+    58,
+    67
+   ],
+   "sword": 174
+  },
+  {
+   "anim": "dead",
+   "i": 0,
+   "hand": [
+    49,
+    52
+   ],
+   "sword": 20
+  }
+ ]
+}
