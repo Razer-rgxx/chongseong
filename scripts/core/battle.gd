@@ -1,8 +1,8 @@
 class_name Battle
 extends RefCounted
 ## 한 판의 규칙: 실시간 2D 횡스크롤, 고정 틱(초당 60번). 나 대 적 검객(다른 플레이어의 검을 쥔).
-## 판(StageLayout)을 주면 탑 한 층: 구덩이·발판·졸개(Mob)가 있는 길을 지나 문을 넘으면 문이 닫히고 적 검객이 깨어난다.
-## 판이 없으면 1280칸 결투장에서 바로 맞붙는다(테스트용).
+## 탑 한 층 = 1280칸 결투장에서 바로 맞붙기(floor를 주면 그 층의 적 체력·움직임).
+## 판(StageLayout, 지금은 꺼 둠: Tower.STAGE_ON)을 주면 구덩이·발판·졸개(Mob)가 있는 길을 지나 문을 넘어야 적 검객이 깨어난다.
 ## 랜덤은 시드 있는 rng 하나만 쓴다(대가 고르기, 적 움직임). 싸움 중에는 AI를 부르지 않는다.
 ## 화면은 매 틱 step(입력)을 부르고, 돌려받은 일(events)과 Fighter 상태를 그리기만 한다.
 ##
@@ -58,19 +58,23 @@ var left_wall: float = EDGE
 var right_wall: float = ARENA_W - EDGE
 
 
-func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null, p_layout: StageLayout = null) -> void:
+func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null, p_layout: StageLayout = null, p_floor: int = 0) -> void:
 	save = p_save
 	date = p_date
 	rng.seed = p_seed
 	layout = p_layout
-	var foe_sword: SwordData = p_foe_sword if p_foe_sword != null else EnemySwords.pick(p_seed, TABLE)
+	var foe_sword: SwordData = p_foe_sword
+	if foe_sword == null:
+		foe_sword = EnemySwords.for_floor(p_floor, TABLE) if p_floor > 0 else EnemySwords.pick(p_seed, TABLE)
 	if layout == null:
 		me = Fighter.new("나", p_sword, START_ME, 1, MAX_HP)
-		foe = Fighter.new(foe_sword.name, foe_sword, START_FOE, -1, MAX_HP)
+		foe = Fighter.new(foe_sword.name, foe_sword, START_FOE, -1, Tower.foe_hp(p_floor) if p_floor > 0 else MAX_HP)
+		ai.level = maxi(1, p_floor)
 	else:
 		me = Fighter.new("나", p_sword, StageLayout.START_X, 1, MAX_HP)
 		foe = Fighter.new(foe_sword.name, foe_sword, layout.boss_x, -1, Tower.foe_hp(layout.floor_no))
 		foe_awake = false
+		ai.level = layout.floor_no
 		right_wall = layout.length - EDGE
 		for i: int in layout.mobs.size():
 			var md: Dictionary = layout.mobs[i]

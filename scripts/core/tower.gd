@@ -1,8 +1,11 @@
 class_name Tower
 extends RefCounted
-## 진행: 검의 탑. 한 판 = 한 층(길을 지나 문 너머 적 검객과 결투). 이기면 다음 층, 지면 그 층에 다시.
-## 보상: 길에서 주운 동전 + 층 보너스, 이기면 새김 변경권 조각 1개(3개 = 변경권 1장).
+## 진행: 검의 탑. 한 판 = 한 층 = 결투장에서 그 층 적 검객과 결투 한 판. 이기면 다음 층, 지면 그 층에 다시.
+## 층이 오를수록 적 검이 목록 차례로 바뀌고(EnemySwords.for_floor) 조금씩 세진다(체력 foe_hp, 움직임 EnemyAi.level).
+## 보상: 층 보너스(+ 길을 켰으면 주운 동전), 이기면 새김 변경권 조각 1개(3개 = 변경권 1장).
 
+## 길·졸개(StageLayout·Mob·StageTerrain·MobView): 지우지 않고 꺼 둠. true면 예전처럼 길을 지나 문 너머에서 결투.
+const STAGE_ON: bool = false
 const SHARDS_PER_TICKET: int = 3
 ## 한 판에 마실 수 있는 회복약 수.
 const POTIONS_PER_RUN: int = 3

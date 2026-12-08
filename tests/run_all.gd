@@ -38,6 +38,7 @@ func _init() -> void:
 		test_stage_potion,
 		test_stage_same_seed,
 		test_tower_rewards,
+		test_tower_duel,
 		test_shop,
 		test_ai_json_ok,
 		test_ai_json_bad,
@@ -646,6 +647,31 @@ func test_tower_rewards() -> void:
 	check(Tower.foe_hp(1) < Tower.foe_hp(5), "높은 층 적은 더 질기다")
 	var back: SaveState = SaveState.from_dict(JSON.parse_string(JSON.stringify(st.to_dict())))
 	check(back.floor_no == st.floor_no and back.coins == st.coins and back.best_floor == st.best_floor and back.potions == st.potions, "탑 진행 저장·불러오기")
+
+
+func test_tower_duel() -> void:
+	check(not Tower.STAGE_ON, "길·졸개는 꺼 둠")
+	# 층마다 적 검이 목록 차례로 바뀐다
+	var n: int = EnemySwords.FILES.size()
+	for f: int in range(1, n + 2):
+		var want: SwordData = EnemySwords.load_file(EnemySwords.FILES[(f - 1) % n])
+		check(EnemySwords.for_floor(f, T).name == want.name, "%d층 적 검 = 목록 %d번째" % [f, (f - 1) % n + 1])
+	check(EnemySwords.for_floor(1, T).name != EnemySwords.for_floor(2, T).name, "층이 바뀌면 적 검도 바뀐다")
+	# 층에 들어가면 바로 결투(길·졸개 없음), 층이 오를수록 세진다
+	var b1: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 7, DATE, null, null, 1)
+	var b5: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 7, DATE, null, null, 5)
+	check(b1.layout == null and b1.mobs.is_empty() and b1.pickups.is_empty(), "결투장: 길·졸개·동전 없음")
+	check(b1.foe_awake and b1.arena_w() == Battle.ARENA_W, "들어가자마자 적 검객이 깨어 있음")
+	check(b1.foe.sword.name == EnemySwords.for_floor(1, T).name and b5.foe.sword.name == EnemySwords.for_floor(5, T).name, "층의 적 검을 쥔다")
+	check(b1.foe.max_hp == Tower.foe_hp(1) and b5.foe.max_hp == Tower.foe_hp(5) and b5.foe.max_hp > b1.foe.max_hp, "높은 층 적이 더 질기다")
+	check(b1.ai.level == 1 and b5.ai.level == 5, "높은 층 적이 더 날래다")
+	check(Tower.foe_hp(1) <= Battle.MAX_HP, "1층 적은 나보다 세지 않다")
+	# 몇 초 싸워도 졸개·문 일이 없다
+	var kinds: Dictionary = {}
+	for t: int in 600:
+		for e: Dictionary in b1.step({"move": 1.0, "slash": t % 20 == 0}):
+			kinds[String(e["kind"])] = true
+	check(not kinds.has("gate") and not kinds.has("mob_dead") and not kinds.has("coin"), "결투에 길 일 없음 %s" % str(kinds.keys()))
 
 
 func test_shop() -> void:

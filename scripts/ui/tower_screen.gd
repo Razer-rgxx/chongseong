@@ -1,6 +1,6 @@
 extends Control
 ## 검의 탑(세로 화면): 위에 가진 것 줄, 아래에 탭 줄(상점 · 가방 · 전투 · 검 · 설정). 탭을 누르면 가운데 화면이 바뀐다.
-## 한 판 = 한 층(길을 지나 문 너머 적 검객과 결투). 보상·상점 규칙은 Tower·Shop(scripts/core)에 있다.
+## 한 판 = 한 층(결투장에서 그 층 적 검객과 결투). 보상·상점 규칙은 Tower·Shop(scripts/core)에 있다.
 
 const BATTLE_SCENE: String = "res://scenes/battle.tscn"
 const FORGE_SCENE: String = "res://scenes/forge.tscn"
@@ -229,7 +229,7 @@ func _battle_page() -> Control:
 	_go_btn.custom_minimum_size = Vector2(0, 96)
 	_go_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(BATTLE_SCENE))
 	body.add_child(_go_btn)
-	body.add_child(UiTheme.label("길의 구덩이를 넘고 졸개를 베며 문까지 간다. 문이 닫히면 그 층의 검객과 결투. 이기면 다음 층, 동전, 변경권 조각.", 22, UiTheme.DIM))
+	body.add_child(UiTheme.label("층에 들어가면 그 층의 검객과 바로 결투. 층마다 상대 검이 바뀌고 조금씩 세진다. 이기면 다음 층, 동전, 변경권 조각.", 22, UiTheme.DIM))
 	return parts[0]
 
 
@@ -462,7 +462,7 @@ func _refresh_bag() -> void:
 		["potion", "회복약", "%d / %d" % [st.potions, Shop.MAX_POTIONS], "한 층에 %d번까지. 약 단추(P)로 마신다." % Tower.POTIONS_PER_RUN],
 		["ticket", "새김 변경권", str(st.tickets), "\"검\" 탭에서 검을 다시 새길 때 하나 쓴다."],
 		["shard", "변경권 조각", "%d / %d" % [st.shards, Tower.SHARDS_PER_TICKET], "층을 깰 때마다 하나. %d개면 변경권 하나." % Tower.SHARDS_PER_TICKET],
-		["coins", "동전", str(st.coins), "졸개와 길에서 줍고, 층을 깨면 더 받는다. 상점에서 쓴다."],
+		["coins", "동전", str(st.coins), "층을 깨면 받는다. 상점에서 쓴다."],
 	]
 	for r: Array in rows:
 		var p: PanelContainer = PanelContainer.new()

@@ -1,6 +1,7 @@
 extends Control
 ## 탑 한 층 화면: 실시간 2D 횡스크롤(가로 화면). 규칙은 Battle(scripts/core)이 고정 틱으로 하고, 여기는 입력을 모아 넘기고 그리기만 한다.
-## 왼쪽에서 출발해 구덩이·발판·졸개가 있는 길을 지나, 문 너머 결투장에서 적 검객과 맞붙는다. 싸움 중에는 AI를 부르지 않는다.
+## 층에 들어가면 먼저 상대 검 소개(이름·새긴 글·기술 3개), 누르면 결투장에서 그 층 적 검객과 바로 맞붙는다. 싸움 중에는 AI를 부르지 않는다.
+## (길·졸개는 Tower.STAGE_ON으로 꺼 둠: 켜면 구덩이·발판·졸개가 있는 길을 지나 문 너머에서 결투.)
 ## 배경은 pixelcore로 구운 두 장(뒤 벽 시차 + 싸움 면, 좌우가 이어져 길게 깐다), 길 조각·졸개도 pixelcore.
 
 const TOWER_SCENE: String = "res://scenes/tower.tscn"
@@ -41,6 +42,8 @@ var _end_box: PanelContainer
 var _end_label: Label
 var _end_detail: Label
 var _again: Button
+## 결투 전 상대 검 소개(보이는 동안 싸움이 멈춘다).
+var _intro: PanelContainer
 var _cam_x: float = 0.0
 var _shake: float = 0.0
 var _shake_amp: float = 4.0
@@ -80,13 +83,61 @@ func _ready() -> void:
 		Game.state.set_sword(DefaultSword.make(Game.table))
 	_sword = Game.state.sword
 	var seed: int = Game.next_seed()
-	battle = Battle.new(_sword, Game.state, seed, Game.today(), null, StageLayout.make(Game.state.floor_no, seed))
+	var floor_no: int = Game.state.floor_no
+	var layout: StageLayout = StageLayout.make(floor_no, seed) if Tower.STAGE_ON else null
+	battle = Battle.new(_sword, Game.state, seed, Game.today(), EnemySwords.for_floor(floor_no, Game.table), layout, floor_no)
 	Game.save()
 	_build()
-	_cam_x = 0.0
+	_cam_x = _camera_target(size.x / WORLD_SCALE) if battle.foe_awake else 0.0
+	if battle.layout == null:
+		_show_intro()
+	else:
+		_begin()
+
+
+## 싸움 시작 알림(층, 지난 판에서 이어진 기절).
+func _begin() -> void:
 	_popup_at(_me_view, "%d층" % Game.state.floor_no, UiTheme.ACCENT, 2.2)
 	if battle.start_stun_sec > 0.0:
 		_popup_at(_me_view, "지난 판의 대가: %s초 기절" % String.num(battle.start_stun_sec, 1).trim_suffix(".0"), UiTheme.ACCENT, 2.5)
+
+
+## 결투 전 소개: 상대 검 그림·이름·새긴 글·기술 3개(효과만 짧게). "결투 시작"을 누르면 닫히고 싸움이 돈다.
+func _show_intro() -> void:
+	var foe_sw: SwordData = battle.foe.sword
+	_intro = PanelContainer.new()
+	_intro.set_anchors_preset(Control.PRESET_CENTER)
+	_intro.custom_minimum_size = Vector2(760, 0)
+	_intro.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_intro.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(_intro)
+	move_child(_intro, _rotate.get_index())
+	var col: VBoxContainer = VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	_intro.add_child(col)
+	col.add_child(UiTheme.label("%d층 — 적 검객 · 체력 %d" % [Game.state.floor_no, battle.foe.max_hp], 22, UiTheme.DIM, false))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	col.add_child(row)
+	var card: SwordCard = SwordCard.new()
+	card.setup(foe_sw.design, foe_sw.engrave, 2)
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(card)
+	var info: VBoxContainer = VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 8)
+	row.add_child(info)
+	info.add_child(UiTheme.label(foe_sw.name, 44, UiTheme.BAD, false))
+	info.add_child(UiTheme.label("새긴 글: " + ("「%s」" % foe_sw.engrave if foe_sw.engrave != "" else "없음"), 22, UiTheme.ACCENT))
+	for sk: SwordData.Skill in foe_sw.skills:
+		info.add_child(UiTheme.label("· %s — %s" % [sk.name, RuleWords.describe_list(sk.effects, false)], 22, UiTheme.TEXT))
+	var go: Button = UiTheme.button("결투 시작", 33)
+	go.pressed.connect(func() -> void:
+		_intro.queue_free()
+		_intro = null
+		_controls.take_input()
+		_begin())
+	col.add_child(go)
 
 
 func _tex(path: String) -> Texture2D:
@@ -250,7 +301,7 @@ func _bar_column(parent: Control, title: String, color: Color, max_hp: int) -> V
 
 func _physics_process(_delta: float) -> void:
 	_rotate.visible = size.x < size.y
-	if battle == null or battle.over or _rotate.visible:
+	if battle == null or battle.over or _rotate.visible or _intro != null:
 		return
 	if _hitstop > 0:
 		_hitstop -= 1

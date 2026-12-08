@@ -8,6 +8,13 @@ const THINK_TICKS: int = 10
 const SLASH_WAIT: int = 30
 const SKILL_CHANCE: float = 0.3
 const SLASH_CHANCE: float = 0.25
+## 층마다 조금씩: 기술·베기를 더 자주, 더 빨리 판단(MAX_LEVEL에서 멈춤).
+const LEVEL_SKILL: float = 0.02
+const LEVEL_SLASH: float = 0.02
+const MAX_LEVEL: int = 10
+
+## 층(1부터). Battle이 정한다.
+var level: int = 1
 
 var intent: String = "approach"
 var think_t: int = 0
@@ -25,7 +32,7 @@ func think(b: Battle, rng: RandomNumberGenerator) -> Dictionary:
 	slash_wait = maxi(0, slash_wait - 1)
 	think_t -= 1
 	if think_t <= 0:
-		think_t = THINK_TICKS + rng.randi_range(0, 8)
+		think_t = THINK_TICKS + rng.randi_range(0, maxi(2, 8 - _lv() / 2))
 		if dist > f.reach() + 40.0:
 			intent = "approach"
 		elif dist < f.reach() * 0.5:
@@ -37,12 +44,12 @@ func think(b: Battle, rng: RandomNumberGenerator) -> Dictionary:
 			for i: int in f.cd.size():
 				if f.cd[i] == 0:
 					ready.append(i)
-			if not ready.is_empty() and rng.randf() < SKILL_CHANCE:
+			if not ready.is_empty() and rng.randf() < SKILL_CHANCE + LEVEL_SKILL * _lv():
 				return {"face": dir, "skill": ready[rng.randi_range(0, ready.size() - 1)]}
 	if f.busy() or f.locked():
 		return {}
 	var inp: Dictionary = {"face": dir, "move": 0.0}
-	if dist <= f.reach() + 4.0 and slash_wait == 0 and f.can_attack() and rng.randf() < SLASH_CHANCE:
+	if dist <= f.reach() + 4.0 and slash_wait == 0 and f.can_attack() and rng.randf() < SLASH_CHANCE + LEVEL_SLASH * _lv():
 		slash_wait = SLASH_WAIT
 		inp["slash"] = true
 		return inp
@@ -52,3 +59,8 @@ func think(b: Battle, rng: RandomNumberGenerator) -> Dictionary:
 		"retreat":
 			inp["move"] = -float(dir)
 	return inp
+
+
+## 1층 = 0, 그 위로 한 층마다 1(최대 MAX_LEVEL - 1).
+func _lv() -> int:
+	return clampi(level, 1, MAX_LEVEL) - 1

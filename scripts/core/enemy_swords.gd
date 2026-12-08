@@ -1,7 +1,7 @@
 class_name EnemySwords
 extends RefCounted
 ## 적이 쥐는 검: 다른 플레이어가 만든 검 JSON(SwordData.to_dict 모양). 지금은 개발자가 미리 만든 것.
-## 나중에는 서버에서 받는다. 판마다 시드로 하나를 고른다.
+## 나중에는 서버에서 받는다. 탑에서는 층마다 목록 차례로(for_floor), 테스트는 시드로(pick).
 
 const FILES: PackedStringArray = [
 	"res://data/enemy_swords/ash_knight.json",
@@ -22,9 +22,17 @@ static func load_file(path: String) -> SwordData:
 	return s
 
 
+## 이 층의 적 검: 목록 차례로(1층 = 첫 검), 끝나면 처음부터 다시(세기는 Tower.foe_hp·EnemyAi.level이 올린다).
+static func for_floor(p_floor: int, t: WeightTable) -> SwordData:
+	return _load_or_default(FILES[posmod(maxi(1, p_floor) - 1, FILES.size())], t)
+
+
 ## 시드로 하나 고른다. 파일이 없거나 깨졌으면 기본 검.
 static func pick(p_seed: int, t: WeightTable) -> SwordData:
-	var path: String = FILES[posmod(p_seed, FILES.size())]
+	return _load_or_default(FILES[posmod(p_seed, FILES.size())], t)
+
+
+static func _load_or_default(path: String, t: WeightTable) -> SwordData:
 	var s: SwordData = load_file(path)
 	if s == null:
 		s = DefaultSword.make(t)
