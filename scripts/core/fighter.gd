@@ -1,0 +1,104 @@
+class_name Fighter
+extends RefCounted
+## 싸움판 위의 검객 하나(나 또는 적). 모든 시간은 틱(1/60초) 정수, 자리는 월드 칸.
+## 움직임·판정은 Battle이 고정 틱으로 돌린다. 여기는 상태와 작은 규칙만.
+
+const BODY_HALF: float = 8.0
+const BODY_H: float = 44.0
+const WALK: float = 2.0
+const JUMP_V: float = -6.2
+const GRAVITY: float = 0.36
+const ROLL_TICKS: int = 24
+const ROLL_IFRAMES: int = 16
+const ROLL_SPEED: float = 4.2
+const ROLL_COOLDOWN: int = 36
+## 기본 베기: 휘두르기 시작 → 맞는 구간 → 끝.
+const SLASH_TICKS: int = 20
+const SLASH_HIT_FROM: int = 5
+const SLASH_HIT_TO: int = 10
+const SLASH_DMG: int = 1
+const HURT_TICKS: int = 14
+const HURT_IFRAMES: int = 22
+const CAST_RECOVER: int = 16
+
+var name: String = ""
+var sword: SwordData
+var x: float = 0.0
+var y: float = 0.0
+var vx: float = 0.0
+var vy: float = 0.0
+var face: int = 1
+var hp: int = 20
+var max_hp: int = 20
+
+## idle, walk, jump, roll, slash, windup, cast, hurt, stun, dead
+var state: String = "idle"
+var state_t: int = 0
+var iframe_t: int = 0
+var roll_cd: int = 0
+var stun_t: int = 0
+var no_attack_t: int = 0
+var shield_t: int = 0
+var cd: Array[int] = [0, 0, 0]
+var skill: int = -1
+var windup_ticks: int = 0
+var slash_hit: bool = false
+var skill_hit: bool = false
+
+
+func _init(p_name: String, p_sword: SwordData, p_x: float, p_face: int, p_hp: int) -> void:
+	name = p_name
+	sword = p_sword
+	x = p_x
+	face = p_face
+	hp = p_hp
+	max_hp = p_hp
+
+
+## 칼이 닿는 거리(검 길이에 따라).
+func reach() -> float:
+	var l: int = int(sword.design.get("length", 3)) if sword else 3
+	return 26.0 + l * 6.0
+
+
+func on_ground() -> bool:
+	return y >= 0.0
+
+
+func alive() -> bool:
+	return hp > 0
+
+
+## 몸이 묶였나(기절·맞아 비틀거림·죽음).
+func locked() -> bool:
+	return stun_t > 0 or state == "hurt" or state == "dead"
+
+
+## 다른 동작 중인가(구르기·베기·기술).
+func busy() -> bool:
+	return state in ["roll", "slash", "windup", "cast"]
+
+
+func can_attack() -> bool:
+	return not locked() and not busy() and no_attack_t <= 0
+
+
+func invulnerable() -> bool:
+	return iframe_t > 0
+
+
+func set_state(s: String) -> void:
+	if state != s:
+		state = s
+		state_t = 0
+
+
+## 그림용: 지금 동작 이름과 그 동작 안의 틱.
+func anim() -> Array:
+	if state == "idle" and stun_t > 0:
+		return ["stun", state_t]
+	return [state, state_t]
+
+
+func to_dict() -> Dictionary:
+	return {"x": snappedf(x, 0.01), "y": snappedf(y, 0.01), "hp": hp, "s": state, "t": state_t, "stun": stun_t, "cd": cd.duplicate()}

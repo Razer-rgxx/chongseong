@@ -1,0 +1,150 @@
+{
+	"desc": "불탄 성에서 끝까지 서 있던 검.",
+	"design": {
+		"aura": 1,
+		"blade": 1,
+		"curve": 0,
+		"fuller": 3,
+		"glow_hue": 29,
+		"grip": 1,
+		"guard": 5,
+		"hilt_mat": 2,
+		"length": 5,
+		"mat": 2,
+		"ornament": 2,
+		"tip": 1,
+		"width": 4
+	},
+	"engrave": "불탄 성의 마지막 기사",
+	"from_ai": true,
+	"fx_hue": 20,
+	"fx_kind": "burst",
+	"name": "잿빛 기사의 대검",
+	"skills": [
+		{
+			"cost_names": [
+				"팔이 무거움",
+				"숨이 참",
+				"불똥"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 5,
+						"w": "daily_limit"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 5,
+						"w": "daily_limit"
+					}
+				]
+			],
+			"effects": [
+				{
+					"n": 5,
+					"w": "enemy_hp"
+				}
+			],
+			"name": "재의 일격",
+			"text": "재를 뿌리며 내려친다."
+		},
+		{
+			"cost_names": [
+				"갑옷이 무거움",
+				"열기",
+				"화상"
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [
+				{
+					"n": 2,
+					"w": "shield"
+				}
+			],
+			"name": "불씨 갑옷",
+			"text": "불씨가 몸을 감싼다."
+		},
+		{
+			"cost_names": [
+				"어지러움",
+				"검이 달아오름",
+				"그을음"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 5,
+						"w": "daily_limit"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [
+				{
+					"n": 3,
+					"w": "enemy_hp"
+				},
+				{
+					"n": 1,
+					"w": "enemy_skip"
+				}
+			],
+			"name": "잿불 회오리",
+			"text": "잿불이 돌며 휩쓴다."
+		}
+	]
+}

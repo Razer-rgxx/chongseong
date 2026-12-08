@@ -1,0 +1,150 @@
+{
+	"desc": "휘두를 때마다 낮은 노래가 난다.",
+	"design": {
+		"aura": 4,
+		"blade": 8,
+		"curve": -1,
+		"fuller": 4,
+		"glow_hue": 276,
+		"grip": 5,
+		"guard": 4,
+		"hilt_mat": 3,
+		"length": 2,
+		"mat": 3,
+		"ornament": 5,
+		"tip": 2,
+		"width": 3
+	},
+	"engrave": "죽은 성가대의 지휘봉",
+	"from_ai": true,
+	"fx_hue": 280,
+	"fx_kind": "swirl",
+	"name": "뼈 성가대의 검",
+	"skills": [
+		{
+			"cost_names": [
+				"마디가 풀림",
+				"뼈가 시림",
+				"노래가 끊김"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [
+				{
+					"n": 3,
+					"w": "enemy_hp"
+				}
+			],
+			"name": "뼈 가르기",
+			"text": "마디마다 칼날이 선다."
+		},
+		{
+			"cost_names": [
+				"목이 쉼",
+				"박자를 놓침",
+				"대가의 노래"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 5,
+						"w": "daily_limit"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [
+				{
+					"n": 2,
+					"w": "shield"
+				},
+				{
+					"n": 1,
+					"w": "self_hp"
+				}
+			],
+			"name": "합창",
+			"text": "망자들이 함께 막아선다."
+		},
+		{
+			"cost_names": [
+				"숨이 다함",
+				"뼈가 금 감",
+				"목소리를 잃음"
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					},
+					{
+						"n": 5,
+						"w": "daily_limit"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 5,
+						"w": "daily_limit"
+					}
+				]
+			],
+			"effects": [
+				{
+					"n": 7,
+					"w": "enemy_hp"
+				}
+			],
+			"name": "마지막 음",
+			"text": "길게 끄는 음이 뼈를 울린다."
+		}
+	]
+}

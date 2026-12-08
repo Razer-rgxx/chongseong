@@ -9,7 +9,7 @@ const MAX_CRACK: int = 5
 var sword: SwordData = null
 ## 새김 변경권. 처음 1개(무료)로 시작해 쓰면 0.
 var tickets: int = 1
-## 다음 판 시작에 못 움직이는 턴.
+## 다음 판 시작 기절(낱말 숫자 n, 초는 RuleWords.seconds("next_fight_stun", n)).
 var pending_stun: int = 0
 ## 기술마다 금 때문에 줄어든 세기.
 var crack: Array[int] = [0, 0, 0]

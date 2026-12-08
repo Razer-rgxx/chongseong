@@ -8,6 +8,17 @@ const COSTS: PackedStringArray = ["no_attack", "stun", "self_hp", "next_fight_st
 ## 판 밖에 걸리는 대가. 판을 끝내는 효과(win_now)는 이것만 받는다.
 const OUT_OF_FIGHT: PackedStringArray = ["next_fight_stun", "daily_limit", "sword_crack"]
 const FX_KINDS: PackedStringArray = ["slash", "burst", "beam", "rain", "swirl"]
+## 실시간 싸움: 숫자 n을 초로 바꾸는 배수(낱말 n × 배수 = 초).
+const SECONDS: Dictionary = {"shield": 2.0, "enemy_skip": 1.5, "no_attack": 2.0, "stun": 1.0, "next_fight_stun": 1.0}
+
+
+## 시간 낱말의 초. 시간 낱말이 아니면 0.
+static func seconds(word: String, n: int) -> float:
+	return float(SECONDS.get(word, 0.0)) * n
+
+
+static func _sec(word: String, n: int) -> String:
+	return "%s초" % String.num(seconds(word, n), 1).trim_suffix(".0")
 
 
 static func _word_and_n(raw: Variant) -> Array:
@@ -62,9 +73,9 @@ static func describe_effect(e: Dictionary) -> String:
 		"self_hp":
 			return ("내 체력 +%d" % n) if n > 0 else ("내 체력 %d" % n)
 		"shield":
-			return "%d턴 막기" % n
+			return "%s 막기" % _sec("shield", n)
 		"enemy_skip":
-			return "적 %d턴 쉼" % n
+			return "적 %s 멈춤" % _sec("enemy_skip", n)
 		"win_now":
 			return "즉시 승리"
 	return "?"
@@ -74,13 +85,13 @@ static func describe_cost(c: Dictionary) -> String:
 	var n: int = int(c.get("n", 1))
 	match String(c.get("w", "")):
 		"no_attack":
-			return "%d턴 공격 못 함" % n
+			return "%s 동안 베기·기술 금지" % _sec("no_attack", n)
 		"stun":
-			return "%d턴 못 움직임" % n
+			return "%s 기절" % _sec("stun", n)
 		"self_hp":
 			return "내 체력 -%d" % n
 		"next_fight_stun":
-			return "다음 판 %d턴 못 움직임" % n
+			return "다음 판 시작 %s 기절" % _sec("next_fight_stun", n)
 		"daily_limit":
 			return "이 기술 하루 %d번" % n
 		"sword_crack":

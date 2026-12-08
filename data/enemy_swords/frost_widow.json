@@ -1,0 +1,154 @@
+{
+	"desc": "호수 밑에서 건져 올린 차가운 도.",
+	"design": {
+		"aura": 3,
+		"blade": 2,
+		"curve": 2,
+		"fuller": 1,
+		"glow_hue": 210,
+		"grip": 2,
+		"guard": 2,
+		"hilt_mat": 0,
+		"length": 4,
+		"mat": 4,
+		"ornament": 4,
+		"tip": 4,
+		"width": 1
+	},
+	"engrave": "얼어붙은 호수의 과부",
+	"from_ai": true,
+	"fx_hue": 195,
+	"fx_kind": "rain",
+	"name": "서리 과부의 도",
+	"skills": [
+		{
+			"cost_names": [
+				"손이 곱음",
+				"동상",
+				"얼어붙음"
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [
+				{
+					"n": 4,
+					"w": "enemy_hp"
+				}
+			],
+			"name": "서리 찌르기",
+			"text": "얼음 끝이 파고든다."
+		},
+		{
+			"cost_names": [
+				"숨이 막힘",
+				"검이 얼어붙음",
+				"냉기"
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 5,
+						"w": "daily_limit"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 5,
+						"w": "daily_limit"
+					}
+				]
+			],
+			"effects": [
+				{
+					"n": 2,
+					"w": "enemy_skip"
+				}
+			],
+			"name": "얼음 숨",
+			"text": "숨결이 상대를 얼린다."
+		},
+		{
+			"cost_names": [
+				"깊은 잠",
+				"몸이 굳음",
+				"덜 깸"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "next_fight_stun"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [
+				{
+					"n": 3,
+					"w": "self_hp"
+				}
+			],
+			"name": "겨울잠",
+			"text": "얼음 속에서 상처를 아문다."
+		}
+	]
+}

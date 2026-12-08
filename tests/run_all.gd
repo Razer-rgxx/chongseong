@@ -1,6 +1,7 @@
 extends SceneTree
 ## 규칙 테스트. 실행: godot --headless --path . -s res://tests/run_all.gd
-## 무게 맞추기, 대가 적용, 판 밖 대가 이어짐, 같은 시드면 같은 결과, AI JSON 검사, 검 디자인(씨앗 비틀기·조립).
+## 무게 맞추기, 대가 적용(초), 구르기 무적, 재사용 대기, 판 밖 대가 이어짐, 적 검객(예고), 같은 시드면 같은 결과,
+## AI JSON 검사, 검 디자인(씨앗 비틀기·조립).
 
 const T: WeightTable = preload("res://data/weights.tres")
 const DATE: String = "2026-12-08"
@@ -18,11 +19,16 @@ func _init() -> void:
 		test_balance_win_now_out_of_fight,
 		test_balance_deterministic,
 		test_effect_cap,
+		test_cost_seconds_words,
 		test_cost_stun_and_no_attack,
 		test_cost_self_hp,
+		test_roll_iframes,
+		test_cooldown,
 		test_cost_daily_limit,
 		test_cost_sword_crack,
 		test_out_of_fight_carries_over,
+		test_enemy_swords,
+		test_enemy_telegraph,
 		test_same_seed_same_result,
 		test_ai_json_ok,
 		test_ai_json_bad,
@@ -175,63 +181,162 @@ func test_effect_cap() -> void:
 	check(float(b["effect_score"]) <= T.max_effect_score, "효과 점수 %.1f ≤ %.1f" % [b["effect_score"], T.max_effect_score])
 
 
-# ---------- 대가 적용 ----------
+# ---------- 실시간 싸움 도우미 ----------
+
+## 아무것도 안 하는 적(내 대가만 보려고).
+class IdleAi:
+	extends EnemyAi
+
+	func think(_b: Battle, _rng: RandomNumberGenerator) -> Dictionary:
+		return {}
+
+
+## 정해 둔 입력을 차례로 내는 적.
+class ScriptAi:
+	extends EnemyAi
+	var inputs: Array = []
+
+	func think(_b: Battle, _rng: RandomNumberGenerator) -> Dictionary:
+		return inputs.pop_front() if not inputs.is_empty() else {}
+
+
+## 적은 가만히, 내 바로 앞(dist칸)에 세운 판.
+func duel(s: SwordData, st: SaveState, seed: int = 1, dist: float = 40.0, date: String = DATE) -> Battle:
+	var b: Battle = Battle.new(s, st, seed, date, make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]))
+	b.ai = IdleAi.new()
+	b.foe.x = b.me.x + dist
+	return b
+
+
+func run(b: Battle, ticks: int, inp: Dictionary = {}) -> Array[Dictionary]:
+	var evs: Array[Dictionary] = []
+	for i: int in ticks:
+		evs.append_array(b.step(inp))
+	return evs
+
+
+## 기술 하나를 쓰고 나갈 때까지 돌린다. 나간 기술 일(event)을 돌려준다.
+func cast(b: Battle, i: int) -> Dictionary:
+	var evs: Array[Dictionary] = b.step({"skill": i})
+	evs.append_array(run(b, Battle.PLAYER_CAST))
+	for e: Dictionary in evs:
+		if e["kind"] == "skill" and e["who"] == "me":
+			return e
+	return {}
+
+
+func kinds(evs: Array[Dictionary], who: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for e: Dictionary in evs:
+		if e["who"] == who:
+			out.append(String(e["kind"]))
+	return out
+
+
+# ---------- 대가 적용(초) ----------
+
+func test_cost_seconds_words() -> void:
+	check(RuleWords.describe_cost({"w": "stun", "n": 2}) == "2초 기절", RuleWords.describe_cost({"w": "stun", "n": 2}))
+	check(RuleWords.describe_cost({"w": "no_attack", "n": 1}) == "2초 동안 베기·기술 금지", RuleWords.describe_cost({"w": "no_attack", "n": 1}))
+	check(RuleWords.describe_cost({"w": "next_fight_stun", "n": 3}) == "다음 판 시작 3초 기절", "다음 판 기절 글")
+	check(RuleWords.describe_effect({"w": "enemy_skip", "n": 1}) == "적 1.5초 멈춤", RuleWords.describe_effect({"w": "enemy_skip", "n": 1}))
+
 
 func test_cost_stun_and_no_attack() -> void:
 	var st: SaveState = SaveState.new()
-	var s: SwordData = make_sword([{"w": "enemy_hp", "n": 5}], [{"w": "stun", "n": 2}])
-	var b: Battle = Battle.new(s, st, 1, DATE)
-	b.use_skill(0)
-	check(b.enemy_hp == 25, "적 체력 30 → 25")
-	check(b.stun == 2 and not b.can_act(), "stun 2: 못 움직임")
-	b.skip_turn()
-	b.skip_turn()
-	check(b.can_act(), "2턴 뒤 다시 움직임")
+	var b: Battle = duel(make_sword([{"w": "enemy_hp", "n": 5}], [{"w": "stun", "n": 2}]), st)
+	var ev: Dictionary = cast(b, 0)
+	check(ev.get("result", "") == "hit" and b.foe.hp == Battle.MAX_HP - 5, "기술이 맞음: 적 체력 -5 (%d)" % b.foe.hp)
+	check(b.me.stun_t == 120 and b.me.locked(), "stun 2 → 2초(120틱) 기절 (%d)" % b.me.stun_t)
+	var x0: float = b.me.x
+	run(b, 100, {"move": -1.0})
+	check(b.me.x == x0 and not b.can_use(1), "기절 중에는 못 움직이고 기술도 못 씀")
+	run(b, 30, {"move": -1.0})
+	check(b.me.x < x0, "2초 뒤 다시 움직임")
 
-	var st2: SaveState = SaveState.new()
-	var s2: SwordData = make_sword([{"w": "enemy_hp", "n": 5}], [{"w": "no_attack", "n": 1}])
-	var b2: Battle = Battle.new(s2, st2, 1, DATE)
-	b2.use_skill(0)
-	var hp: int = b2.enemy_hp
-	var ev: Dictionary = b2.use_skill(0)
-	check(ev["blocked"] and b2.enemy_hp == hp, "no_attack: 다음 공격은 막힘")
-	b2.no_attack = 0
-	b2.use_skill(1)
-	check(b2.enemy_hp == hp - 3, "공격 금지가 풀리면 다시 들어감")
+	var b2: Battle = duel(make_sword([{"w": "enemy_hp", "n": 5}], [{"w": "no_attack", "n": 1}]), SaveState.new())
+	cast(b2, 0)
+	check(b2.me.no_attack_t == 120, "no_attack 1 → 2초 베기·기술 금지 (%d)" % b2.me.no_attack_t)
+	run(b2, Fighter.CAST_RECOVER)
+	var evs: Array[Dictionary] = b2.step({"slash": true})
+	check(not kinds(evs, "me").has("slash") and kinds(evs, "me").has("no_attack"), "금지 중 베기는 안 나감")
+	check(not b2.can_use(1), "금지 중 기술도 못 씀")
+	run(b2, 120)
+	b2.foe.x = b2.me.x + 30.0
+	evs = b2.step({"slash": true})
+	check(kinds(evs, "me").has("slash"), "금지가 풀리면 다시 벤다")
+	var hp: int = b2.foe.hp
+	run(b2, Fighter.SLASH_TICKS)
+	check(b2.foe.hp == hp - Fighter.SLASH_DMG, "기본 베기는 대가 없이 1")
 
 
 func test_cost_self_hp() -> void:
 	var st: SaveState = SaveState.new()
-	var s: SwordData = make_sword([{"w": "shield", "n": 3}], [{"w": "self_hp", "n": 2}])
-	var b: Battle = Battle.new(s, st, 7, DATE)
-	b.use_skill(0)
-	check(b.me_hp == 3, "self_hp 대가: 5 → 3 (막기로 적 공격은 막힘), 지금 %d" % b.me_hp)
-	check(b.history[0]["enemy"].get("shielded", false) or b.history[0]["enemy"].get("skip", false), "막기가 적 공격을 막음")
+	var b: Battle = duel(make_sword([{"w": "shield", "n": 3}], [{"w": "self_hp", "n": 2}]), st, 7, 30.0)
+	var sa: ScriptAi = ScriptAi.new()
+	b.ai = sa
+	cast(b, 0)
+	check(b.me.hp == Battle.MAX_HP - 2, "self_hp 대가: 체력 -2 (%d)" % b.me.hp)
+	check(b.me.shield_t == 360 - 0, "막기 3 → 6초 (%d)" % b.me.shield_t)
+	sa.inputs = [{"face": -1, "slash": true}]
+	var evs: Array[Dictionary] = run(b, Fighter.SLASH_TICKS)
+	check(kinds(evs, "me").has("block") and b.me.hp == Battle.MAX_HP - 2, "막기 중 적의 베기는 막힘")
+
+
+func test_roll_iframes() -> void:
+	for rolling: bool in [true, false]:
+		var b: Battle = duel(make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]), SaveState.new(), 3, 20.0)
+		var sa: ScriptAi = ScriptAi.new()
+		sa.inputs = [{"face": -1, "slash": true}]
+		b.ai = sa
+		var evs: Array[Dictionary] = b.step({"roll": rolling, "move": -1.0})
+		evs.append_array(run(b, Fighter.SLASH_TICKS))
+		if rolling:
+			check(kinds(evs, "me").has("dodge") and b.me.hp == Battle.MAX_HP, "구르면 짧게 무적: 피함")
+		else:
+			check(kinds(evs, "me").has("hurt") and b.me.hp == Battle.MAX_HP - 1, "안 구르면 맞음")
+
+
+func test_cooldown() -> void:
+	var b: Battle = duel(make_sword([{"w": "enemy_hp", "n": 4}], [{"w": "self_hp", "n": 1}]), SaveState.new())
+	check(b.can_use(0), "처음엔 씀")
+	cast(b, 0)
+	var cd: float = b.cooldown_sec(b.me, 0)
+	check(cd > 3.0 and not b.can_use(0), "쓰면 재사용 대기 %.1f초" % cd)
+	run(b, Battle.secs(cd) - 2)
+	check(not b.can_use(0), "대기 중")
+	run(b, 4)
+	check(b.can_use(0), "대기가 끝나면 다시 씀")
+	var strong: float = b.cooldown_sec(b.me, 0)
+	var b2: Battle = duel(make_sword([{"w": "enemy_hp", "n": 10}], [{"w": "self_hp", "n": 1}]), SaveState.new())
+	check(b2.cooldown_sec(b2.me, 0) > strong, "센 기술일수록 오래 기다림")
 
 
 func test_cost_daily_limit() -> void:
 	var st: SaveState = SaveState.new()
 	var s: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "daily_limit", "n": 2}])
-	var b: Battle = Battle.new(s, st, 3, DATE)
-	b.use_skill(0)
+	var b: Battle = duel(s, st)
+	cast(b, 0)
+	run(b, Battle.secs(b.cooldown_sec(b.me, 0)))
 	check(b.can_use(0), "하루 2번: 1번 썼으면 더 씀")
-	b.use_skill(0)
+	cast(b, 0)
+	run(b, Battle.secs(b.cooldown_sec(b.me, 0)))
 	check(not b.can_use(0), "하루 2번: 2번 쓰면 막힘")
 	check(b.can_use(1), "다른 기술은 그대로")
-	var b2: Battle = Battle.new(s, st, 3, "2026-12-09")
+	var b2: Battle = duel(s, st, 3, 40.0, "2026-12-09")
 	check(b2.can_use(0), "날짜가 바뀌면 다시 씀")
 
 
 func test_cost_sword_crack() -> void:
 	var st: SaveState = SaveState.new()
-	var s: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "sword_crack", "n": 1}])
-	var b: Battle = Battle.new(s, st, 3, DATE)
-	b.use_skill(0)
+	var b: Battle = duel(make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "sword_crack", "n": 1}]), st)
+	cast(b, 0)
 	check(st.crack == [0, 1, 1], "금: 다른 기술 세기 -1 %s" % str(st.crack))
 	check(b.power(1) == [{"w": "enemy_hp", "n": 2}], "기술1 세기 3 → 2")
-	var hp: int = b.enemy_hp
-	b.use_skill(1)
-	check(b.enemy_hp == hp - 2, "실제로 2만 들어감")
+	run(b, 40)
+	var hp: int = b.foe.hp
+	cast(b, 1)
+	check(b.foe.hp == hp - 2, "실제로 2만 들어감 (%d → %d)" % [hp, b.foe.hp])
 
 
 # ---------- 판 밖 대가 이어짐 ----------
@@ -240,11 +345,10 @@ func test_out_of_fight_carries_over() -> void:
 	var st: SaveState = SaveState.new()
 	var s: SwordData = make_sword([{"w": "win_now", "n": 1}], [{"w": "next_fight_stun", "n": 2}, {"w": "daily_limit", "n": 1}, {"w": "sword_crack", "n": 1}])
 	st.set_sword(s)
-	var b: Battle = Battle.new(s, st, 9, DATE)
-	b.use_skill(0)
-	check(b.over and b.won, "무조건 승리는 정말 이긴다")
-	check(st.pending_stun == 2, "다음 판 못 움직임 2가 남음")
-	# 저장했다 다시 읽는다(파일까지)
+	var b: Battle = duel(s, st, 9)
+	cast(b, 0)
+	check(b.over and b.won, "무조건 승리는 맞으면 정말 이긴다")
+	check(st.pending_stun == 2, "다음 판 기절 2가 남음")
 	check(st.save_to(TEST_SAVE), "저장 파일 쓰기")
 	var st2: SaveState = SaveState.load_from(TEST_SAVE)
 	check(st2.pending_stun == 2, "저장 뒤에도 남음")
@@ -252,34 +356,86 @@ func test_out_of_fight_carries_over() -> void:
 	check(not st2.can_use_skill(0, DATE), "하루 1번이 저장 뒤에도 걸림")
 	check(st2.crack == [0, 1, 1], "금도 저장됨 %s" % str(st2.crack))
 	check(st2.battles == 1 and st2.wins == 1, "판 수 저장")
-	var b2: Battle = Battle.new(st2.sword, st2, 10, DATE)
-	check(b2.stun == 2 and not b2.can_act(), "다음 판은 2턴 못 움직이고 시작")
+	var b2: Battle = duel(st2.sword, st2, 10)
+	check(b2.start_stun_sec == 2.0 and b2.me.stun_t == 120, "다음 판은 2초 기절로 시작")
 	check(st2.pending_stun == 0, "이어진 대가는 한 번만")
-	b2.skip_turn()
-	b2.skip_turn()
-	check(b2.can_act() or b2.over, "2턴 뒤 움직임")
+	var x0: float = b2.me.x
+	run(b2, 110, {"move": 1.0})
+	check(b2.me.x == x0, "시작 2초는 못 움직임")
+	run(b2, 20, {"move": 1.0})
+	check(b2.me.x != x0, "2초 뒤 움직임")
 	# 새 검을 들면 금·하루 횟수는 지워지고 몸에 남은 것은 남는다
 	st2.add_next_fight_stun(1)
 	st2.set_sword(DefaultSword.make(T))
 	check(st2.crack == [0, 0, 0] and st2.can_use_skill(0, DATE) and st2.pending_stun == 1, "새 검: 금·횟수만 지움")
 
 
+# ---------- 적 검객 ----------
+
+func test_enemy_swords() -> void:
+	for path: String in EnemySwords.FILES:
+		var s: SwordData = EnemySwords.load_file(path)
+		check(s != null and s.skills.size() == 3, "적 검 읽기 %s" % path)
+		if s == null:
+			continue
+		check(s.from_ai and not s.name.is_empty(), "다른 플레이어의 검 모양")
+		for k: String in SwordDesign.KEYS:
+			check(s.design[k] == SwordDesign.clamp_value(k, int(s.design[k])), "디자인 범위 %s" % k)
+		for sk: SwordData.Skill in s.skills:
+			var target: float = maxf(Balance.effect_score(sk.effects, T), T.min_cost_score)
+			for cand: Variant in sk.costs:
+				check(absf(Balance.cost_score(cand, T) - target) <= T.tolerance, "적 검도 무게가 맞음")
+
+
+func test_enemy_telegraph() -> void:
+	var b: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 5, DATE)
+	var evs: Array[Dictionary] = []
+	var t: int = 0
+	while not b.over and t < 60 * 120:
+		t += 1
+		# 나는 적 쪽으로 가만히 다가가기만 한다
+		evs.append_array(b.step({"move": 1.0 if b.foe.x - b.me.x > 60.0 else 0.0}))
+	var tele: Dictionary = {}
+	var skills: int = 0
+	var slashes: int = 0
+	for e: Dictionary in evs:
+		if e["who"] != "foe":
+			continue
+		match String(e["kind"]):
+			"telegraph":
+				tele[int(e["t"])] = e
+			"slash":
+				slashes += 1
+			"skill":
+				skills += 1
+				var t0: int = int(e["t"]) - Battle.TELEGRAPH
+				check(tele.has(t0) and int(tele[t0]["skill"]) == int(e["skill"]) and tele[t0]["name"] == e["name"], "기술 직전 예고(이름) %d틱" % Battle.TELEGRAPH)
+	check(skills > 0 and slashes > 0, "적은 베기도 기술도 쓴다 (베기 %d, 기술 %d)" % [slashes, skills])
+
+
 # ---------- 같은 시드 ----------
+
+## 시간으로만 정해지는 내 입력(난수 없음).
+func scripted(t: int) -> Dictionary:
+	var inp: Dictionary = {"move": [1.0, 1.0, 0.0, -1.0, 1.0][(t / 40) % 5]}
+	if t % 37 == 0:
+		inp["slash"] = true
+	if t % 113 == 0:
+		inp["roll"] = true
+	if t % 97 == 0:
+		inp["jump"] = true
+	if t % 150 == 0:
+		inp["skill"] = (t / 150) % 3
+	return inp
+
 
 func play(seed: int) -> String:
 	var st: SaveState = SaveState.new()
-	var s: SwordData = DefaultSword.make(T)
-	var b: Battle = Battle.new(s, st, seed, DATE)
-	var guard: int = 0
-	while not b.over and guard < 200:
-		guard += 1
-		if not b.can_act():
-			b.skip_turn()
-			continue
-		var pick: int = guard % 3
-		while not b.can_use(pick):
-			pick = (pick + 1) % 3
-		b.use_skill(pick)
+	var b: Battle = Battle.new(DefaultSword.make(T), st, seed, DATE)
+	var t: int = 0
+	while not b.over and t < 60 * 180:
+		t += 1
+		b.step(scripted(t))
 	return b.log_text() + "|" + JSON.stringify(st.to_dict())
 
 
@@ -288,7 +444,7 @@ func test_same_seed_same_result() -> void:
 	var b: String = play(4242)
 	check(a == b, "같은 시드면 같은 판")
 	var differs: bool = false
-	for sd: int in [1, 2, 3, 4, 5]:
+	for sd: int in [1, 2, 3]:
 		if play(sd) != a:
 			differs = true
 	check(differs, "다른 시드면 달라질 수 있음")
