@@ -4,7 +4,9 @@ extends Node2D
 ## 랜덤을 쓰지 않는다: 흩어짐은 번호로 만든 해시로 낸다(같은 판이면 같은 그림).
 
 const P: float = 6.0
-const DUR: Dictionary = {"slash": 0.45, "burst": 0.6, "beam": 0.7, "rain": 0.9, "swirl": 0.8}
+const DUR: Dictionary = {"slash": 0.45, "burst": 0.6, "beam": 0.7, "rain": 0.9, "swirl": 0.8, "hit": 0.3}
+## 맞는 순간 불똥은 더 잘게(화면 4칸 = 월드 2칸).
+const Q: float = 4.0
 
 var _fx: Array[Dictionary] = []
 
@@ -38,6 +40,15 @@ func _px(p: Vector2, c: Color, s: float = 1.0) -> void:
 	draw_rect(Rect2(q, Vector2(P, P) * s), c)
 
 
+func _dot(p: Vector2, c: Color) -> void:
+	draw_rect(Rect2((p / Q).floor() * Q, Vector2(Q, Q)), c)
+
+
+## 맞는 순간: 하얀 십자 번쩍, 칼이 지나간 금, 맞은 쪽으로 튀는 불똥(from = 닿은 곳, to = 튀는 쪽).
+func hit(at: Vector2, dir: Vector2, color: Color, big: float = 1.0) -> void:
+	play("hit", color, at, at + dir.normalized(), big)
+
+
 func _line(a: Vector2, b: Vector2, c: Color, thick: int = 1) -> void:
 	var n: int = int(a.distance_to(b) / P) + 1
 	var side: Vector2 = (b - a).normalized().orthogonal()
@@ -57,6 +68,49 @@ func _draw() -> void:
 		var k: float = f["k"]
 		var id: int = f["id"]
 		match String(f["kind"]):
+			"hit":
+				var d: Vector2 = (to - from).normalized()
+				var tt: float = float(f["t"])
+				if u < 0.35:
+					var fl: float = 1.0 - u / 0.35
+					# 하얗게 터지는 알맹이(처음 몇 틀)
+					var rad: float = (5.0 + 7.0 * k) * fl
+					for yy: int in range(-int(rad / Q), int(rad / Q) + 1):
+						for xx: int in range(-int(rad / Q), int(rad / Q) + 1):
+							if absf(xx) + absf(yy) * 1.3 <= rad / Q:
+								_dot(from + Vector2(xx, yy) * Q, Color(1, 1, 1, fl))
+					# 십자 빛살(두 칸 굵기)
+					var arm: float = (16.0 + 24.0 * k) * (0.5 + 0.5 * fl)
+					for j: int in int(arm / Q) + 1:
+						var o: float = j * Q
+						var col0: Color = Color(1, 1, 1, fl) if o < arm * 0.5 else Color(core, fl)
+						for sgn: float in [-1.0, 1.0]:
+							_dot(from + Vector2(o * sgn, 0), col0)
+							_dot(from + Vector2(o * sgn, Q if o < arm * 0.4 else 0.0), col0)
+							_dot(from + Vector2(0, o * sgn * 0.55), col0)
+					for j: int in 16:
+						var a: float = TAU * j / 16.0
+						_dot(from + Vector2(cos(a), sin(a) * 0.8) * (10.0 + 46.0 * u) * k, Color(c, fl * 0.9))
+				# 칼이 지나간 금: 튀는 쪽에 비스듬히
+				if u < 0.5:
+					var side: Vector2 = d.rotated(-1.15)
+					var L: float = (22.0 + 14.0 * k) * (1.0 + u)
+					var n: int = int(L * 2.0 / Q)
+					for j: int in n + 1:
+						var p: Vector2 = from + side * lerpf(-L, L, float(j) / n)
+						_dot(p, Color(core if absf(j - n * 0.5) < n * 0.3 else c, 1.0 - u * 2.0))
+				# 불똥: 튀는 쪽으로 퍼지며 떨어진다
+				for j: int in int(10 + 8 * k):
+					var ang: float = d.angle() + (_h(id, j) - 0.5) * 2.4
+					var sp: float = (180.0 + 260.0 * _h(j, id)) * (0.7 + 0.3 * k)
+					var v: Vector2 = Vector2(cos(ang), sin(ang)) * sp
+					var p2: Vector2 = from + v * tt + Vector2(0, 700.0 * tt * tt)
+					var col: Color = Color.WHITE.lerp(c, clampf(u * 2.2, 0.0, 1.0))
+					col.a = 1.0 - u
+					_dot(p2, col)
+					_dot(p2 + Vector2(Q, 0), col)
+					_dot(p2 - v.normalized() * Q * 1.5, Color(col, col.a * 0.6))
+					_dot(p2 - v.normalized() * Q * 3.0, Color(col, col.a * 0.3))
 			"slash":
 				# 비스듬한 호가 휙 지나가고 꼬리가 사라진다.
 				var r: float = 120.0 * k

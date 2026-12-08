@@ -43,6 +43,11 @@ var _end_detail: Label
 var _again: Button
 var _cam_x: float = 0.0
 var _shake: float = 0.0
+var _shake_amp: float = 4.0
+## 손맛: 맞는 순간 싸움을 몇 틱 멈춘다(입력은 그대로 남아 멈춤이 풀리면 들어간다). 맞은 쪽은 그동안 떤다.
+var _hitstop: int = 0
+var _jitter: Node2D = null
+var _sfx: Sfx
 var _no_attack_note: int = 0
 ## 그림마다 방금 띄운 글 수(겹치지 않게 위로 쌓는다).
 var _pop_stack: Dictionary = {}
@@ -135,6 +140,8 @@ func _build() -> void:
 
 	_fx = FxLayer.new()
 	add_child(_fx)
+	_sfx = Sfx.new()
+	add_child(_sfx)
 
 	_hud = Control.new()
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -243,6 +250,10 @@ func _physics_process(_delta: float) -> void:
 	_rotate.visible = size.x < size.y
 	if battle == null or battle.over or _rotate.visible:
 		return
+	if _hitstop > 0:
+		_hitstop -= 1
+		return
+	_jitter = null
 	var evs: Array[Dictionary] = battle.step(_controls.take_input())
 	for e: Dictionary in evs:
 		_on_event(e)
@@ -265,21 +276,35 @@ func _on_event(e: Dictionary) -> void:
 			_tele.text = "「%s」" % String(e["name"])
 			_tele_left = float(Battle.TELEGRAPH) / Battle.TICK_HZ + 0.3
 			_popup_at(v, String(e["name"]), Color("ff8a5a"), 0.9)
+		"slash":
+			_sfx.play("swing", -6.0, 0.92 + 0.04 * (battle.tick % 5))
 		"skill":
 			_play_skill_fx(v as FighterView, e)
+			_sfx.play("cast", -4.0)
 			if e["who"] == "me":
 				Game.save()   # 판 밖 대가(하루 횟수·금·다음 판 기절)는 쓰는 즉시 저장
 			if e["who"] == "foe":
 				_tele.text = ""
 		"hurt":
 			var mine: bool = e["who"] == "me"
-			_popup_at(v, "-%d" % int(e["dmg"]), UiTheme.BAD if mine else Color.WHITE, 0.7)
+			var by: String = String(e.get("by", ""))
+			var heavy: bool = by == "skill"
+			_popup_at(v, "-%d" % int(e["dmg"]), UiTheme.BAD if mine else Color.WHITE, 0.7, 0.0, 34 if heavy else 28)
+			_impact(v, _hit_color(e, v), 1.8 if heavy else 1.0)
 			if mine:
-				_shake = 0.25
+				_kick(6 if heavy else 5, 0.28, 5.0 if heavy else 4.0)
+				_sfx.play("heavy" if heavy else "hurt", -2.0)
+			else:
+				_kick(8 if heavy else 4, 0.3 if heavy else 0.12, 5.0 if heavy else 2.0)
+				_sfx.play("heavy" if heavy else "hit", -2.0, 0.95 + 0.05 * (battle.tick % 3))
+			_jitter = v
 		"dodge":
 			_popup_at(v, "피함", UiTheme.GOOD, 0.7)
 		"block":
 			_popup_at(v, "막음", Color(0.6, 0.85, 1.0), 0.7)
+			_impact(v, Color(0.6, 0.85, 1.0), 0.7)
+			_kick(3, 0.1, 2.0)
+			_sfx.play("block", -4.0)
 		"interrupt":
 			_popup_at(v, "끊겼다!", UiTheme.ACCENT, 0.9)
 			if e["who"] == "foe":
@@ -290,17 +315,23 @@ func _on_event(e: Dictionary) -> void:
 				_popup_at(v, "베기·기술 금지 %.1f초" % (float(battle.me.no_attack_t) / Battle.TICK_HZ), UiTheme.DIM, 0.8)
 		"mob_dead":
 			_popup_at(v, "+%d 동전" % int(e["coins"]), UiTheme.ACCENT, 0.9)
+			_impact(v, SwordPainter.glow_color(battle.me.sword.design), 1.6)
+			_kick(6, 0.18, 3.0)
+			_sfx.play("kill", -2.0)
+			_jitter = v
 		"coin":
 			_popup_at(_me_view, "+1", UiTheme.ACCENT, 0.5)
+			_sfx.play("coin", -8.0, 1.0 + 0.06 * (battle.tick % 4))
 		"fall":
+			_sfx.play("hurt", -3.0)
 			_popup_at(_me_view, "떨어졌다 -%d" % int(e["dmg"]), UiTheme.BAD, 1.0)
-			_shake = 0.3
+			_kick(0, 0.3, 4.0)
 		"drink":
 			_popup_at(_me_view, "회복약…", UiTheme.DIM, 0.6)
 		"drink_done":
 			_popup_at(_me_view, "+%d" % int(e["heal"]), UiTheme.GOOD, 0.9)
 		"gate":
-			_shake = 0.35
+			_kick(0, 0.35, 4.0)
 			_tele.text = "결투: 「%s」" % battle.foe.sword.name
 			_tele_left = 2.2
 			_popup_at(_foe_view, "「%s」을(를) 쥔 검객" % battle.foe.sword.name, UiTheme.BAD, 2.2)
@@ -355,11 +386,43 @@ func _play_skill_fx(v: FighterView, e: Dictionary) -> void:
 	_fx.play(f.sword.fx_kind, Color.from_hsv(f.sword.fx_hue / 360.0, 0.7, 1.0), from, to, strength)
 
 
-## 머리 위에 떠오르다 사라지는 글.
-func _popup_at(v: Node2D, text: String, color: Color, dur: float, dy: float = 0.0) -> void:
+## 손맛: 멈춤(틱)과 화면 흔들림(초, 칸).
+func _kick(stop: int, shake_sec: float, amp: float) -> void:
+	_hitstop = maxi(_hitstop, stop)
+	if _shake <= 0.0 or amp >= _shake_amp:
+		_shake_amp = amp
+	_shake = maxf(_shake, shake_sec)
+
+
+## 때린 쪽 칼 빛 색(졸개가 때렸으면 붉은색).
+func _hit_color(e: Dictionary, victim: Node2D) -> Color:
+	if String(e.get("by", "")) == "mob":
+		return Color("ff6a5a")
+	var atk: Fighter = battle.foe if victim == _me_view else battle.me
+	return SwordPainter.glow_color(atk.sword.design)
+
+
+## 맞은 그림의 가슴께, 때린 쪽으로 조금 나온 곳에 불똥. 불똥은 맞은 쪽 뒤로 튄다.
+func _impact(v: Node2D, color: Color, big: float) -> void:
+	if v == null:
+		return
+	var src: float = battle.me.x
+	if v == _me_view:
+		src = battle.foe.x
+		for mv: MobView in _mob_views:
+			if mv.mob.alive() and absf(mv.mob.x - battle.me.x) < absf(src - battle.me.x):
+				src = mv.mob.x
+	var vx: float = v.fighter.x if v is FighterView else (v as MobView).mob.x
+	var dir: float = signf(vx - src) if vx != src else 1.0
+	var chest: Vector2 = Vector2(-dir * 6.0, -30.0) if v is FighterView else Vector2(-dir * 4.0, -18.0 if (v as MobView).mob.kind == "grunt" else 0.0)
+	_fx.hit(v.to_global(chest), Vector2(dir, -0.25), color, big)
+
+
+## 머리 위에 떠오르다 사라지는 글. punch > 0 이면 그 크기로 크게 튀어나왔다 줄어든다(맞은 숫자).
+func _popup_at(v: Node2D, text: String, color: Color, dur: float, dy: float = 0.0, punch: int = 0) -> void:
 	if not is_inside_tree() or v == null:
 		return
-	var lb: Label = UiTheme.label(text, 22, color, false)
+	var lb: Label = UiTheme.label(text, punch if punch > 0 else 22, color, false)
 	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lb.custom_minimum_size = Vector2(600, 0)
 	_hud.add_child(lb)
@@ -370,6 +433,12 @@ func _popup_at(v: Node2D, text: String, color: Color, dur: float, dy: float = 0.
 	var p: Vector2 = v.to_global(Vector2(0, head)) + Vector2(-300, -dy - slot * 30.0)
 	lb.position = p
 	var tw: Tween = lb.create_tween()
+	if punch > 0:
+		lb.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))
+		lb.add_theme_constant_override("outline_size", 6)
+		lb.pivot_offset = Vector2(300, punch * 0.6)
+		lb.scale = Vector2(1.8, 1.8)
+		tw.tween_property(lb, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(lb, "position", p + Vector2(0, -40), dur)
 	tw.parallel().tween_property(lb, "modulate:a", 0.0, dur).set_delay(dur * 0.5)
 	tw.tween_callback(lb.queue_free)
@@ -396,7 +465,8 @@ func _process(delta: float) -> void:
 	var shake: Vector2 = Vector2.ZERO
 	if _shake > 0.0:
 		_shake -= delta
-		shake = Vector2(roundf(sin(_shake * 90.0) * 4.0), 0)
+		var fall: float = clampf(_shake / 0.3, 0.3, 1.0)
+		shake = Vector2(roundf(sin(_shake * 90.0) * _shake_amp * fall), roundf(cos(_shake * 71.0) * _shake_amp * 0.5 * fall))
 	var ground_screen: float = size.y - (360.0 - GROUND_Y) * WORLD_SCALE
 	_world.position = Vector2(-roundf(_cam_x) * WORLD_SCALE, ground_screen - GROUND_Y * WORLD_SCALE) + shake
 	_far.position = Vector2(roundf(_cam_x * FAR_PARALLAX), 0)
@@ -406,6 +476,9 @@ func _process(delta: float) -> void:
 	for mv: MobView in _mob_views:
 		mv.position = Vector2(roundf(mv.mob.x), roundf(GROUND_Y + mv.mob.y))
 		mv.refresh(delta)
+	# 멈춘 동안 맞은 쪽이 좌우로 떤다
+	if _hitstop > 0 and is_instance_valid(_jitter):
+		_jitter.position.x += 1.0 if (Engine.get_process_frames() / 2) % 2 == 0 else -1.0
 	_me_bar.value = battle.me.hp
 	_foe_bar.value = battle.foe.hp
 	_me_hp.text = "%d / %d" % [battle.me.hp, battle.me.max_hp]
