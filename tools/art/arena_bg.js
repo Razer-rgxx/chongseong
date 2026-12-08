@@ -7,6 +7,7 @@
 import { createApp, setFrame, bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear, mixRamps } from './engine/pixelcore.js';
 import { Sprite, rng } from './px_sprite.js';
 
+// 두 장 모두 좌우가 이어지게(옆으로 여러 장 붙여도 이음매 없음) 굽는다.
 // 소프트웨어 GL에서 한 번에 굽기엔 커서 ?x0= 부터 320칸 너비씩 나눠 굽고(slice_arena.py가 이어 붙임), 좌표는 늘 전체 판 기준.
 const Q = new URLSearchParams(globalThis.location?.search ?? '');
 const PART = Q.get('part') === 'near' ? 'near' : 'far';
@@ -14,8 +15,10 @@ const W = PART === 'far' ? 960 : 1280, H = 360, GROUND = 300;
 // 조각 가장자리는 빛·그늘이 끊겨 이음매가 보이므로 양옆 M칸씩 더 굽고 자를 때 버린다.
 const M = 24, CW = 320 + M * 2, X0 = Number(Q.get('x0') ?? 0) - M;
 setFrame(CW, H);
-/** 판 좌표로 칠하면 이 조각 안만 칠하는 층 */
-const chunk = (/** @type {any} */ L) => ({ brush: (/** @type {any} */ o) => { const b = L.brush(o); return { put: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ c) => { if (x >= X0 && x < X0 + CW) b.put(x - X0, y, c); } }; } });
+/** 판 좌표로 칠하면 이 조각 안만 칠하는 층. 판은 옆으로 이어 붙여 쓰므로(탑의 긴 길) 좌우를 W로 감는다. */
+const chunk = (/** @type {any} */ L) => ({ brush: (/** @type {any} */ o) => { const b = L.brush(o); return { put: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ c) => {
+  for (const k of [-W, 0, W]) if (x + k >= X0 && x + k < X0 + CW) b.put(x + k - X0, y, c);
+} }; } });
 
 const STONE = rampFrom([0x07070c, 0x1a1a26, 0x34344a, 0x585872, 0x8a8aa2], 12);
 const BRONZE = rampFrom([0x100804, 0x3a2410, 0x7a5020, 0xc89040, 0xffe0a0], 11);
@@ -208,10 +211,12 @@ const scene = (/** @type {any} */ app) => ({
     app.setLayers(baked);
   },
   render(/** @type {any} */ r) {
-    if (PART === 'near') for (const x of LAMPS_NEAR) r.addLight({ x: x - X0, y: LAMP_Y, color: WARM, intensity: 2.4, radius: 190, kind: 'point' });
-    else {
-      for (const l of LAMPS_FAR) r.addLight({ x: l.x - X0, y: l.y + 90, color: WARM, intensity: 0.5, radius: 160, kind: 'point', soft: true });
-      for (const x of SCONCES) r.addLight({ x: x - X0, y: 90, color: WARM, intensity: 1.6, radius: 170, kind: 'point' });
+    for (const k of [-W, 0, W]) {   // 감은 판: 옆 판의 등불도 이 조각을 비춘다
+      if (PART === 'near') for (const x of LAMPS_NEAR) r.addLight({ x: x + k - X0, y: LAMP_Y, color: WARM, intensity: 2.4, radius: 190, kind: 'point' });
+      else {
+        for (const l of LAMPS_FAR) r.addLight({ x: l.x + k - X0, y: l.y + 90, color: WARM, intensity: 0.5, radius: 160, kind: 'point', soft: true });
+        for (const x of SCONCES) r.addLight({ x: x + k - X0, y: 90, color: WARM, intensity: 1.6, radius: 170, kind: 'point' });
+      }
     }
   },
   inspect: () => ({}),
