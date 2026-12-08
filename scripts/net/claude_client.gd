@@ -81,7 +81,7 @@ func _on_completed(result: int, code: int, _headers: PackedStringArray, body: Pa
 		_retry_or_fallback("서버 응답 %d" % code)
 		return
 	var data: Variant = ForgePrompt.extract(body.get_string_from_utf8())
-	var r: Dictionary = SwordSpec.from_ai(data, _table)
+	var r: Dictionary = SwordSpec.from_ai(data, _table, _cells)
 	if not r["ok"]:
 		_retry_or_fallback("형식 틀림")
 		return

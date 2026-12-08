@@ -17,10 +17,33 @@ const SYSTEM: String = """너는 모바일 게임 「문장 전투」의 대장�
 - 대가 후보 3개를 만든다. 효과의 무게에 맞게, 서로 다른 낱말로: no_attack(n턴 공격 못 함), stun(n턴 못 움직임), self_hp(내 체력 -n, n은 양수로), next_fight_stun(다음 판 시작 n턴 못 움직임), daily_limit(이 기술 하루 n번만), sword_crack(검에 금: 다른 기술 세기 -1, n=1). 대가마다 짧은 이름도 붙인다.
 - win_now 기술의 대가는 판 밖 낱말(next_fight_stun, daily_limit, sword_crack)만 쓴다.
 - 숫자 범위(넘으면 게임이 자른다): enemy_hp 1~10, self_hp -3~3, shield 1~3, enemy_skip 1~3, no_attack 1~3, stun 1~3, 대가 self_hp 1~3, next_fight_stun 1~5, daily_limit 1~5.
-- 모양 숫자: length 1~5(짧다→길다), width 1~5(가늘다→넓다), curve 0~5(곧다→크게 휨), edge 0 매끈 / 1 톱니 / 2 물결, guard 0 십자 / 1 둥근 / 2 날개, hue 0~359(검 빛깔의 색상각).
+- 검 디자인(design)은 부품 번호와 숫자로 고른다. 검 모양·이펙트·설정 칸 글에 가장 맞는 것을 고른다(아래 목록, 번호는 0부터).
+%s
 - fx.kind: slash(베기), burst(폭발), beam(빛줄기), rain(비), swirl(소용돌이). fx.hue 0~359.
 - 이름은 10자 안, 설명과 연출 글은 40자 안의 한국어. 연출 글은 설정의 말투로 쓴다.
 - 기술은 꼭 3개."""
+
+
+## 부품 목록을 넣은 시스템 글.
+static func system() -> String:
+	var lines: PackedStringArray = [
+		"  blade 날: " + _numbered(SwordDesign.BLADES),
+		"  fuller 홈: " + _numbered(SwordDesign.FULLERS),
+		"  guard 날밑: " + _numbered(SwordDesign.GUARDS),
+		"  ornament 장식: " + _numbered(SwordDesign.ORNAMENTS),
+		"  grip 손잡이·끝장식: " + _numbered(SwordDesign.GRIPS),
+		"  mat 날 재질, hilt_mat 날밑·손잡이 재질: " + _numbered(SwordDesign.MATERIALS),
+		"  aura 오라: " + _numbered(SwordDesign.AURAS),
+		"  length 1~5(짧다→길다), width 1~5(가늘다→넓다), curve -3~3(0 곧음, 크면 크게 휨), tip 0~4(뭉툭→길고 뾰족), glow_hue 0~359(홈과 새긴 글이 빛나는 색의 색상각)",
+	]
+	return SYSTEM % "\n".join(lines)
+
+
+static func _numbered(names: PackedStringArray) -> String:
+	var out: PackedStringArray = []
+	for i: int in names.size():
+		out.append("%d %s" % [i, names[i]])
+	return ", ".join(out)
 
 
 static func _word_item(words: PackedStringArray, with_name: bool) -> Dictionary:
@@ -36,9 +59,9 @@ static func _word_item(words: PackedStringArray, with_name: bool) -> Dictionary:
 
 
 static func schema() -> Dictionary:
-	var shape_props: Dictionary = {}
-	for k: String in SwordData.SHAPE_KEYS:
-		shape_props[k] = {"type": "integer"}
+	var design_props: Dictionary = {}
+	for k: String in SwordDesign.KEYS:
+		design_props[k] = {"type": "integer"}
 	return {
 		"type": "object",
 		"properties": {
@@ -47,14 +70,14 @@ static func schema() -> Dictionary:
 				"properties": {
 					"name": {"type": "string"},
 					"desc": {"type": "string"},
-					"shape": {"type": "object", "properties": shape_props,
-						"required": Array(SwordData.SHAPE_KEYS), "additionalProperties": false},
+					"design": {"type": "object", "properties": design_props,
+						"required": Array(SwordDesign.KEYS), "additionalProperties": false},
 					"fx": {"type": "object", "properties": {
 						"kind": {"type": "string", "enum": Array(RuleWords.FX_KINDS)},
 						"hue": {"type": "integer"}},
 						"required": ["kind", "hue"], "additionalProperties": false},
 				},
-				"required": ["name", "desc", "shape", "fx"],
+				"required": ["name", "desc", "design", "fx"],
 				"additionalProperties": false,
 			},
 			"skills": {
@@ -99,7 +122,7 @@ static func body(cells: Dictionary) -> Dictionary:
 	return {
 		"model": MODEL,
 		"max_tokens": MAX_TOKENS,
-		"system": SYSTEM,
+		"system": system(),
 		"output_config": {"effort": "low", "format": {"type": "json_schema", "schema": schema()}},
 		"messages": [{"role": "user", "content": user_text(cells)}],
 	}

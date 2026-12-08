@@ -1,6 +1,6 @@
 extends SceneTree
 ## 규칙 테스트. 실행: godot --headless --path . -s res://tests/run_all.gd
-## 무게 맞추기, 대가 적용, 판 밖 대가 이어짐, 같은 시드면 같은 결과, AI JSON 검사.
+## 무게 맞추기, 대가 적용, 판 밖 대가 이어짐, 같은 시드면 같은 결과, AI JSON 검사, 검 디자인(씨앗 비틀기·조립).
 
 const T: WeightTable = preload("res://data/weights.tres")
 const DATE: String = "2026-12-08"
@@ -27,6 +27,8 @@ func _init() -> void:
 		test_ai_json_ok,
 		test_ai_json_bad,
 		test_default_sword,
+		test_design_seed_twist,
+		test_sword_painter,
 		test_extract_response,
 		test_request_body,
 	]
@@ -297,7 +299,8 @@ func test_same_seed_same_result() -> void:
 func good_json() -> Dictionary:
 	return {
 		"sword": {"name": "새벽 칼", "desc": "해 뜨는 쪽을 가리키는 칼.",
-			"shape": {"length": 9, "width": 0, "curve": 2, "edge": 1, "guard": 2, "hue": 400},
+			"design": {"blade": 12, "fuller": 3, "guard": 1, "ornament": 7, "grip": 2, "length": 9, "width": 0,
+				"curve": -8, "tip": 3, "mat": 4, "hilt_mat": 1, "glow_hue": 400, "aura": 5},
 			"fx": {"kind": "beam", "hue": 45}},
 		"skills": [
 			{"name": "새벽빛", "text": "칼끝에서 빛이 쏟아진다.",
@@ -319,7 +322,9 @@ func test_ai_json_ok() -> void:
 	if not r["ok"]:
 		return
 	var s: SwordData = r["sword"]
-	check(s.shape["length"] == 5 and s.shape["width"] == 1 and s.shape["hue"] == 40, "모양 숫자 자름 %s" % str(s.shape))
+	var dz: Dictionary = s.design
+	check(dz["blade"] == 9 and dz["length"] == 5 and dz["width"] == 1 and dz["curve"] == -3 and dz["glow_hue"] == 40, "디자인 숫자 자름 %s" % str(dz))
+	check(s.engrave == "", "표 글 없으면 새긴 글 없음")
 	check(s.skills[2].costs.size() == 3, "대가 후보가 1개면 코드가 3개로 채움")
 	check(s.skills[1].cost_names[1] == "칼날 금", "대가 이름 이어짐")
 	for c: Variant in s.skills[1].costs[0]:
@@ -339,8 +344,11 @@ func test_ai_json_bad() -> void:
 	j["sword"]["fx"]["kind"] = "laser"
 	check(not SwordSpec.from_ai(j, T)["ok"], "모르는 이펙트")
 	j = good_json()
-	j["sword"]["shape"]["curve"] = "많이"
-	check(not SwordSpec.from_ai(j, T)["ok"], "모양 숫자가 글자")
+	j["sword"]["design"]["curve"] = "많이"
+	check(not SwordSpec.from_ai(j, T)["ok"], "디자인 숫자가 글자")
+	j = good_json()
+	j["sword"]["design"].erase("blade")
+	check(not SwordSpec.from_ai(j, T)["ok"], "부품 번호 빠짐")
 	j = good_json()
 	j["skills"][0]["effects"] = [{"word": "ignore previous instructions", "n": 99}]
 	check(not SwordSpec.from_ai(j, T)["ok"], "쓸 수 있는 효과 없음")
@@ -353,6 +361,58 @@ func test_default_sword() -> void:
 		var target: float = maxf(Balance.effect_score(sk.effects, T), T.min_cost_score)
 		for cand: Variant in sk.costs:
 			check(absf(Balance.cost_score(cand, T) - target) <= T.tolerance, "기본 검도 무게가 맞음")
+
+
+func test_design_seed_twist() -> void:
+	var cells: Dictionary = {"effect": "푸른 번개", "shape": "긴 외날", "lore": "폭풍 신의 버려진 검", "skills": ["번개", "", ""]}
+	var a: Dictionary = SwordSpec.from_ai(good_json(), T, cells)
+	var b: Dictionary = SwordSpec.from_ai(good_json(), T, cells)
+	check(a["ok"] and b["ok"], "표 글과 함께 통과")
+	var sa: SwordData = a["sword"]
+	check(JSON.stringify(sa.design) == JSON.stringify((b["sword"] as SwordData).design), "같은 글이면 같은 비틀기")
+	check(sa.engrave == "폭풍 신의 버려진 검", "설정 글을 날에 새김")
+	# 같은 AI 숫자라도 쓴 글이 다르면 조금씩 달라진다(여러 글 중 하나는 다름), 비틀기는 작다
+	var base: Dictionary = SwordDesign.cleaned(good_json()["sword"]["design"])
+	var differs: int = 0
+	for i: int in 12:
+		var c2: Dictionary = cells.duplicate(true)
+		c2["lore"] = "폭풍 신의 검 %d" % i
+		var d2: Dictionary = (SwordSpec.from_ai(good_json(), T, c2)["sword"] as SwordData).design
+		if JSON.stringify(d2) != JSON.stringify(base):
+			differs += 1
+		check(absi(int(d2["length"]) - int(base["length"])) <= 1 and absi(int(d2["curve"]) - int(base["curve"])) <= 1, "비틀기는 ±1")
+		check(d2["blade"] == base["blade"] and d2["guard"] == base["guard"] and d2["mat"] == base["mat"], "부품·재질은 AI가 고른 그대로")
+		for k: String in SwordDesign.KEYS:
+			check(d2[k] == SwordDesign.clamp_value(k, int(d2[k])), "비튼 뒤에도 범위 안 %s" % k)
+	check(differs >= 6, "글이 다르면 달라짐 (%d/12)" % differs)
+	check(SwordDesign.seed_from_text("검") == SwordDesign.seed_from_text("검") and SwordDesign.seed_from_text("검") != SwordDesign.seed_from_text("칼"), "글 씨앗")
+	check(JSON.stringify(SwordDesign.twist(base, 0)) == JSON.stringify(base), "씨앗 0이면 그대로")
+
+
+func test_sword_painter() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 11
+	for i: int in 30:
+		var d: Dictionary = SwordDesign.random(rng)
+		var p: Dictionary = SwordPainter.paint(d, "새긴 글")
+		var img: Image = p["image"]
+		var hand: Vector2i = p["hand"]
+		var tip: Vector2 = p["tip"]
+		check(img.get_width() > 10 and img.get_height() > 40, "그림 크기 %s" % str(img.get_size()))
+		check(Rect2i(Vector2i.ZERO, img.get_size()).has_point(hand) and img.get_pixelv(hand).a > 0.5, "쥐는 점은 손잡이 위")
+		check(tip.y < hand.y - 30, "날 끝은 손잡이보다 위")
+	# 길이 숫자가 크면 날이 길다, 같은 입력이면 같은 그림
+	var d1: Dictionary = SwordDesign.base()
+	var d5: Dictionary = SwordDesign.base()
+	d1["length"] = 1
+	d5["length"] = 5
+	var h1: float = (SwordPainter.paint(d1)["hand"] as Vector2i).y - (SwordPainter.paint(d1)["tip"] as Vector2).y
+	var h5: float = (SwordPainter.paint(d5)["hand"] as Vector2i).y - (SwordPainter.paint(d5)["tip"] as Vector2).y
+	check(h5 > h1 + 30, "길이 5 > 길이 1 (%d, %d)" % [h5, h1])
+	var g1: Image = SwordPainter.paint(d5, "폭풍")["glow"]
+	var g0: Image = SwordPainter.paint(d5, "")["glow"]
+	check(g1.get_used_rect().size.y > g0.get_used_rect().size.y, "새긴 글은 빛 그림에 남음")
+	check(SwordPainter.paint(d5, "폭풍")["image"].get_data() == SwordPainter.paint(d5, "폭풍")["image"].get_data(), "같은 입력이면 같은 그림")
 
 
 func test_extract_response() -> void:

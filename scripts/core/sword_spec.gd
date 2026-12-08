@@ -2,6 +2,7 @@ class_name SwordSpec
 extends RefCounted
 ## AI가 준 JSON(이미 사전으로 읽은 것)을 검사해 SwordData로 바꾼다.
 ## 형식이 틀리면 {"ok": false, "error": 까닭}. 숫자는 범위로 자르고, 효과·대가는 Balance로 맞춘다.
+## cells(플레이어가 쓴 표 글)가 있으면 그 글로 씨앗을 만들어 디자인을 조금 비틀고, 설정·기술 글을 날에 새긴다.
 
 const SKILL_COUNT: int = 3
 const NAME_MAX: int = 16
@@ -25,11 +26,31 @@ static func _num(d: Dictionary, key: String) -> Variant:
 	return null
 
 
+## 플레이어가 쓴 글 전부 → 씨앗. 아무것도 안 썼으면 0(비틀지 않음).
+static func text_seed(cells: Dictionary) -> int:
+	if cells.is_empty():
+		return 0
+	return SwordDesign.seed_from_text(ForgePrompt.user_text(cells))
+
+
+## 날에 새길 글: 설정 칸, 비었으면 기술 줄들.
+static func engrave_text(cells: Dictionary) -> String:
+	var lore: String = ForgePrompt.clean_cell(String(cells.get("lore", "")))
+	if not lore.is_empty():
+		return lore
+	var parts: PackedStringArray = []
+	for x: Variant in cells.get("skills", []):
+		var c: String = ForgePrompt.clean_cell(String(x))
+		if not c.is_empty():
+			parts.append(c)
+	return " ".join(parts)
+
+
 static func fail(why: String) -> Dictionary:
 	return {"ok": false, "error": why}
 
 
-static func from_ai(data: Variant, t: WeightTable) -> Dictionary:
+static func from_ai(data: Variant, t: WeightTable, cells: Dictionary = {}) -> Dictionary:
 	if typeof(data) != TYPE_DICTIONARY:
 		return fail("JSON이 사전이 아님")
 	var root: Dictionary = data
@@ -44,14 +65,17 @@ static func from_ai(data: Variant, t: WeightTable) -> Dictionary:
 		return fail("검 이름·설명 없음")
 	out.name = nm
 	out.desc = ds
-	if typeof(sw.get("shape")) != TYPE_DICTIONARY:
-		return fail("shape 없음")
-	var sh: Dictionary = sw["shape"]
-	for k: String in SwordData.SHAPE_KEYS:
-		var v: Variant = _num(sh, k)
+	if typeof(sw.get("design")) != TYPE_DICTIONARY:
+		return fail("design 없음")
+	var dz: Dictionary = sw["design"]
+	var design: Dictionary = {}
+	for k: String in SwordDesign.KEYS:
+		var v: Variant = _num(dz, k)
 		if v == null:
-			return fail("shape.%s 숫자 아님" % k)
-		out.shape[k] = SwordData.clamp_shape_value(k, int(v))
+			return fail("design.%s 숫자 아님" % k)
+		design[k] = SwordDesign.clamp_value(k, int(v))
+	out.engrave = engrave_text(cells)
+	out.design = SwordDesign.twist(design, text_seed(cells))
 	if typeof(sw.get("fx")) != TYPE_DICTIONARY:
 		return fail("fx 없음")
 	var fx: Dictionary = sw["fx"]

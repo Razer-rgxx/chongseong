@@ -1,13 +1,6 @@
 class_name SwordData
 extends RefCounted
-## 내 검 한 자루: 이름·설명·모양 숫자·이펙트, 기술 3개. 저장할 때는 사전으로 바꾼다.
-
-## 모양 숫자의 범위(넘으면 자른다). hue는 0~359를 돈다.
-const SHAPE_RANGE: Dictionary = {
-	"length": Vector2i(1, 5), "width": Vector2i(1, 5), "curve": Vector2i(0, 5),
-	"edge": Vector2i(0, 2), "guard": Vector2i(0, 2), "hue": Vector2i(0, 359),
-}
-const SHAPE_KEYS: PackedStringArray = ["length", "width", "curve", "edge", "guard", "hue"]
+## 내 검 한 자루: 이름·설명·디자인 숫자(SwordDesign)·새긴 글·이펙트, 기술 3개. 저장할 때는 사전으로 바꾼다.
 
 
 class Skill:
@@ -45,7 +38,10 @@ class Skill:
 
 var name: String = ""
 var desc: String = ""
-var shape: Dictionary = {"length": 3, "width": 2, "curve": 0, "edge": 0, "guard": 0, "hue": 200}
+## 부품 번호와 숫자(글 씨앗 비틀기까지 끝난 값).
+var design: Dictionary = SwordDesign.base()
+## 날 홈을 따라 빛나게 새길 글(플레이어가 쓴 설정·기술).
+var engrave: String = ""
 var fx_kind: String = "slash"
 var fx_hue: int = 200
 var skills: Array[Skill] = []
@@ -53,27 +49,19 @@ var skills: Array[Skill] = []
 var from_ai: bool = false
 
 
-static func clamp_shape_value(key: String, v: int) -> int:
-	var r: Vector2i = SHAPE_RANGE[key]
-	if key == "hue":
-		return posmod(v, 360)
-	return clampi(v, r.x, r.y)
-
-
 func to_dict() -> Dictionary:
 	var sk: Array = []
 	for s: Skill in skills:
 		sk.append(s.to_dict())
-	return {"name": name, "desc": desc, "shape": shape.duplicate(), "fx_kind": fx_kind, "fx_hue": fx_hue, "skills": sk, "from_ai": from_ai}
+	return {"name": name, "desc": desc, "design": design.duplicate(), "engrave": engrave, "fx_kind": fx_kind, "fx_hue": fx_hue, "skills": sk, "from_ai": from_ai}
 
 
 static func from_dict(d: Dictionary) -> SwordData:
 	var s: SwordData = SwordData.new()
 	s.name = String(d.get("name", ""))
 	s.desc = String(d.get("desc", ""))
-	var sh: Dictionary = d.get("shape", {})
-	for k: String in SHAPE_KEYS:
-		s.shape[k] = clamp_shape_value(k, int(sh.get(k, s.shape[k])))
+	s.design = SwordDesign.cleaned(d.get("design", {}))
+	s.engrave = String(d.get("engrave", ""))
 	s.fx_kind = String(d.get("fx_kind", "slash"))
 	if not RuleWords.FX_KINDS.has(s.fx_kind):
 		s.fx_kind = "slash"

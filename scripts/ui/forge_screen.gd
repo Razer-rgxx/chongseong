@@ -134,14 +134,16 @@ func _refresh() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
 	_card.add_child(row)
-	var view: SwordView = SwordView.new()
-	view.set_shape(sw.shape, 4)
+	var view: SwordCard = SwordCard.new()
+	view.setup(sw.design, sw.engrave, 3)
+	view.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(view)
 	var info: VBoxContainer = VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(info)
 	info.add_child(UiTheme.label(sw.name + ("" if sw.from_ai else "  (기본 검)"), 33, UiTheme.ACCENT))
 	info.add_child(UiTheme.label(sw.desc, 22, UiTheme.TEXT))
+	info.add_child(UiTheme.label(SwordDesign.describe(sw.design), 22, UiTheme.DIM))
 	info.add_child(UiTheme.label("이펙트: %s" % UiTheme.FX_NAMES.get(sw.fx_kind, sw.fx_kind), 22, Color.from_hsv(sw.fx_hue / 360.0, 0.5, 1.0)))
 	for i: int in sw.skills.size():
 		_card.add_child(UiTheme.label(UiTheme.skill_lines(sw.skills[i], Game.state.crack[i]), 22))

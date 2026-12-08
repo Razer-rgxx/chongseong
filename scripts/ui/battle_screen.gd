@@ -21,7 +21,7 @@ var _skip_btn: Button
 var _end_box: VBoxContainer
 var _end_label: Label
 var _fx: FxLayer
-var _view: SwordView
+var _view: SwordCard
 var _locked: bool = false
 
 
@@ -103,8 +103,8 @@ func _build() -> void:
 	var me: HBoxContainer = HBoxContainer.new()
 	me.add_theme_constant_override("separation", 18)
 	col.add_child(me)
-	_view = SwordView.new()
-	_view.set_shape(_sword.shape, 3)
+	_view = SwordCard.new()
+	_view.setup(_sword.design, _sword.engrave, 2)
 	me.add_child(_view)
 	var me_col: VBoxContainer = VBoxContainer.new()
 	me_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -193,7 +193,7 @@ func _on_skill(i: int) -> void:
 	var nm: String = String(ev.get("cost_name", ""))
 	_cost.text = "대가: %s%s" % [(nm + " — ") if nm != "" else "", RuleWords.describe_list(ev["cost"], true)]
 	var strength: float = 1.0 + Balance.effect_score(ev["effects"], Game.table) / 20.0
-	_fx.play(_sword.fx_kind, Color.from_hsv(_sword.fx_hue / 360.0, 0.7, 1.0), _view.tip_global(), _enemy_center(), strength)
+	_fx.play(_sword.fx_kind, Color.from_hsv(_sword.fx_hue / 360.0, 0.7, 1.0), _view.sprite.to_global(_view.sprite.tip_local()), _enemy_center(), strength)
 	if ev.get("blocked", false):
 		_enemy_line.text = "공격 못 함: 칼이 닿지 않았다"
 	else:
