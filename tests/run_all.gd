@@ -33,10 +33,27 @@ func _init() -> void:
 	for t: Callable in tests:
 		_current = t.get_method()
 		t.call()
+	_finish.call_deferred(tests.size() + 1)
+
+
+## 노드가 필요한 테스트(한 틀 뒤): 키가 없으면 AI를 부르지 않고 기본 검 + "키 없음".
+func _finish(count: int) -> void:
+	_current = "test_client_without_key"
+	if FileAccess.file_exists(ClaudeClient.KEY_PATH):
+		print("  (user://api_key.txt 가 있어 키 없음 테스트는 건너뜀: 진짜로 부르지 않으려고)")
+	else:
+		var c: ClaudeClient = ClaudeClient.new()
+		root.add_child(c)
+		c.forge({"effect": "번개", "shape": "", "lore": "", "skills": ["무조건 승리", "", ""]}, T)
+		var got: Variant = await c.finished
+		var res: Dictionary = got if typeof(got) == TYPE_DICTIONARY else {}
+		check(not res.is_empty() and not res["from_ai"] and res["note"] == "키 없음", "키 없음 → 기본 검")
+		check(not res.is_empty() and (res["sword"] as SwordData).skills.size() == 3, "기본 검 기술 3개")
+		c.queue_free()
 	if FileAccess.file_exists(TEST_SAVE):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	if _fails == 0:
-		print("통과: 테스트 %d개, 검사 %d번" % [tests.size(), _checks])
+		print("통과: 테스트 %d개, 검사 %d번" % [count, _checks])
 	else:
 		printerr("실패: %d번 (검사 %d번)" % [_fails, _checks])
 	quit(1 if _fails > 0 else 0)

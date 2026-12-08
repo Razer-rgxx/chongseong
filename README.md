@@ -5,6 +5,7 @@
 - 엔진: Godot 4.6 (GDScript), **모바일(안드로이드 먼저)**, 무료 + 보상형 광고
 - 그림: Pixelcore 스킬(코드로 그리는 픽셀 아트)로 만든 것을 PNG로 뽑아 쓴다
 - 첫 시범판: [prototype_demo2.html](prototype_demo2.html) (매 턴 문장을 쓰던 예전 판, 참고용)
+- **Godot 시범판**(이 가지): 규칙 `scripts/core/`(노드 없는 RefCounted, 시드 rng 하나), 무게 점수 `data/weights.tres`, 화면 `scripts/ui/`, API `scripts/net/`, 그림 `assets/`(pixelcore), 테스트 `tests/`. 폰에서 돌리기: [docs/android.md](docs/android.md)
 - 처음 기획서(2026-12-07)의 꼬리표·AI 역할 나눔·위험 목록은 그대로 따른다. 바뀐 것만 아래에 적는다.
 
 ## 1. 내 검 만들기 (게임 처음에 한 번)
