@@ -264,6 +264,8 @@ func _settings_page() -> Control:
 	body.add_child(UiTheme.label("설정", 44, UiTheme.ACCENT))
 	body.add_child(UiTheme.label("Claude API 키", 26, UiTheme.TEXT, false))
 	body.add_child(UiTheme.label("검을 새길 때 쓴다. 이 기기 안(user://api_key.txt)에만 저장한다. 없으면 기본 검.", 20, UiTheme.DIM))
+	if OS.has_feature("web"):
+		body.add_child(UiTheme.label("웹: 키가 있으면 브라우저에서 바로 부른다. claude.ai 링크 안에서는 다른 주소가 막혀 있어, 키가 없거나 안 되면 보는 사람의 Claude 계정으로 새긴다(처음에 허락 한 번).", 20, UiTheme.DIM))
 	# API 키: 붙여 넣으면 user://api_key.txt 에만 저장(코드·git에 넣지 않음). 화면엔 가려서 보인다.
 	_key_state = UiTheme.label("", 22, UiTheme.DIM)
 	body.add_child(_key_state)

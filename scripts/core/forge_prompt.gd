@@ -128,12 +128,22 @@ static func body(cells: Dictionary) -> Dictionary:
 	}
 
 
-static func headers(api_key: String) -> PackedStringArray:
-	return PackedStringArray([
+## browser: 웹판에서 브라우저가 직접 부를 때(키는 그 기기 안에만 있다).
+static func headers(api_key: String, browser: bool = false) -> PackedStringArray:
+	var h: PackedStringArray = PackedStringArray([
 		"content-type: application/json",
 		"x-api-key: " + api_key,
 		"anthropic-version: " + API_VERSION,
 	])
+	if browser:
+		h.append("anthropic-dangerous-direct-browser-access: true")
+	return h
+
+
+## 웹 아티팩트 안에서 보는 사람의 Claude에게 묻는 글 한 덩이(시스템 지시·JSON 모양·칸 글).
+static func sample_prompt(cells: Dictionary) -> String:
+	return "%s\n\n답은 아래 JSON 스키마에 맞는 JSON 하나만. 다른 글은 쓰지 않는다.\n%s\n\n%s" % [
+		system(), JSON.stringify(schema()), user_text(cells)]
 
 
 ## 오류를 찍지 않고 JSON을 읽는다. 못 읽으면 null.

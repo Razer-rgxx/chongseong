@@ -811,3 +811,7 @@ func test_request_body() -> void:
 	check(txt.find("x".repeat(41)) < 0 and txt.find("x".repeat(40)) >= 0, "칸마다 40자")
 	var hs: PackedStringArray = ForgePrompt.headers("KEY")
 	check(hs.has("x-api-key: KEY") and hs.has("anthropic-version: 2026-10-21"), "머리말")
+	check(not ",".join(hs).contains("direct-browser"), "앱은 브라우저 머리말 없음")
+	check(ForgePrompt.headers("KEY", true).has("anthropic-dangerous-direct-browser-access: true"), "웹판은 브라우저 직접 부르기 머리말")
+	var sp: String = ForgePrompt.sample_prompt(cells)
+	check(sp.contains("긴 외날") and sp.contains("\"skills\"") and sp.contains("JSON"), "웹 아티팩트용 한 덩이 글: 지시·스키마·칸 글")
