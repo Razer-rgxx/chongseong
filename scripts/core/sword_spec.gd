@@ -79,14 +79,22 @@ static func from_ai(data: Variant, t: WeightTable, cells: Dictionary = {}) -> Di
 	if typeof(sw.get("fx")) != TYPE_DICTIONARY:
 		return fail("fx 없음")
 	var fx: Dictionary = sw["fx"]
-	var kind: Variant = fx.get("kind", null)
-	if typeof(kind) != TYPE_STRING or not RuleWords.FX_KINDS.has(String(kind)):
-		return fail("fx.kind 모름")
-	out.fx_kind = String(kind)
-	var fh: Variant = _num(fx, "hue")
-	if fh == null:
-		return fail("fx.hue 숫자 아님")
-	out.fx_hue = posmod(int(fh), 360)
+	if typeof(fx.get("name")) == TYPE_STRING:
+		# 이펙트 500개 중 이름으로(조금 틀려도 기본 효과 이름이 들어 있으면 찾는다)
+		out.fx = FxCatalog.find(String(fx["name"]))
+		if out.fx < 0:
+			return fail("fx.name 모름")
+	else:
+		# 예전 모양(kind·hue)
+		var kind: Variant = fx.get("kind", null)
+		if typeof(kind) != TYPE_STRING or not RuleWords.FX_KINDS.has(String(kind)):
+			return fail("fx.kind 모름")
+		out.fx_kind = String(kind)
+		var fh: Variant = _num(fx, "hue")
+		if fh == null:
+			return fail("fx.hue 숫자 아님")
+		out.fx_hue = posmod(int(fh), 360)
+		out.fx = FxCatalog.from_legacy(out.fx_kind, out.fx_hue)
 
 	if typeof(root.get("skills")) != TYPE_ARRAY:
 		return fail("skills 없음")

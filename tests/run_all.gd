@@ -45,6 +45,7 @@ func _init() -> void:
 		test_design_seed_twist,
 		test_sword_painter,
 		test_slash_reach_matches_tip,
+		test_fx_catalog,
 		test_extract_response,
 		test_request_body,
 	]
@@ -810,6 +811,42 @@ func test_slash_reach_matches_tip() -> void:
 			evs.append_array(run(b, Fighter.SLASH_TICKS))
 			var hit: bool = kinds(evs, "foe").has("hurt")
 			check(hit == (dist < tip_x), "날 %d칸, 거리 %d: %s" % [blade, dist, "맞아야 함" if dist < tip_x else "안 맞아야 함"])
+
+
+func test_fx_catalog() -> void:
+	check(FxCatalog.count() == 500, "이펙트 500개 (%d)" % FxCatalog.count())
+	var names: Dictionary = {}
+	for i: int in FxCatalog.count():
+		names[FxCatalog.name_of(i)] = true
+	check(names.size() == FxCatalog.count(), "이펙트 이름 겹침 없음")
+	var missing: int = 0
+	for b: Variant in FxCatalog.data()["bases"]:
+		if not ResourceLoader.exists(FxSheet.DIR + String(b["key"]) + ".png"):
+			missing += 1
+	check(missing == 0, "기본 효과 그림 다 있음 (빠짐 %d)" % missing)
+	for i: int in FxCatalog.count():
+		if FxCatalog.tint_of(i) != "" and FxCatalog.ramp(FxCatalog.tint_of(i)).size() != 5:
+			check(false, "색 줄 5칸: %s" % FxCatalog.name_of(i))
+			break
+	var k: int = FxCatalog.count() - 1
+	check(FxCatalog.find(FxCatalog.name_of(k)) == k, "이름으로 찾기")
+	check(FxCatalog.find(FxCatalog.name_of(k).replace(" ", "")) == k, "띄어쓰기 없어도 찾기")
+	check(FxCatalog.find("아무것도 아닌 것") == -1, "모르는 이름 -1")
+	check(FxCatalog.name_of(FxCatalog.find(FxCatalog.DEFAULT_NAME)) == FxCatalog.DEFAULT_NAME, "기본 이펙트 있음")
+	for kind: String in FxCatalog.LEGACY:
+		var li: int = FxCatalog.from_legacy(kind, 200)
+		check(li >= 0 and FxCatalog.name_of(li).contains(String(FxCatalog.LEGACY[kind])), "예전 이펙트 %s → %s" % [kind, FxCatalog.name_of(li)])
+	check(DefaultSword.make(T).fx_index() == FxCatalog.find("칼날 베기"), "기본 검 이펙트 칼날 베기")
+	var j: Dictionary = good_json()
+	j["sword"]["fx"] = {"name": FxCatalog.name_of(k)}
+	var r: Dictionary = SwordSpec.from_ai(j, T)
+	check(r["ok"] and (r["sword"] as SwordData).fx_index() == k, "AI가 고른 이펙트 이름")
+	if r["ok"]:
+		var back: SwordData = SwordData.from_dict(JSON.parse_string(JSON.stringify((r["sword"] as SwordData).to_dict())))
+		check(back.fx_index() == k, "이펙트 저장 왕복")
+	j["sword"]["fx"] = {"name": "레이저 빔빔"}
+	check(not SwordSpec.from_ai(j, T)["ok"], "목록에 없는 이펙트 이름")
+	check(ForgePrompt.system().contains(FxCatalog.name_of(k).split(" ")[-1]), "프롬프트에 이펙트 목록")
 
 
 func test_extract_response() -> void:

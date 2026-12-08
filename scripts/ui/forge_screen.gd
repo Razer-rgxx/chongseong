@@ -112,7 +112,21 @@ func refresh() -> void:
 	info.add_child(UiTheme.label(sw.name + ("" if sw.from_ai else "  (기본 검)"), 33, UiTheme.ACCENT))
 	info.add_child(UiTheme.label(sw.desc, 22, UiTheme.TEXT))
 	info.add_child(UiTheme.label(SwordDesign.describe(sw.design), 22, UiTheme.DIM))
-	info.add_child(UiTheme.label("이펙트: %s" % UiTheme.FX_NAMES.get(sw.fx_kind, sw.fx_kind), 22, Color.from_hsv(sw.fx_hue / 360.0, 0.5, 1.0)))
+	var fx_row: HBoxContainer = HBoxContainer.new()
+	info.add_child(fx_row)
+	var fx_lb: Label = UiTheme.label("이펙트: %s" % FxCatalog.name_of(sw.fx_index()), 22, UiTheme.ACCENT)
+	fx_lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fx_lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	fx_row.add_child(fx_lb)
+	# 이펙트 미리보기(계속 되풀이)
+	var box: Control = Control.new()
+	box.custom_minimum_size = Vector2(96, 96)
+	box.clip_contents = true
+	fx_row.add_child(box)
+	var pv: FxSheet = FxSheet.new().setup(sw.fx_index(), 1, 88.0)
+	pv.forever = true
+	pv.position = Vector2(48, 92 if FxSheet.grounded(sw.fx_index()) else 48)
+	box.add_child(pv)
 	for i: int in sw.skills.size():
 		_card.add_child(UiTheme.label(UiTheme.skill_lines(sw.skills[i], Game.state.crack[i]), 22))
 

@@ -12,7 +12,6 @@ const ACCENT: Color = Color("e8c170")
 const BAD: Color = Color("d9626b")
 const GOOD: Color = Color("7fd1a8")
 
-const FX_NAMES: Dictionary = {"slash": "베기", "burst": "폭발", "beam": "빛줄기", "rain": "비", "swirl": "소용돌이"}
 
 static var _theme: Theme = null
 

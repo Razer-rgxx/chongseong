@@ -19,7 +19,8 @@ const SYSTEM: String = """너는 모바일 게임 「문장 전투」의 대장�
 - 숫자 범위(넘으면 게임이 자른다): enemy_hp 1~10, self_hp -3~3, shield 1~3, enemy_skip 1~3, no_attack 1~3, stun 1~3, 대가 self_hp 1~3, next_fight_stun 1~5, daily_limit 1~5.
 - 검 디자인(design)은 부품 번호와 숫자로 고른다. 검 모양·이펙트·설정 칸 글에 가장 맞는 것을 고른다(아래 목록, 번호는 0부터).
 %s
-- fx.kind: slash(베기), burst(폭발), beam(빛줄기), rain(비), swirl(소용돌이). fx.hue 0~359.
+- fx.name: 이펙트 칸 글(없으면 설정·기술)에 가장 맞는 이펙트 하나의 이름을 아래 목록에서 그대로 적는다. 이름은 "색 효과"(예: 핏빛 서리 폭발), 본래 색이면 효과 이름만(예: 서리 폭발). 괄호 안 색만 쓸 수 있다.
+%s
 - 이름은 10자 안, 설명과 연출 글은 40자 안의 한국어. 연출 글은 설정의 말투로 쓴다.
 - 기술은 꼭 3개."""
 
@@ -36,7 +37,7 @@ static func system() -> String:
 		"  aura 오라: " + _numbered(SwordDesign.AURAS),
 		"  length 1~5(짧다→길다), width 1~5(가늘다→넓다), curve -3~3(0 곧음, 크면 크게 휨), tip 0~4(뭉툭→길고 뾰족), glow_hue 0~359(홈과 새긴 글이 빛나는 색의 색상각)",
 	]
-	return SYSTEM % "\n".join(lines)
+	return SYSTEM % ["\n".join(lines), FxCatalog.prompt_list()]
 
 
 static func _numbered(names: PackedStringArray) -> String:
@@ -72,10 +73,8 @@ static func schema() -> Dictionary:
 					"desc": {"type": "string"},
 					"design": {"type": "object", "properties": design_props,
 						"required": Array(SwordDesign.KEYS), "additionalProperties": false},
-					"fx": {"type": "object", "properties": {
-						"kind": {"type": "string", "enum": Array(RuleWords.FX_KINDS)},
-						"hue": {"type": "integer"}},
-						"required": ["kind", "hue"], "additionalProperties": false},
+					"fx": {"type": "object", "properties": {"name": {"type": "string"}},
+						"required": ["name"], "additionalProperties": false},
 				},
 				"required": ["name", "desc", "design", "fx"],
 				"additionalProperties": false,

@@ -18,6 +18,7 @@
 	"engrave": "얼어붙은 호수의 과부",
 	"from_ai": true,
 	"fx_hue": 195,
+	"fx": "서리 폭발",
 	"fx_kind": "rain",
 	"name": "서리 과부의 도",
 	"skills": [

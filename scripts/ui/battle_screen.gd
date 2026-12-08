@@ -137,6 +137,8 @@ func _build() -> void:
 	battle.me.blade = _me_view.sword_view.tip_local().length()
 	battle.foe.blade = _foe_view.sword_view.tip_local().length()
 	_world.add_child(_me_view)
+	FxSheet.warm(battle.me.sword.fx_index())
+	FxSheet.warm(battle.foe.sword.fx_index())
 
 	_fx = FxLayer.new()
 	add_child(_fx)
@@ -363,27 +365,54 @@ func _finish() -> void:
 	_end_detail.text = "\n".join(lines)
 
 
-## 기술 그림: 맞힐 곳은 적 검객(깨어 있으면) 또는 앞쪽에서 가장 가까운 졸개, 없으면 앞 허공.
+## 검의 이펙트(500개 중 하나)를 세계 안에 튼다. 갈래(role)로 놓는 곳이 다르다:
+## 과녁은 적 검객(깨어 있으면) 또는 앞쪽 가장 가까운 졸개, 없으면 앞 허공.
+## dir 시전자 앞을 향해 · shot 칼끝에서 과녁으로 날아감 · hit 과녁 위 · self 시전자 위.
 func _play_skill_fx(v: FighterView, e: Dictionary) -> void:
 	if v == null:
 		return
 	var f: Fighter = v.fighter
-	var from: Vector2 = v.sword_view.to_global(v.sword_view.tip_local())
-	var to: Vector2 = v.to_global(Vector2(f.face * 120.0, -36))
+	var idx: int = f.sword.fx_index()
+	var role: String = String(FxCatalog.base_of(idx).get("role", "dir"))
+	var feet: bool = FxSheet.grounded(idx)
+	var tip: Vector2 = _world.to_local(v.sword_view.to_global(v.sword_view.tip_local()))
+	var target: Node2D = null
+	var aim: Vector2 = v.position + Vector2(f.face * 120.0, 0)
 	if String(e.get("result", "")) == "self":
-		to = v.to_global(Vector2(0, -36))
+		role = "self"
 	elif v == _foe_view or battle.foe_awake:
-		var target: FighterView = _foe_view if v == _me_view else _me_view
-		to = target.to_global(Vector2(0, -36))
+		target = _foe_view if v == _me_view else _me_view
 	else:
 		var best: float = INF
 		for mv: MobView in _mob_views:
 			var d: float = (mv.mob.x - f.x) * f.face
 			if mv.mob.alive() and d > -10.0 and d < best:
 				best = d
-				to = mv.to_global(Vector2(0, -14 if mv.mob.kind == "grunt" else 0))
-	var strength: float = 1.0 + Balance.effect_score(e["effects"], Game.table) / 20.0
-	_fx.play(f.sword.fx_kind, Color.from_hsv(f.sword.fx_hue / 360.0, 0.7, 1.0), from, to, strength)
+				target = mv
+	if target != null:
+		aim = target.position
+	var chest_y: float = -30.0
+	if target is MobView:
+		chest_y = -14.0 if (target as MobView).mob.kind == "grunt" else 0.0
+	var fx: FxSheet = FxSheet.new()
+	match role:
+		"shot":
+			fx.setup(idx, 1)
+			_world.add_child(fx)
+			fx.shoot(tip, aim + Vector2(0, chest_y))
+			fx.arrived.connect(func(at: Vector2) -> void: _fx.hit(_world.to_global(at), Vector2(f.face, -0.25), SwordPainter.glow_color(f.sword.design), 1.0))
+		"hit":
+			fx.setup(idx, f.face)
+			fx.position = aim + Vector2(0, 0.0 if feet else chest_y)
+			_world.add_child(fx)
+		"self":
+			fx.setup(idx, f.face)
+			fx.position = v.position + Vector2(0, 0.0 if feet else -30.0)
+			_world.add_child(fx)
+		_:
+			fx.setup(idx, f.face)
+			fx.position = v.position + Vector2(f.face * 14.0, 0.0 if feet else -30.0)
+			_world.add_child(fx)
 
 
 ## 손맛: 멈춤(틱)과 화면 흔들림(초, 칸).

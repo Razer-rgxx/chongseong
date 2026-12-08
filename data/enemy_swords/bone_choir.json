@@ -18,6 +18,7 @@
 	"engrave": "죽은 성가대의 지휘봉",
 	"from_ai": true,
 	"fx_hue": 280,
+	"fx": "그림자 촉수",
 	"fx_kind": "swirl",
 	"name": "뼈 성가대의 검",
 	"skills": [

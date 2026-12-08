@@ -42,6 +42,8 @@ var desc: String = ""
 var design: Dictionary = SwordDesign.base()
 ## 날 홈을 따라 빛나게 새길 글(플레이어가 쓴 설정·기술).
 var engrave: String = ""
+## 이펙트 500개 중 번호(FxCatalog). -1이면 예전 저장의 fx_kind·fx_hue로 고른다.
+var fx: int = -1
 var fx_kind: String = "slash"
 var fx_hue: int = 200
 var skills: Array[Skill] = []
@@ -53,7 +55,13 @@ func to_dict() -> Dictionary:
 	var sk: Array = []
 	for s: Skill in skills:
 		sk.append(s.to_dict())
-	return {"name": name, "desc": desc, "design": design.duplicate(), "engrave": engrave, "fx_kind": fx_kind, "fx_hue": fx_hue, "skills": sk, "from_ai": from_ai}
+	return {"name": name, "desc": desc, "design": design.duplicate(), "engrave": engrave, "fx": FxCatalog.name_of(fx_index()),
+		"fx_kind": fx_kind, "fx_hue": fx_hue, "skills": sk, "from_ai": from_ai}
+
+
+## 이펙트 번호(FxCatalog).
+func fx_index() -> int:
+	return fx if fx >= 0 else FxCatalog.from_legacy(fx_kind, fx_hue)
 
 
 static func from_dict(d: Dictionary) -> SwordData:
@@ -66,6 +74,9 @@ static func from_dict(d: Dictionary) -> SwordData:
 	if not RuleWords.FX_KINDS.has(s.fx_kind):
 		s.fx_kind = "slash"
 	s.fx_hue = posmod(int(d.get("fx_hue", 200)), 360)
+	# 이펙트는 이름으로 저장한다(목록 번호가 바뀌어도 그대로)
+	if typeof(d.get("fx")) == TYPE_STRING:
+		s.fx = FxCatalog.find(String(d["fx"]))
 	for x: Variant in d.get("skills", []):
 		s.skills.append(Skill.from_dict(x))
 	s.from_ai = bool(d.get("from_ai", false))

@@ -18,6 +18,7 @@
 	"engrave": "불탄 성의 마지막 기사",
 	"from_ai": true,
 	"fx_hue": 20,
+	"fx": "불기둥",
 	"fx_kind": "burst",
 	"name": "잿빛 기사의 대검",
 	"skills": [

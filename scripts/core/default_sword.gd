@@ -9,7 +9,7 @@ static func make(t: WeightTable) -> SwordData:
 			"desc": "대장간 구석에서 주운, 이름 없는 검.",
 			"design": {"blade": 0, "fuller": 1, "guard": 0, "ornament": 0, "grip": 0, "length": 3, "width": 3,
 				"curve": 0, "tip": 2, "mat": 0, "hilt_mat": 0, "glow_hue": 200, "aura": 0},
-			"fx": {"kind": "slash", "hue": 200},
+			"fx": {"name": "칼날 베기"},
 		},
 		"skills": [
 			{"name": "내려베기", "text": "쇳소리와 함께 곧게 내려친다.",
