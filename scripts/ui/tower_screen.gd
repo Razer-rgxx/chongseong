@@ -1,45 +1,195 @@
 extends Control
-## 검의 탑(세로 화면): 지금 층·가진 것, "N층으로 올라간다", 상점, 검 다시 새기기.
+## 검의 탑(세로 화면): 위에 가진 것 줄, 아래에 탭 줄(상점 · 가방 · 전투 · 검 · 설정). 탭을 누르면 가운데 화면이 바뀐다.
 ## 한 판 = 한 층(길을 지나 문 너머 적 검객과 결투). 보상·상점 규칙은 Tower·Shop(scripts/core)에 있다.
 
 const BATTLE_SCENE: String = "res://scenes/battle.tscn"
 const FORGE_SCENE: String = "res://scenes/forge.tscn"
 const FAR_TEX: String = "res://assets/arena/far.png"
+const TOP_H: float = 84.0
+const TAB_H: float = 140.0
+## 탭: id, 이름, 그림 칸(kit.png 아래 줄)
+const TABS: Array = [["shop", "상점", 0], ["bag", "가방", 1], ["battle", "전투", 2], ["forge", "검", 3], ["settings", "설정", 4]]
 
+var _pages: Dictionary = {}
+var _tab_btns: Dictionary = {}
+var _tab: String = ""
+var _forge: Control
+
+# 위 줄
+var _top_floor: Label
+var _top_counts: Dictionary = {}
+# 전투
 var _floor_label: Label
 var _best_label: Label
-var _stats: Label
 var _notes: Label
 var _go_btn: Button
+var _card_box: HBoxContainer
+# 상점
 var _status: Label
 var _shop_rows: Dictionary = {}
-var _card_box: HBoxContainer
+# 가방
+var _bag_box: VBoxContainer
+# 설정
+var _key_edit: LineEdit
+var _key_state: Label
+var _set_status: Label
 
 
 func _ready() -> void:
 	theme = UiTheme.get_theme()
-	# 처음 켰고 아직 검이 없으면 먼저 검 만들기로(한 번만)
-	if Game.state.sword == null and not Game.has_meta("forge_shown"):
-		Game.set_meta("forge_shown", true)
-		get_tree().change_scene_to_file.call_deferred(FORGE_SCENE)
-		return
 	var bg: ColorRect = ColorRect.new()
 	bg.color = UiTheme.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
+	var content: Control = Control.new()
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	content.offset_top = TOP_H
+	content.offset_bottom = -TAB_H
+	add_child(content)
+
+	_pages["battle"] = _battle_page()
+	_pages["shop"] = _shop_page()
+	_pages["bag"] = _bag_page()
+	_forge = (load(FORGE_SCENE) as PackedScene).instantiate()
+	_forge.connect("sword_changed", _refresh)
+	_pages["forge"] = _forge
+	_pages["settings"] = _settings_page()
+	for id: String in _pages:
+		var p: Control = _pages[id]
+		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		content.add_child(p)
+
+	add_child(_top_bar())
+	add_child(_tab_bar())
+
+	# 처음 켰고 아직 검이 없으면 먼저 "검" 탭(한 번만). 아니면 마지막에 보던 탭.
+	var first: String = String(Game.get_meta("hub_tab", "battle"))
+	if Game.state.sword == null and not Game.has_meta("forge_shown"):
+		Game.set_meta("forge_shown", true)
+		first = "forge"
+	_show(first)
+
+
+# ---------- 틀: 위 줄 · 탭 줄 ----------
+
+func _top_bar() -> Control:
+	var bar: PanelContainer = PanelContainer.new()
+	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	bar.offset_bottom = TOP_H
+	var sb: StyleBoxFlat = UiTheme.box(Color("14151f"), UiTheme.LINE, 10)
+	sb.border_width_left = 0
+	sb.border_width_right = 0
+	sb.border_width_top = 0
+	sb.content_margin_left = 20
+	sb.content_margin_right = 20
+	bar.add_theme_stylebox_override("panel", sb)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	bar.add_child(row)
+	_top_floor = UiTheme.label("", 30, UiTheme.ACCENT, false)
+	_top_floor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_top_floor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(_top_floor)
+	for id: String in ["coins", "shard", "ticket", "potion"]:
+		var chip: HBoxContainer = HBoxContainer.new()
+		chip.add_theme_constant_override("separation", 4)
+		row.add_child(chip)
+		var ic: TextureRect = _icon(StageTerrain.icon(id), Vector2(40, 44))
+		chip.add_child(ic)
+		var n: Label = UiTheme.label("", 24, UiTheme.TEXT, false)
+		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		chip.add_child(n)
+		_top_counts[id] = n
+	return bar
+
+
+func _tab_bar() -> Control:
+	var bar: PanelContainer = PanelContainer.new()
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_top = -TAB_H
+	var sb: StyleBoxFlat = UiTheme.box(Color("14151f"), UiTheme.LINE, 6)
+	sb.border_width_left = 0
+	sb.border_width_right = 0
+	sb.border_width_bottom = 0
+	bar.add_theme_stylebox_override("panel", sb)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	bar.add_child(row)
+	for t: Array in TABS:
+		var id: String = t[0]
+		var big: bool = id == "battle"
+		var b: Button = Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_stretch_ratio = 1.35 if big else 1.0
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func() -> void: _show(id))
+		row.add_child(b)
+		var vb: VBoxContainer = VBoxContainer.new()
+		vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.add_theme_constant_override("separation", 2)
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(vb)
+		var ic: TextureRect = _icon(StageTerrain.tab_icon(int(t[2])), Vector2(72, 78) if big else Vector2(56, 60))
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(ic)
+		var lb: Label = UiTheme.label(String(t[1]), 26 if big else 22, UiTheme.DIM, false)
+		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(lb)
+		_tab_btns[id] = {"btn": b, "icon": ic, "label": lb, "big": big}
+	return bar
+
+
+func _show(id: String) -> void:
+	if not _pages.has(id):
+		id = "battle"
+	_tab = id
+	Game.set_meta("hub_tab", id)
+	for k: String in _pages:
+		(_pages[k] as Control).visible = k == id
+	for k: String in _tab_btns:
+		var on: bool = k == id
+		var r: Dictionary = _tab_btns[k]
+		var fill: Color = Color("2c2f45") if on else (Color("1d1f30") if r["big"] else Color(0, 0, 0, 0))
+		var edge: Color = UiTheme.ACCENT if on else (UiTheme.LINE if r["big"] else Color(0, 0, 0, 0))
+		var sb: StyleBoxFlat = UiTheme.box(fill, edge, 4)
+		for st: String in ["normal", "hover", "pressed"]:
+			(r["btn"] as Button).add_theme_stylebox_override(st, sb)
+		(r["icon"] as TextureRect).modulate = Color.WHITE if on else Color(0.6, 0.6, 0.66)
+		(r["label"] as Label).add_theme_color_override("font_color", UiTheme.ACCENT if on else UiTheme.DIM)
+	_refresh()
+
+
+# ---------- 탭 화면 ----------
+
+func _scroll_page(margin_top: int = 24) -> Array:
 	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 0)
 	scroll.add_child(col)
+	var margin: MarginContainer = MarginContainer.new()
+	for side: String in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 32)
+	margin.add_theme_constant_override("margin_top", margin_top)
+	margin.add_theme_constant_override("margin_bottom", 32)
+	var body: VBoxContainer = VBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	margin.add_child(body)
+	return [scroll, col, margin, body]
 
+
+func _battle_page() -> Control:
+	var parts: Array = _scroll_page()
+	var col: VBoxContainer = parts[1]
+	var body: VBoxContainer = parts[3]
 	# 머리 그림: 노을 홀(싸움판 뒤 벽) 위에 층 번호
 	var head: Control = Control.new()
-	head.custom_minimum_size = Vector2(0, 340)
+	head.custom_minimum_size = Vector2(0, 300)
 	head.clip_contents = true
 	col.add_child(head)
 	var pic: TextureRect = TextureRect.new()
@@ -56,7 +206,7 @@ func _ready() -> void:
 	var hcol: VBoxContainer = VBoxContainer.new()
 	hcol.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hcol.offset_left = 32
-	hcol.offset_top = 40
+	hcol.offset_top = 32
 	hcol.add_theme_constant_override("separation", 0)
 	head.add_child(hcol)
 	hcol.add_child(UiTheme.label("검의 탑", 33, UiTheme.TEXT, false))
@@ -64,47 +214,83 @@ func _ready() -> void:
 	hcol.add_child(_floor_label)
 	_best_label = UiTheme.label("", 22, UiTheme.TEXT, false)
 	hcol.add_child(_best_label)
+	col.add_child(parts[2])
 
-	var margin: MarginContainer = MarginContainer.new()
-	for side: String in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 32)
-	margin.add_theme_constant_override("margin_top", 24)
-	margin.add_theme_constant_override("margin_bottom", 48)
-	col.add_child(margin)
-	var body: VBoxContainer = VBoxContainer.new()
-	body.add_theme_constant_override("separation", 14)
-	margin.add_child(body)
-
-	# 내 검
 	var panel: PanelContainer = PanelContainer.new()
 	body.add_child(panel)
 	_card_box = HBoxContainer.new()
 	_card_box.add_theme_constant_override("separation", 18)
 	panel.add_child(_card_box)
-
-	_stats = UiTheme.label("", 22, UiTheme.TEXT)
-	body.add_child(_stats)
 	_notes = UiTheme.label("", 22, UiTheme.ACCENT)
 	body.add_child(_notes)
-
 	_go_btn = UiTheme.button("", 33)
 	_go_btn.custom_minimum_size = Vector2(0, 96)
 	_go_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(BATTLE_SCENE))
 	body.add_child(_go_btn)
 	body.add_child(UiTheme.label("길의 구덩이를 넘고 졸개를 베며 문까지 간다. 문이 닫히면 그 층의 검객과 결투. 이기면 다음 층, 동전, 변경권 조각.", 22, UiTheme.DIM))
+	return parts[0]
 
-	# 상점
-	var shop_title: Label = UiTheme.label("상점", 44, UiTheme.ACCENT)
-	body.add_child(shop_title)
+
+func _shop_page() -> Control:
+	var parts: Array = _scroll_page()
+	var col: VBoxContainer = parts[1]
+	var body: VBoxContainer = parts[3]
+	col.add_child(parts[2])
+	body.add_child(UiTheme.label("상점", 44, UiTheme.ACCENT))
 	for it: Dictionary in Shop.ITEMS:
 		body.add_child(_shop_row(it))
 	_status = UiTheme.label("", 22, UiTheme.GOOD)
 	body.add_child(_status)
+	return parts[0]
 
-	var forge_btn: Button = UiTheme.button("검 다시 새기기 (새김 변경권)", 22)
-	forge_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(FORGE_SCENE))
-	body.add_child(forge_btn)
-	_refresh()
+
+func _bag_page() -> Control:
+	var parts: Array = _scroll_page()
+	var col: VBoxContainer = parts[1]
+	var body: VBoxContainer = parts[3]
+	col.add_child(parts[2])
+	body.add_child(UiTheme.label("가방", 44, UiTheme.ACCENT))
+	_bag_box = VBoxContainer.new()
+	_bag_box.add_theme_constant_override("separation", 14)
+	body.add_child(_bag_box)
+	return parts[0]
+
+
+func _settings_page() -> Control:
+	var parts: Array = _scroll_page()
+	var col: VBoxContainer = parts[1]
+	var body: VBoxContainer = parts[3]
+	col.add_child(parts[2])
+	body.add_child(UiTheme.label("설정", 44, UiTheme.ACCENT))
+	body.add_child(UiTheme.label("Claude API 키", 26, UiTheme.TEXT, false))
+	body.add_child(UiTheme.label("검을 새길 때 쓴다. 이 기기 안(user://api_key.txt)에만 저장한다. 없으면 기본 검.", 20, UiTheme.DIM))
+	# API 키: 붙여 넣으면 user://api_key.txt 에만 저장(코드·git에 넣지 않음). 화면엔 가려서 보인다.
+	_key_state = UiTheme.label("", 22, UiTheme.DIM)
+	body.add_child(_key_state)
+	_key_edit = LineEdit.new()
+	_key_edit.secret = true
+	_key_edit.placeholder_text = "API 키 붙여 넣기"
+	_key_edit.custom_minimum_size = Vector2(0, 64)
+	_key_edit.add_theme_font_size_override("font_size", 22)
+	body.add_child(_key_edit)
+	var key_row: HBoxContainer = HBoxContainer.new()
+	key_row.add_theme_constant_override("separation", 10)
+	body.add_child(key_row)
+	var key_save: Button = UiTheme.button("저장", 22)
+	key_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	key_save.pressed.connect(_on_key_save)
+	key_row.add_child(key_save)
+	var key_del: Button = UiTheme.button("지우기", 22)
+	key_del.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	key_del.pressed.connect(func() -> void:
+		ClaudeClient.save_key("")
+		_key_edit.text = ""
+		_set_status.text = "키를 지웠다"
+		_refresh())
+	key_row.add_child(key_del)
+	_set_status = UiTheme.label("", 22, UiTheme.GOOD)
+	body.add_child(_set_status)
+	return parts[0]
 
 
 func _shop_row(it: Dictionary) -> PanelContainer:
@@ -112,13 +298,7 @@ func _shop_row(it: Dictionary) -> PanelContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	p.add_child(row)
-	var ic: TextureRect = TextureRect.new()
-	ic.texture = StageTerrain.icon(String(it["id"]))
-	ic.custom_minimum_size = Vector2(72, 78)
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	row.add_child(ic)
+	row.add_child(_icon(StageTerrain.icon(String(it["id"])), Vector2(72, 78)))
 	var txt: VBoxContainer = VBoxContainer.new()
 	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(txt)
@@ -136,6 +316,16 @@ func _shop_row(it: Dictionary) -> PanelContainer:
 	return p
 
 
+func _icon(tex: Texture2D, sz: Vector2) -> TextureRect:
+	var ic: TextureRect = TextureRect.new()
+	ic.texture = tex
+	ic.custom_minimum_size = sz
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return ic
+
+
 func _buy(id: String) -> void:
 	if Shop.buy(Game.state, id, Game.today()):
 		Game.save()
@@ -143,13 +333,39 @@ func _buy(id: String) -> void:
 	_refresh()
 
 
+func _on_key_save() -> void:
+	if _key_edit.text.strip_edges().is_empty():
+		return
+	_set_status.text = "키를 저장했다" if ClaudeClient.save_key(_key_edit.text) else "키를 저장하지 못했다"
+	_key_edit.text = ""
+	_refresh()
+
+
+# ---------- 새로 고침 ----------
+
 func _refresh() -> void:
 	var st: SaveState = Game.state
+	_top_floor.text = "%d층" % st.floor_no
+	(_top_counts["coins"] as Label).text = str(st.coins)
+	(_top_counts["shard"] as Label).text = "%d/%d" % [st.shards, Tower.SHARDS_PER_TICKET]
+	(_top_counts["ticket"] as Label).text = str(st.tickets)
+	(_top_counts["potion"] as Label).text = str(st.potions)
+	match _tab:
+		"battle":
+			_refresh_battle()
+		"shop":
+			_refresh_shop()
+		"bag":
+			_refresh_bag()
+		"forge":
+			_forge.call("refresh")
+		"settings":
+			_key_state.text = "API 키: 있음" if ClaudeClient.has_key() else "API 키: 없음"
+
+
+func _notes_list() -> PackedStringArray:
+	var st: SaveState = Game.state
 	var sword: SwordData = Game.current_sword()
-	_floor_label.text = "%d층" % st.floor_no
-	_best_label.text = "깬 가장 높은 층 %d · 싸움 %d번, %d번 이김" % [st.best_floor, st.battles, st.wins]
-	_go_btn.text = "%d층으로 올라간다" % st.floor_no
-	_stats.text = "동전 %d · 변경권 조각 %d/%d · 새김 변경권 %d · 회복약 %d" % [st.coins, st.shards, Tower.SHARDS_PER_TICKET, st.tickets, st.potions]
 	var notes: PackedStringArray = []
 	if st.pending_stun > 0:
 		notes.append("다음 판 시작 %s초 기절" % String.num(RuleWords.seconds("next_fight_stun", st.pending_stun), 1).trim_suffix(".0"))
@@ -159,6 +375,16 @@ func _refresh() -> void:
 		var left: int = st.uses_left(i, Game.today())
 		if left >= 0:
 			notes.append("「%s」 오늘 %d번 남음" % [sword.skills[i].name, left])
+	return notes
+
+
+func _refresh_battle() -> void:
+	var st: SaveState = Game.state
+	var sword: SwordData = Game.current_sword()
+	_floor_label.text = "%d층" % st.floor_no
+	_best_label.text = "깬 가장 높은 층 %d · 싸움 %d번, %d번 이김" % [st.best_floor, st.battles, st.wins]
+	_go_btn.text = "%d층으로 올라간다" % st.floor_no
+	var notes: PackedStringArray = _notes_list()
 	_notes.text = "\n".join(notes)
 	_notes.visible = not notes.is_empty()
 	for c: Node in _card_box.get_children():
@@ -173,9 +399,43 @@ func _refresh() -> void:
 	for i: int in 3:
 		var sk: SwordData.Skill = sword.skills[i]
 		info.add_child(UiTheme.label("%s — %s" % [sk.name, RuleWords.describe_list(sk.effects, false)], 20, UiTheme.TEXT))
+
+
+func _refresh_shop() -> void:
 	for id: String in _shop_rows:
-		var why: String = Shop.why_not(st, id, Game.today())
+		var why: String = Shop.why_not(Game.state, id, Game.today())
 		var r: Dictionary = _shop_rows[id]
 		(r["btn"] as Button).disabled = why != ""
 		(r["why"] as Label).text = why
 		(r["why"] as Label).visible = why != ""
+
+
+func _refresh_bag() -> void:
+	var st: SaveState = Game.state
+	for c: Node in _bag_box.get_children():
+		c.queue_free()
+	var rows: Array = [
+		["potion", "회복약", "%d / %d" % [st.potions, Shop.MAX_POTIONS], "한 층에 %d번까지. 약 단추(P)로 마신다." % Tower.POTIONS_PER_RUN],
+		["ticket", "새김 변경권", str(st.tickets), "\"검\" 탭에서 검을 다시 새길 때 하나 쓴다."],
+		["shard", "변경권 조각", "%d / %d" % [st.shards, Tower.SHARDS_PER_TICKET], "층을 깰 때마다 하나. %d개면 변경권 하나." % Tower.SHARDS_PER_TICKET],
+		["coins", "동전", str(st.coins), "졸개와 길에서 줍고, 층을 깨면 더 받는다. 상점에서 쓴다."],
+	]
+	for r: Array in rows:
+		var p: PanelContainer = PanelContainer.new()
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		p.add_child(row)
+		row.add_child(_icon(StageTerrain.icon(String(r[0])), Vector2(72, 78)))
+		var txt: VBoxContainer = VBoxContainer.new()
+		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(txt)
+		txt.add_child(UiTheme.label(String(r[1]), 26, UiTheme.TEXT, false))
+		txt.add_child(UiTheme.label(String(r[3]), 20, UiTheme.DIM))
+		var n: Label = UiTheme.label(String(r[2]), 33, UiTheme.ACCENT, false)
+		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(n)
+		_bag_box.add_child(p)
+	var notes: PackedStringArray = _notes_list()
+	if not notes.is_empty():
+		_bag_box.add_child(UiTheme.label("검에 걸린 것", 26, UiTheme.TEXT, false))
+		_bag_box.add_child(UiTheme.label("\n".join(notes), 22, UiTheme.ACCENT))

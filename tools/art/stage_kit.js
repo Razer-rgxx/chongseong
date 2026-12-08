@@ -3,7 +3,8 @@
 //   mobs  칸 64×64. 줄 0 = 검 그림자 졸개(발이 (32, 60)): 서기 2, 걷기 4, 치켜들기 2, 베기 2, 맞음 1, 쓰러짐 1.
 //         줄 1 = 떠도는 검(가운데 (32, 32), 날이 오른쪽): 떠 있기 4, 빛 모으기 2, 돌진 1, 맞음 1, 부서짐 1.
 //   kit   192×200: 발판(64×20, 왼끝 16 | 가운데 32(이어 붙임) | 오른끝 16), 구덩이 가장자리(16×60 ×2),
-//         결투장 문 창살(44×160), 동전(12×12), 상점 그림 24×24 ×7(회복약·부적·숫돌·새벽 물·변경권·조각·동전 주머니).
+//         결투장 문 창살(44×160), 동전(12×12), 상점 그림 24×24 ×7(회복약·부적·숫돌·새벽 물·변경권·조각·동전 주머니),
+//         아래 탭 그림 24×24 ×5(y 202: 상점·가방·전투·검·설정).
 // 밝고 어두움은 그리지 않는다(면 방향만 적고 엔진의 해가 계산한다). 빛나는 곳은 emis로.
 import { createApp, setFrame, bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear } from './engine/pixelcore.js';
 import { Sprite, rng } from './px_sprite.js';
@@ -12,7 +13,7 @@ const Q = new URLSearchParams(globalThis.location?.search ?? '');
 const PART = Q.get('part') === 'kit' ? 'kit' : 'mobs';
 const CELL = 64;
 const GRUNT = 12, WISP = 9;
-const W = PART === 'mobs' ? GRUNT * CELL : 192, H = PART === 'mobs' ? CELL * 2 : 200;
+const W = PART === 'mobs' ? GRUNT * CELL : 192, H = PART === 'mobs' ? CELL * 2 : 230;
 setFrame(W, H);
 
 const SHADE = rampFrom([0x08060c, 0x1c1426, 0x34264a, 0x584474], 9);
@@ -270,6 +271,55 @@ function icons() {
   return out;
 }
 
+/** 아래 탭 그림 24×24: 상점 · 가방 · 전투 · 검(모루) · 설정(톱니) */
+function tabIcons() {
+  const out = [];
+  // 상점: 줄무늬 차양 아래 좌판
+  let s = new Sprite();
+  for (let x = 3; x <= 20; x++) for (let y = 4; y <= 8; y++) s.set(x, y, (Math.floor((x - 3) / 3) % 2) ? PAPER[4] : RED[4], 0, -0.4);
+  for (let x = 3; x <= 20; x += 3) s.set(x + 1, 9, RED[3], 0, 0.5);
+  for (let y = 9; y <= 20; y++) { s.set(4, y, RUST[3], -0.5, 0); s.set(19, y, RUST[3], 0.5, 0); }
+  for (let x = 4; x <= 19; x++) for (let y = 15; y <= 17; y++) s.set(x, y, RUST[y === 15 ? 5 : 4], 0, y === 15 ? -0.6 : 0.3);
+  coin(s, 9, 13, 2); coin(s, 14, 13, 2);
+  out.push(s);
+  // 가방: 가죽 주머니와 덮개, 놋 고리
+  s = new Sprite();
+  s.blob(12, 14, 8, 7, RUST[4]);
+  for (let x = 5; x <= 19; x++) for (let y = 8; y <= 12; y++) if (Math.abs(x - 12) <= 7 - (y - 8) * 0.4) s.set(x, y, RUST[5], 0, -0.5);
+  s.capsule(8, 6, 16, 6, 1.2, RUST[3]);
+  for (let y = 11; y <= 14; y++) for (let x = 11; x <= 13; x++) s.set(x, y, BRONZE[7], 0, 0, 20);
+  s.set(12, 12, BRONZE[3], 0, 0);
+  out.push(s);
+  // 전투: 엇갈린 두 칼
+  s = new Sprite();
+  for (const d of [1, -1]) {
+    for (let t = 0; t < 15; t++) { const x = 12 - d * 8 + d * t, y = 3 + t; s.set(x, y, STEEL[8], -d * 0.5, -0.5, 30); s.set(x + d, y, STEEL[5], d * 0.5, 0.5); }
+    const hx = 12 + d * 6, hy = 17;
+    s.capsule(hx - d * 2, hy + 2, hx + d * 2, hy - 2, 1, BRONZE[6]);
+    s.capsule(hx + d * 1, hy + 1, hx + d * 4, hy + 4, 1, RUST[4]);
+  }
+  out.push(s);
+  // 검: 모루 위 망치(새기기)
+  s = new Sprite();
+  for (let x = 3; x <= 20; x++) for (let y = 12; y <= 15; y++) s.set(x - (y === 12 && x < 7 ? 0 : 0), y, STONE[y === 12 ? 10 : 7], 0, y === 12 ? -0.7 : 0.2);
+  for (let x = 2; x <= 5; x++) s.set(x, 12, STONE[9], -0.5, -0.5);
+  for (let x = 9; x <= 15; x++) for (let y = 16; y <= 18; y++) s.set(x, y, STONE[6], 0, 0.3);
+  for (let x = 6; x <= 18; x++) for (let y = 19; y <= 21; y++) s.set(x, y, STONE[5], 0, 0.5);
+  s.capsule(10, 9, 20, 3, 1, RUST[4]);
+  for (let x = 6; x <= 11; x++) for (let y = 7; y <= 10; y++) s.set(x, y, STEEL[7], 0, -0.4);
+  s.set(13, 11, FLAME[7], 0, 0, 160); s.set(15, 10, GOLD[7], 0, 0, 160); s.set(11, 11, GOLD[6], 0, 0, 120);
+  out.push(s);
+  // 설정: 톱니바퀴
+  s = new Sprite();
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+    const dx = x - 11.5, dy = y - 11.5, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    const tooth = Math.cos(a * 8) > 0.35 ? 9.5 : 7.2;
+    if (r <= tooth && r >= 3.2) s.set(x, y, STEEL[r < 5 ? 4 : 6], dx / 10, dy / 10);
+  }
+  out.push(s);
+  return out;
+}
+
 const scene = (/** @type {any} */ app) => ({
   camera: { x: 0, y: 0 },
   enter() {
@@ -289,6 +339,7 @@ const scene = (/** @type {any} */ app) => ({
         gateBars(P, 100, 0);
         const c = new Sprite(); coin(c, 0, 0, 5); c.commit(P, 160, 8, INK);
         icons().forEach((s, i) => s.commit(P, i * 24, 172, INK));
+        tabIcons().forEach((s, i) => s.commit(P, i * 24, 202, INK));
       } }],
     });
     app.renderer.setEnvironment({

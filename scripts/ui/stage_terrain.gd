@@ -35,6 +35,14 @@ static func icon(id: String) -> AtlasTexture:
 	return a
 
 
+## 아래 탭 그림(24×24): 0 상점 · 1 가방 · 2 전투 · 3 검 · 4 설정
+static func tab_icon(i: int) -> AtlasTexture:
+	var a: AtlasTexture = AtlasTexture.new()
+	a.atlas = kit()
+	a.region = Rect2(i * 24, 201, 24, 26)
+	return a
+
+
 static func coin_icon() -> AtlasTexture:
 	var a: AtlasTexture = AtlasTexture.new()
 	a.atlas = kit()

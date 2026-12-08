@@ -1,8 +1,9 @@
 extends Control
 ## 검 만들기 화면: 표 칸 넷(이펙트 / 검 모양 / 설정 / 기술 3줄), 칸마다 40자.
 ## "새긴다" → Claude API 한 번(ClaudeClient). 새김 변경권이 없으면 "광고 보고 받기" 자리만.
+## 탑 화면(아래 탭 "검")에 들어간다. API 키는 "설정" 탭에서 넣는다.
 
-const TOWER_SCENE: String = "res://scenes/tower.tscn"
+signal sword_changed
 
 var _effect: LineEdit
 var _shape: LineEdit
@@ -10,13 +11,10 @@ var _lore: LineEdit
 var _skills: Array[LineEdit] = []
 var _forge_btn: Button
 var _ad_btn: Button
-var _fight_btn: Button
 var _status: Label
 var _tickets: Label
 var _card: VBoxContainer
 var _client: ClaudeClient
-var _key_edit: LineEdit
-var _key_state: Label
 
 
 func _ready() -> void:
@@ -70,40 +68,10 @@ func _ready() -> void:
 	_card.add_theme_constant_override("separation", 10)
 	panel.add_child(_card)
 
-	_fight_btn = UiTheme.button("탑으로 간다", 33)
-	_fight_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(TOWER_SCENE))
-	col.add_child(_fight_btn)
-
-	# API 키: 붙여 넣으면 user://api_key.txt 에만 저장(코드·git에 넣지 않음). 화면엔 가려서 보인다.
-	_key_state = UiTheme.label("", 22, UiTheme.DIM)
-	col.add_child(_key_state)
-	var key_row: HBoxContainer = HBoxContainer.new()
-	key_row.add_theme_constant_override("separation", 10)
-	col.add_child(key_row)
-	_key_edit = LineEdit.new()
-	_key_edit.secret = true
-	_key_edit.placeholder_text = "API 키 붙여 넣기"
-	_key_edit.custom_minimum_size = Vector2(0, 64)
-	_key_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_key_edit.add_theme_font_size_override("font_size", 22)
-	key_row.add_child(_key_edit)
-	var key_save: Button = UiTheme.button("저장", 22)
-	key_save.custom_minimum_size = Vector2(120, 64)
-	key_save.pressed.connect(_on_key_save)
-	key_row.add_child(key_save)
-	var key_del: Button = UiTheme.button("지우기", 22)
-	key_del.custom_minimum_size = Vector2(120, 64)
-	key_del.pressed.connect(func() -> void:
-		ClaudeClient.save_key("")
-		_key_edit.text = ""
-		_refresh_key())
-	key_row.add_child(key_del)
-
 	_client = ClaudeClient.new()
 	add_child(_client)
 	_client.finished.connect(_on_forged)
-	_refresh()
-	_refresh_key()
+	refresh()
 
 
 func _line(hint: String) -> LineEdit:
@@ -123,7 +91,7 @@ func _field(col: VBoxContainer, title: String, hint: String) -> LineEdit:
 	return le
 
 
-func _refresh() -> void:
+func refresh() -> void:
 	var st: SaveState = Game.state
 	_tickets.text = "새김 변경권 %d개%s" % [st.tickets, "  (처음 한 번은 무료)" if st.sword == null and st.tickets > 0 else ""]
 	_forge_btn.disabled = st.tickets <= 0 or _client.busy
@@ -174,24 +142,10 @@ func _on_forged(r: Dictionary) -> void:
 		# 기본 검으로 돌아간다. 변경권은 쓰지 않는다.
 		_status.text = "키 없음" if r["note"] == "키 없음" else "새기기 실패(%s) — 기본 검을 씁니다" % r["note"]
 	Game.save()
-	_refresh()
+	refresh()
+	sword_changed.emit()
 
 
 func _on_ad() -> void:
 	# 보상형 광고는 아직 붙이지 않았다(자리만).
 	_status.text = "광고는 아직 준비 중입니다"
-
-
-func _refresh_key() -> void:
-	_key_state.text = "API 키: 있음" if ClaudeClient.has_key() else "API 키: 없음 (없으면 기본 검)"
-
-
-func _on_key_save() -> void:
-	if _key_edit.text.strip_edges().is_empty():
-		return
-	if ClaudeClient.save_key(_key_edit.text):
-		_status.text = "키를 저장했다"
-	else:
-		_status.text = "키를 저장하지 못했다"
-	_key_edit.text = ""
-	_refresh_key()
