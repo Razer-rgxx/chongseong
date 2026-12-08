@@ -53,6 +53,8 @@ func frame_index() -> int:
 	var st: String = a[0]
 	var t: int = a[1]
 	var anims: Dictionary = m.get("anims", {})
+	if st == "drink":
+		st = "cast"
 	if not anims.has(st):
 		st = "idle"
 	var info: Dictionary = anims[st]

@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="문장 전투"
-run/main_scene="res://scenes/forge.tscn"
+run/main_scene="res://scenes/tower.tscn"
 config/features=PackedStringArray("4.6", "Mobile")
 
 [autoload]

@@ -1,7 +1,7 @@
 class_name TouchControls
 extends Control
 ## 모바일 조작: 왼쪽 가상 이동 막대, 오른쪽 단추(베기·점프·구르기·기술 3개). 여러 손가락을 따로 읽는다.
-## PC에서는 키보드로도: ←→ 또는 A D 이동, ↑ W 스페이스 점프, J 베기, K 또는 Shift 구르기, U I O 또는 1 2 3 기술.
+## PC에서는 키보드로도: ←→ 또는 A D 이동, ↑ W 스페이스 점프, J 베기, K 또는 Shift 구르기, U I O 또는 1 2 3 기술, P 또는 4 회복약.
 ## 눌린 순간은 다음 틱에 한 번만 나가도록 모아 두었다가 take_input()으로 꺼낸다.
 
 const STICK_R: float = 110.0
@@ -16,6 +16,7 @@ const BUTTONS: Array[Dictionary] = [
 	{"id": "skill0", "label": "", "at": Vector2(-400, -90), "r": 50.0},
 	{"id": "skill1", "label": "", "at": Vector2(-340, -215), "r": 50.0},
 	{"id": "skill2", "label": "", "at": Vector2(-215, -305), "r": 50.0},
+	{"id": "potion", "label": "약", "at": Vector2(-70, -420), "r": 38.0},
 ]
 
 var _stick_touch: int = -1
@@ -29,6 +30,8 @@ var skill_names: PackedStringArray = ["", "", ""]
 var skill_cd: Array[float] = [0.0, 0.0, 0.0]
 var skill_ok: Array[bool] = [true, true, true]
 var attack_ok: bool = true
+var potion_count: int = 0
+var potion_ok: bool = false
 var _font: Font
 
 
@@ -83,6 +86,8 @@ func _key_id(code: Key) -> String:
 			return "skill1"
 		KEY_O, KEY_3:
 			return "skill2"
+		KEY_P, KEY_4:
+			return "potion"
 	return ""
 
 
@@ -142,6 +147,8 @@ func take_input() -> Dictionary:
 	for i: int in 3:
 		if _pressed.has("skill%d" % i):
 			inp["skill"] = i
+	if _pressed.has("potion"):
+		inp["potion"] = true
 	_pressed.clear()
 	return inp
 
@@ -172,6 +179,9 @@ func _draw() -> void:
 			cd = skill_cd[i]
 		elif id == "slash":
 			ok = attack_ok
+		elif id == "potion":
+			ok = potion_ok
+			label = "약 %d" % potion_count
 		var fill: Color = Color(1, 1, 1, 0.28 if held else 0.13)
 		if not ok:
 			fill = Color(0.4, 0.4, 0.45, 0.18)

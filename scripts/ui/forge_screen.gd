@@ -2,7 +2,7 @@ extends Control
 ## 검 만들기 화면: 표 칸 넷(이펙트 / 검 모양 / 설정 / 기술 3줄), 칸마다 40자.
 ## "새긴다" → Claude API 한 번(ClaudeClient). 새김 변경권이 없으면 "광고 보고 받기" 자리만.
 
-const BATTLE_SCENE: String = "res://scenes/battle.tscn"
+const TOWER_SCENE: String = "res://scenes/tower.tscn"
 
 var _effect: LineEdit
 var _shape: LineEdit
@@ -70,8 +70,8 @@ func _ready() -> void:
 	_card.add_theme_constant_override("separation", 10)
 	panel.add_child(_card)
 
-	_fight_btn = UiTheme.button("싸우러 간다", 33)
-	_fight_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(BATTLE_SCENE))
+	_fight_btn = UiTheme.button("탑으로 간다", 33)
+	_fight_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(TOWER_SCENE))
 	col.add_child(_fight_btn)
 
 	# API 키: 붙여 넣으면 user://api_key.txt 에만 저장(코드·git에 넣지 않음). 화면엔 가려서 보인다.
