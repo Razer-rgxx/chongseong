@@ -33,6 +33,7 @@ var _bag_box: VBoxContainer
 var _key_edit: LineEdit
 var _key_state: Label
 var _set_status: Label
+var _waiting_key: bool = false
 
 
 func _ready() -> void:
@@ -62,6 +63,7 @@ func _ready() -> void:
 
 	add_child(_top_bar())
 	add_child(_tab_bar())
+	set_process(false)
 
 	# 처음 켰고 아직 검이 없으면 먼저 "검" 탭(한 번만). 아니면 마지막에 보던 탭.
 	var first: String = String(Game.get_meta("hub_tab", "battle"))
@@ -274,14 +276,34 @@ func _settings_page() -> Control:
 	_key_edit.placeholder_text = "API 키 붙여 넣기"
 	_key_edit.custom_minimum_size = Vector2(0, 64)
 	_key_edit.add_theme_font_size_override("font_size", 22)
+	_key_edit.context_menu_enabled = true
 	body.add_child(_key_edit)
 	var key_row: HBoxContainer = HBoxContainer.new()
 	key_row.add_theme_constant_override("separation", 10)
 	body.add_child(key_row)
-	var key_save: Button = UiTheme.button("저장", 22)
-	key_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	key_save.pressed.connect(_on_key_save)
-	key_row.add_child(key_save)
+	if WebKeyBox.available():
+		# 웹: 게임 글자 칸은 브라우저 붙여넣기가 안 된다 → 페이지 위에 진짜 입력 칸을 띄운다.
+		_key_edit.visible = false
+		var open_btn: Button = UiTheme.button("키 넣기 (붙여넣기)", 22)
+		open_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		open_btn.size_flags_stretch_ratio = 2.0
+		open_btn.pressed.connect(func() -> void:
+			WebKeyBox.open()
+			_waiting_key = true
+			set_process(true))
+		key_row.add_child(open_btn)
+	else:
+		var paste_btn: Button = UiTheme.button("붙여넣기", 22)
+		paste_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		paste_btn.pressed.connect(func() -> void:
+			var clip: String = DisplayServer.clipboard_get().strip_edges()
+			_key_edit.text = clip
+			_set_status.text = "붙여 넣었다. 저장을 누른다." if clip != "" else "클립보드가 비어 있다")
+		key_row.add_child(paste_btn)
+		var key_save: Button = UiTheme.button("저장", 22)
+		key_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		key_save.pressed.connect(_on_key_save)
+		key_row.add_child(key_save)
 	var key_del: Button = UiTheme.button("지우기", 22)
 	key_del.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	key_del.pressed.connect(func() -> void:
@@ -332,6 +354,26 @@ func _buy(id: String) -> void:
 	if Shop.buy(Game.state, id, Game.today()):
 		Game.save()
 		_status.text = "샀다: %s" % String(Shop.item(id)["name"])
+	_refresh()
+
+
+## 웹: 페이지 위 입력 칸이 닫히기를 기다렸다가 키를 저장한다.
+func _process(_delta: float) -> void:
+	if not _waiting_key:
+		set_process(false)
+		return
+	var r: Dictionary = WebKeyBox.poll()
+	if not r["done"]:
+		return
+	_waiting_key = false
+	set_process(false)
+	var k: Variant = r.get("key")
+	if k == null:
+		return
+	if String(k).strip_edges().is_empty():
+		_set_status.text = "빈 칸이라 저장하지 않았다"
+		return
+	_set_status.text = "키를 저장했다" if ClaudeClient.save_key(String(k)) else "키를 저장하지 못했다"
 	_refresh()
 
 
