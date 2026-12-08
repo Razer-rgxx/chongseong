@@ -27,11 +27,16 @@ var x: float = 0.0
 var y: float = 0.0
 var vx: float = 0.0
 var vy: float = 0.0
+## 땅이나 발판을 밟고 있나. y는 땅(0)에서 위가 -.
+var grounded: bool = true
+## 마지막으로 밟은 단단한 자리(구덩이에 빠지면 여기로 돌아온다).
+var safe_x: float = 0.0
+var safe_y: float = 0.0
 var face: int = 1
 var hp: int = 20
 var max_hp: int = 20
 
-## idle, walk, jump, roll, slash, windup, cast, hurt, stun, dead
+## idle, walk, jump, roll, slash, windup, cast, drink, hurt, stun, dead
 var state: String = "idle"
 var state_t: int = 0
 var iframe_t: int = 0
@@ -50,6 +55,7 @@ func _init(p_name: String, p_sword: SwordData, p_x: float, p_face: int, p_hp: in
 	name = p_name
 	sword = p_sword
 	x = p_x
+	safe_x = p_x
 	face = p_face
 	hp = p_hp
 	max_hp = p_hp
@@ -62,7 +68,7 @@ func reach() -> float:
 
 
 func on_ground() -> bool:
-	return y >= 0.0
+	return grounded
 
 
 func alive() -> bool:
@@ -76,7 +82,7 @@ func locked() -> bool:
 
 ## 다른 동작 중인가(구르기·베기·기술).
 func busy() -> bool:
-	return state in ["roll", "slash", "windup", "cast"]
+	return state in ["roll", "slash", "windup", "cast", "drink"]
 
 
 func can_attack() -> bool:

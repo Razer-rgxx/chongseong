@@ -30,6 +30,15 @@ func _init() -> void:
 		test_enemy_swords,
 		test_enemy_telegraph,
 		test_same_seed_same_result,
+		test_stage_layout,
+		test_stage_pit_fall,
+		test_stage_platform,
+		test_stage_mobs,
+		test_stage_gate,
+		test_stage_potion,
+		test_stage_same_seed,
+		test_tower_rewards,
+		test_shop,
 		test_ai_json_ok,
 		test_ai_json_bad,
 		test_default_sword,
@@ -448,6 +457,214 @@ func test_same_seed_same_result() -> void:
 		if play(sd) != a:
 			differs = true
 	check(differs, "다른 시드면 달라질 수 있음")
+
+
+# ---------- 탑 한 층(길·구덩이·발판·졸개·문) ----------
+
+## 손으로 짠 판: 구덩이 하나, 발판 하나, 졸개는 따로 넣는다.
+func hand_layout(mobs: Array = [], coins: Array = []) -> StageLayout:
+	var L: StageLayout = StageLayout.new()
+	L.floor_no = 1
+	L.length = 2400.0
+	L.gate_x = L.length - StageLayout.ARENA_LEN
+	L.boss_x = L.length - 260.0
+	L.pits = [{"x0": 300.0, "x1": 350.0}]
+	L.platforms = [{"x0": 500.0, "x1": 620.0, "y": -40.0}]
+	for m: Variant in mobs:
+		L.mobs.append(m)
+	for c: Variant in coins:
+		L.coins.append(c)
+	return L
+
+
+func stage(L: StageLayout, st: SaveState = null, seed: int = 7) -> Battle:
+	var b: Battle = Battle.new(DefaultSword.make(T), st if st != null else SaveState.new(), seed, DATE, make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]), L)
+	b.ai = IdleAi.new()
+	return b
+
+
+func test_stage_layout() -> void:
+	for f: int in [1, 3, 8]:
+		var a: StageLayout = StageLayout.make(f, 99)
+		check(JSON.stringify(a.to_dict()) == JSON.stringify(StageLayout.make(f, 99).to_dict()), "같은 층·시드면 같은 판 (%d층)" % f)
+		check(a.gate_x < a.boss_x and a.boss_x < a.length, "문 < 적 < 끝")
+		for p: Dictionary in a.pits:
+			var w: float = float(p["x1"]) - float(p["x0"])
+			check(w >= StageLayout.PIT_MIN and w <= StageLayout.PIT_MAX, "구덩이 폭은 뛰어넘을 만큼 (%.0f)" % w)
+			check(float(p["x1"]) < a.gate_x, "결투장엔 구덩이 없음")
+		for m: Dictionary in a.mobs:
+			check(float(m["x"]) < a.gate_x, "졸개는 문 앞에만")
+			if m["kind"] == "grunt":
+				check(a.walkable(float(m["x"]), float(m["y"])), "졸개는 밟을 곳 위에 선다")
+		check(a.mobs.size() == mini(4 + f, 11), "층이 오를수록 졸개가 많다")
+	check(StageLayout.make(2, 1).length > StageLayout.make(1, 1).length, "층이 오르면 길도 길다")
+
+
+func test_stage_pit_fall() -> void:
+	var b: Battle = stage(hand_layout())
+	b.me.x = 270.0
+	var evs: Array[Dictionary] = []
+	for i: int in 120:
+		evs.append_array(b.step({"move": 1.0}))
+		if kinds(evs, "me").has("fall"):
+			break
+	check(kinds(evs, "me").has("fall"), "구덩이로 걸어가면 빠진다")
+	check(b.me.hp == Battle.MAX_HP - Battle.FALL_DMG, "빠지면 체력 -%d (%d)" % [Battle.FALL_DMG, b.me.hp])
+	check(b.me.x < 300.0 and b.me.on_ground(), "마지막 단단한 자리로 돌아옴 (x=%.0f)" % b.me.x)
+	# 뛰어서 넘기
+	b = stage(hand_layout())
+	b.me.x = 285.0
+	b.step({"move": 1.0, "jump": true})
+	evs = run(b, 60, {"move": 1.0})
+	check(not kinds(evs, "me").has("fall") and b.me.x > 350.0 and b.me.on_ground(), "뛰면 넘는다 (x=%.0f)" % b.me.x)
+
+
+func test_stage_platform() -> void:
+	var b: Battle = stage(hand_layout())
+	b.me.x = 540.0
+	b.step({"jump": true})
+	run(b, 60)
+	check(b.me.on_ground() and is_equal_approx(b.me.y, -40.0), "발판 아래서 뛰면 발판 위에 선다 (y=%.1f)" % b.me.y)
+	run(b, 80, {"move": 1.0})
+	check(b.me.on_ground() and is_equal_approx(b.me.y, 0.0) and b.me.x > 620.0, "발판 끝으로 걸어 나가면 땅으로 내려온다")
+	# 발판 위 동전
+	b = stage(hand_layout([], [{"x": 560.0, "y": -54.0}]))
+	b.me.x = 540.0
+	b.step({"jump": true})
+	var evs: Array[Dictionary] = run(b, 60, {"move": 0.3})
+	check(kinds(evs, "me").has("coin") and b.coins == 1, "발판 위 동전을 줍는다")
+
+
+func test_stage_mobs() -> void:
+	# 졸개를 베어 쓰러뜨리면 동전
+	var b: Battle = stage(hand_layout([{"kind": "grunt", "x": 160.0, "y": 0.0}]))
+	var evs: Array[Dictionary] = []
+	for i: int in 240:
+		evs.append_array(b.step({"slash": i % 22 == 0}))
+		if not b.mobs[0].alive():
+			break
+	check(not b.mobs[0].alive(), "베면 졸개가 쓰러진다")
+	check(b.coins == Mob.COINS["grunt"], "졸개 동전 %d" % b.coins)
+	var died: bool = false
+	for e: Dictionary in evs:
+		if e["kind"] == "mob_dead":
+			died = true
+	check(died, "mob_dead 일")
+	# 가만히 있으면 졸개가 예고(치켜들기) 뒤에 벤다
+	b = stage(hand_layout([{"kind": "grunt", "x": 120.0, "y": 0.0}]))
+	var saw_windup: bool = false
+	evs = []
+	for i: int in 120:
+		evs.append_array(b.step({}))
+		if b.mobs[0].state == "windup":
+			saw_windup = true
+	check(saw_windup and kinds(evs, "me").has("hurt") and b.me.hp == Battle.MAX_HP - Mob.DMG, "졸개는 예고 뒤에 벤다 (체력 %d)" % b.me.hp)
+	# 떠도는 검: 예고 뒤 날아와 찌른다, 구르면 피한다
+	b = stage(hand_layout([{"kind": "wisp", "x": 200.0, "y": -70.0}]))
+	evs = []
+	for i: int in 200:
+		evs.append_array(b.step({}))
+	check(kinds(evs, "me").has("hurt"), "떠도는 검이 찌른다")
+	# 기술은 닿는 졸개 모두에게
+	b = stage(hand_layout([{"kind": "grunt", "x": 150.0, "y": 0.0}, {"kind": "grunt", "x": 200.0, "y": 0.0}]))
+	var ev: Dictionary = cast(b, 0)
+	check(int(ev.get("mob_hits", 0)) == 2, "기술이 졸개 둘에 닿음 (%s)" % str(ev.get("mob_hits")))
+
+
+func test_stage_gate() -> void:
+	var L: StageLayout = hand_layout()
+	var b: Battle = stage(L)
+	check(not b.foe_awake, "문 앞에선 적 검객이 잔다")
+	b.me.x = L.gate_x + 30.0
+	var evs: Array[Dictionary] = run(b, 20, {"move": 1.0})
+	check(kinds(evs, "me").has("gate") and b.foe_awake and b.gate_closed, "문을 지나면 닫히고 적이 깬다")
+	run(b, 60, {"move": -1.0})
+	check(b.me.x >= L.gate_x + Battle.EDGE - 0.01, "닫힌 문 뒤로는 못 감")
+	check(b.foe.max_hp == Tower.foe_hp(1), "층에 맞는 적 체력")
+
+
+func test_stage_potion() -> void:
+	var st: SaveState = SaveState.new()
+	st.potions = 4
+	var b: Battle = stage(hand_layout(), st)
+	b.me.hp = 10
+	var evs: Array[Dictionary] = b.step({"potion": true})
+	evs.append_array(run(b, Battle.DRINK_TICKS + 2))
+	check(kinds(evs, "me").has("drink_done") and b.me.hp == 10 + Tower.POTION_HEAL and st.potions == 3, "회복약: 다 마시면 체력 +%d" % Tower.POTION_HEAL)
+	# 마시다 맞으면 쏟는다
+	b = stage(hand_layout([{"kind": "grunt", "x": 120.0, "y": 0.0}]), st)
+	b.me.hp = 10
+	for i: int in 26:
+		b.step({})
+	b.step({"potion": true})
+	evs = run(b, Battle.DRINK_TICKS + 2)
+	check(not kinds(evs, "me").has("drink_done") and kinds(evs, "me").has("hurt"), "마시다 맞으면 회복 없음")
+	# 한 판에 3개까지
+	b = stage(hand_layout(), st)
+	st.potions = 9
+	var drank: int = 0
+	for k: int in 5:
+		b.me.hp = 5
+		b.step({"potion": true})
+		var e2: Array[Dictionary] = run(b, Battle.DRINK_TICKS + 2)
+		if kinds(e2, "me").has("drink_done"):
+			drank += 1
+	check(drank == Tower.POTIONS_PER_RUN, "한 판에 %d개까지 (%d)" % [Tower.POTIONS_PER_RUN, drank])
+
+
+func play_stage(seed: int) -> String:
+	var st: SaveState = SaveState.new()
+	var b: Battle = Battle.new(DefaultSword.make(T), st, seed, DATE, null, StageLayout.make(2, seed))
+	var t: int = 0
+	while not b.over and t < 60 * 120:
+		t += 1
+		var inp: Dictionary = scripted(t)
+		inp["move"] = 1.0 if t % 200 < 170 else -1.0
+		if t % 61 == 0:
+			inp["jump"] = true
+		b.step(inp)
+	return b.log_text()
+
+
+func test_stage_same_seed() -> void:
+	check(play_stage(77) == play_stage(77), "같은 시드면 같은 층 판")
+	check(play_stage(77) != play_stage(78), "시드가 다르면 다른 판")
+
+
+func test_tower_rewards() -> void:
+	var st: SaveState = SaveState.new()
+	st.tickets = 0
+	var r: Dictionary = Tower.finish(st, false, 7)
+	check(st.coins == 7 and st.floor_no == 1 and st.shards == 0, "지면: 주운 동전만, 같은 층")
+	r = Tower.finish(st, true, 5)
+	check(st.coins == 7 + 5 + Tower.clear_bonus(1) and st.floor_no == 2 and st.best_floor == 1 and st.shards == 1, "이기면: 보너스, 다음 층, 조각")
+	Tower.finish(st, true, 0)
+	r = Tower.finish(st, true, 0)
+	check(int(r["ticket"]) == 1 and st.tickets == 1 and st.shards == 0 and st.floor_no == 4, "조각 %d개 = 변경권 1장" % Tower.SHARDS_PER_TICKET)
+	check(Tower.foe_hp(1) < Tower.foe_hp(5), "높은 층 적은 더 질기다")
+	var back: SaveState = SaveState.from_dict(JSON.parse_string(JSON.stringify(st.to_dict())))
+	check(back.floor_no == st.floor_no and back.coins == st.coins and back.best_floor == st.best_floor and back.potions == st.potions, "탑 진행 저장·불러오기")
+
+
+func test_shop() -> void:
+	var st: SaveState = SaveState.new()
+	st.coins = 10
+	check(Shop.why_not(st, "potion", DATE) == "동전 모자람" and not Shop.buy(st, "potion", DATE), "동전 모자라면 못 삼")
+	st.coins = 200
+	check(Shop.buy(st, "potion", DATE) and st.potions == 1 and st.coins == 180, "회복약 20")
+	check(Shop.why_not(st, "charm", DATE) == "걸린 기절 없음", "걸린 기절이 없으면 부적 못 삼")
+	st.add_next_fight_stun(2)
+	check(Shop.buy(st, "charm", DATE) and st.pending_stun == 0, "부적: 다음 판 기절 지움")
+	st.add_crack(0)
+	st.add_crack(0)
+	check(Shop.buy(st, "whetstone", DATE) and st.crack == [0, 1, 1], "숫돌: 금 1씩 (%s)" % str(st.crack))
+	check(Shop.why_not(st, "elixir", DATE) == "막힌 기술 없음", "막힌 기술 없으면 새벽 물 못 삼")
+	st.add_daily_limit(1, 1, DATE)
+	st.note_use(1, DATE)
+	check(not st.can_use_skill(1, DATE) and Shop.buy(st, "elixir", DATE) and st.can_use_skill(1, DATE), "새벽 물: 오늘 횟수 다시")
+	var t0: int = st.tickets
+	st.coins = 100
+	check(Shop.buy(st, "ticket", DATE) and st.tickets == t0 + 1 and st.coins == 0, "변경권 100")
 
 
 # ---------- AI JSON ----------

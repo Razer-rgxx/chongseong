@@ -1,6 +1,7 @@
 class_name SaveState
 extends RefCounted
-## user://save.json 에 남는 것: 만든 검, 새김 변경권, 판 밖 대가(다음 판 못 움직임, 하루 횟수, 검의 금).
+## user://save.json 에 남는 것: 만든 검, 새김 변경권, 판 밖 대가(다음 판 못 움직임, 하루 횟수, 검의 금),
+## 탑 진행(층·최고 층), 동전·변경권 조각·회복약.
 
 const PATH: String = "user://save.json"
 const MAX_PENDING_STUN: int = 5
@@ -20,6 +21,13 @@ var daily_limits: Array[int] = [-1, -1, -1]
 var battles: int = 0
 var wins: int = 0
 var seed_base: int = 0
+## 탑: 지금 도전할 층(1부터), 깬 가장 높은 층.
+var floor_no: int = 1
+var best_floor: int = 0
+var coins: int = 0
+## 새김 변경권 조각(Tower.SHARDS_PER_TICKET개면 변경권 1장).
+var shards: int = 0
+var potions: int = 0
 
 
 func _roll_date(date: String) -> void:
@@ -90,6 +98,11 @@ func to_dict() -> Dictionary:
 		"battles": battles,
 		"wins": wins,
 		"seed_base": seed_base,
+		"floor": floor_no,
+		"best_floor": best_floor,
+		"coins": coins,
+		"shards": shards,
+		"potions": potions,
 	}
 
 
@@ -115,6 +128,11 @@ static func from_dict(d: Dictionary) -> SaveState:
 	s.battles = int(d.get("battles", 0))
 	s.wins = int(d.get("wins", 0))
 	s.seed_base = int(d.get("seed_base", 0))
+	s.floor_no = maxi(1, int(d.get("floor", 1)))
+	s.best_floor = maxi(0, int(d.get("best_floor", 0)))
+	s.coins = maxi(0, int(d.get("coins", 0)))
+	s.shards = maxi(0, int(d.get("shards", 0)))
+	s.potions = maxi(0, int(d.get("potions", 0)))
 	return s
 
 

@@ -1,6 +1,8 @@
 class_name Battle
 extends RefCounted
 ## 한 판의 규칙: 실시간 2D 횡스크롤, 고정 틱(초당 60번). 나 대 적 검객(다른 플레이어의 검을 쥔).
+## 판(StageLayout)을 주면 탑 한 층: 구덩이·발판·졸개(Mob)가 있는 길을 지나 문을 넘으면 문이 닫히고 적 검객이 깨어난다.
+## 판이 없으면 1280칸 결투장에서 바로 맞붙는다(테스트용).
 ## 랜덤은 시드 있는 rng 하나만 쓴다(대가 고르기, 적 움직임). 싸움 중에는 AI를 부르지 않는다.
 ## 화면은 매 틱 step(입력)을 부르고, 돌려받은 일(events)과 Fighter 상태를 그리기만 한다.
 ##
@@ -21,6 +23,13 @@ const SKILL_RANGE: float = 150.0
 const SKILL_HEIGHT: float = 70.0
 const MAX_STUN_SEC: float = 6.0
 const MAX_NO_ATTACK_SEC: float = 10.0
+## 구덩이: 이만큼 떨어지면 체력을 잃고 마지막으로 밟은 자리로 돌아온다.
+const FALL_LIMIT: float = 140.0
+const FALL_DMG: int = 3
+const FALL_IFRAMES: int = 60
+## 회복약 마시는 동안(맞으면 쏟는다).
+const DRINK_TICKS: int = 30
+const MOB_IFRAMES: int = 12
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var save: SaveState
@@ -35,15 +44,40 @@ var won: bool = false
 var start_stun_sec: float = 0.0
 var history: Array[Dictionary] = []
 var _events: Array[Dictionary] = []
+## 탑 한 층(없으면 결투장).
+var layout: StageLayout = null
+var mobs: Array[Mob] = []
+## 길에 놓인 동전 [{id, x, y, taken}]
+var pickups: Array[Dictionary] = []
+## 이번 판에 얻은 동전(주운 것 + 졸개).
+var coins: int = 0
+var potions_used: int = 0
+var foe_awake: bool = true
+var gate_closed: bool = false
+var left_wall: float = EDGE
+var right_wall: float = ARENA_W - EDGE
 
 
-func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null) -> void:
+func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null, p_layout: StageLayout = null) -> void:
 	save = p_save
 	date = p_date
 	rng.seed = p_seed
+	layout = p_layout
 	var foe_sword: SwordData = p_foe_sword if p_foe_sword != null else EnemySwords.pick(p_seed, TABLE)
-	me = Fighter.new("나", p_sword, START_ME, 1, MAX_HP)
-	foe = Fighter.new(foe_sword.name, foe_sword, START_FOE, -1, MAX_HP)
+	if layout == null:
+		me = Fighter.new("나", p_sword, START_ME, 1, MAX_HP)
+		foe = Fighter.new(foe_sword.name, foe_sword, START_FOE, -1, MAX_HP)
+	else:
+		me = Fighter.new("나", p_sword, StageLayout.START_X, 1, MAX_HP)
+		foe = Fighter.new(foe_sword.name, foe_sword, layout.boss_x, -1, Tower.foe_hp(layout.floor_no))
+		foe_awake = false
+		right_wall = layout.length - EDGE
+		for i: int in layout.mobs.size():
+			var md: Dictionary = layout.mobs[i]
+			mobs.append(Mob.new(i, md["kind"], md["x"], md["y"]))
+		for i: int in layout.coins.size():
+			var cd: Dictionary = layout.coins[i]
+			pickups.append({"id": i, "x": cd["x"], "y": cd["y"], "taken": false})
 	# 지난 판에서 이어진 대가
 	start_stun_sec = RuleWords.seconds("next_fight_stun", save.take_pending_stun())
 	me.stun_t = secs(start_stun_sec)
@@ -95,6 +129,17 @@ func cooldown_left(i: int) -> float:
 	return float(me.cd[i]) / TICK_HZ
 
 
+## 판 길이(결투장이면 1280).
+func arena_w() -> float:
+	return layout.length if layout != null else ARENA_W
+
+
+## 화면 단추용: 지금 회복약을 마실 수 있나.
+func can_drink() -> bool:
+	return not over and save.potions > 0 and potions_used < Tower.POTIONS_PER_RUN and me.on_ground() \
+		and not me.locked() and not me.busy() and me.hp < me.max_hp
+
+
 func step(input: Dictionary) -> Array[Dictionary]:
 	if over:
 		return []
@@ -102,14 +147,20 @@ func step(input: Dictionary) -> Array[Dictionary]:
 	tick += 1
 	_timers(me)
 	_timers(foe)
-	var foe_in: Dictionary = ai.think(self, rng)
+	var foe_in: Dictionary = ai.think(self, rng) if foe_awake else {}
 	_control(me, input)
-	_control(foe, foe_in)
+	if foe_awake:
+		_control(foe, foe_in)
 	_physics(me)
-	_physics(foe)
+	if foe_awake:
+		_physics(foe)
+	_mobs_step()
 	_separate()
 	_resolve(me, foe)
-	_resolve(foe, me)
+	if foe_awake:
+		_resolve(foe, me)
+	_pickups()
+	_gate()
 	_check_end()
 	history.append_array(_events)
 	return _events
@@ -143,6 +194,12 @@ func _timers(f: Fighter) -> void:
 		"hurt":
 			if f.state_t >= Fighter.HURT_TICKS:
 				f.set_state("idle")
+		"drink":
+			if f.state_t >= DRINK_TICKS:
+				var before: int = f.hp
+				f.hp = mini(f.max_hp, f.hp + Tower.POTION_HEAL)
+				f.set_state("idle")
+				_ev(f, "drink_done", {"heal": f.hp - before, "hp": f.hp})
 
 
 func _control(f: Fighter, inp: Dictionary) -> void:
@@ -175,6 +232,13 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 		f.vx = f.face * Fighter.ROLL_SPEED
 		_ev(f, "roll")
 		return
+	if f == me and inp.get("potion", false) and can_drink():
+		save.potions -= 1
+		potions_used += 1
+		f.set_state("drink")
+		f.vx = 0.0
+		_ev(f, "drink", {"left": save.potions})
+		return
 	var sk: int = int(inp.get("skill", -1))
 	if sk >= 0:
 		if _can_skill(f, sk):
@@ -201,7 +265,8 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 		f.vx = move * Fighter.WALK
 		if inp.get("jump", false):
 			f.vy = Fighter.JUMP_V
-			f.y = -0.01
+			f.y -= 0.01
+			f.grounded = false
 			f.set_state("jump")
 			_ev(f, "jump")
 		elif move != 0.0:
@@ -215,20 +280,52 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 func _physics(f: Fighter) -> void:
 	if f.state == "hurt":
 		f.vx *= 0.85
-	f.x = clampf(f.x + f.vx, EDGE, ARENA_W - EDGE)
-	if not f.on_ground() or f.vy < 0.0:
+	f.x = clampf(f.x + f.vx, left_wall, right_wall)
+	if f.grounded and layout != null:
+		if is_nan(layout.support_at(f.x, f.y)):
+			f.grounded = false   # 발판 끝이나 구덩이로 걸어 나감
+		elif layout.walkable(f.x - 12.0, f.y) and layout.walkable(f.x + 12.0, f.y):
+			f.safe_x = f.x
+			f.safe_y = f.y
+	if not f.grounded:
+		var prev: float = f.y
 		f.vy += Fighter.GRAVITY
 		f.y += f.vy
-		if f.y >= 0.0:
-			f.y = 0.0
-			f.vy = 0.0
-			if f.state == "jump":
-				f.set_state("idle")
+		if f.vy >= 0.0:
+			var land: float = NAN
+			if layout != null:
+				var p: Dictionary = layout.platform_at(f.x, prev, f.y)
+				if not p.is_empty():
+					land = p["y"]
+			if is_nan(land) and prev <= 0.0 and f.y >= 0.0 and (layout == null or layout.solid_floor(f.x)):
+				land = 0.0
+			if not is_nan(land):
+				f.y = land
+				f.vy = 0.0
+				f.grounded = true
+				if f.state == "jump":
+					f.set_state("idle")
+		if layout != null and f.y > FALL_LIMIT:
+			_fall(f)
+
+
+## 구덩이에 빠짐: 체력을 잃고 마지막으로 밟은 단단한 자리로.
+func _fall(f: Fighter) -> void:
+	f.hp = maxi(0, f.hp - FALL_DMG)
+	f.x = f.safe_x
+	f.y = f.safe_y
+	f.vx = 0.0
+	f.vy = 0.0
+	f.grounded = true
+	f.skill = -1
+	f.iframe_t = FALL_IFRAMES
+	f.set_state("idle")
+	_ev(f, "fall", {"dmg": FALL_DMG, "hp": f.hp})
 
 
 ## 두 몸이 겹치지 않게 민다(구르는 중이면 지나갈 수 있다).
 func _separate() -> void:
-	if not me.alive() or not foe.alive() or me.state == "roll" or foe.state == "roll":
+	if not foe_awake or not me.alive() or not foe.alive() or me.state == "roll" or foe.state == "roll":
 		return
 	var dx: float = foe.x - me.x
 	var need: float = Fighter.BODY_HALF * 2.0
@@ -236,8 +333,8 @@ func _separate() -> void:
 		return
 	var sgn: float = 1.0 if dx >= 0.0 else -1.0
 	var push: float = (need - absf(dx)) / 2.0
-	me.x = clampf(me.x - sgn * push, EDGE, ARENA_W - EDGE)
-	foe.x = clampf(foe.x + sgn * push, EDGE, ARENA_W - EDGE)
+	me.x = clampf(me.x - sgn * push, left_wall, right_wall)
+	foe.x = clampf(foe.x + sgn * push, left_wall, right_wall)
 
 
 func _in_reach(a: Fighter, b: Fighter, r: float, h: float = 36.0) -> bool:
@@ -249,7 +346,11 @@ func _resolve(a: Fighter, b: Fighter) -> void:
 	if not a.alive():
 		return
 	if a.state == "slash" and not a.slash_hit and a.state_t >= Fighter.SLASH_HIT_FROM and a.state_t <= Fighter.SLASH_HIT_TO:
-		if _in_reach(a, b, a.reach()):
+		if a == me:
+			for m: Mob in mobs:
+				if m.alive() and m.iframe_t == 0 and _mob_in_reach(a, m, a.reach() + 6.0, 40.0):
+					_hurt_mob(m, Fighter.SLASH_DMG, a.face, "slash")
+		if (b != foe or foe_awake) and _in_reach(a, b, a.reach()):
 			a.slash_hit = true
 			_strike(a, b, Fighter.SLASH_DMG, "slash")
 	if a.state == "windup" and a.state_t >= a.windup_ticks:
@@ -259,7 +360,7 @@ func _resolve(a: Fighter, b: Fighter) -> void:
 
 ## 맞히기: 구르기 무적이면 피함, 막기 중이면 막힘, 아니면 체력이 줄고 비틀거린다(기술 예고도 끊긴다).
 func _target_result(a: Fighter, b: Fighter, r: float, h: float) -> String:
-	if not b.alive() or not _in_reach(a, b, r, h):
+	if not b.alive() or (b == foe and not foe_awake) or not _in_reach(a, b, r, h):
 		return "miss"
 	if b.invulnerable():
 		return "dodge"
@@ -277,13 +378,17 @@ func _strike(a: Fighter, b: Fighter, dmg: int, by: String) -> void:
 
 
 func _hurt(a: Fighter, b: Fighter, dmg: int, by: String) -> void:
+	_hurt_dir(a.face, b, dmg, by)
+
+
+func _hurt_dir(dir: int, b: Fighter, dmg: int, by: String) -> void:
 	b.hp = maxi(0, b.hp - dmg)
 	b.iframe_t = Fighter.HURT_IFRAMES
 	if b.state == "windup":
 		_ev(b, "interrupt", {"skill": b.skill})
 	b.skill = -1
 	b.set_state("hurt")
-	b.vx = a.face * 2.6
+	b.vx = dir * 2.6
 	_ev(b, "hurt", {"dmg": dmg, "by": by, "hp": b.hp})
 
 
@@ -325,6 +430,25 @@ func _fire_skill(a: Fighter, b: Fighter) -> void:
 	ev["cost_index"] = k
 	ev["cost"] = sk.costs[k]
 	ev["cost_name"] = sk.cost_names[k] if k < sk.cost_names.size() else ""
+	# 내 기술은 닿는 졸개 모두에게도
+	if a == me and targeted:
+		var hit_mobs: int = 0
+		for m: Mob in mobs:
+			if not m.alive() or not _mob_in_reach(a, m, SKILL_RANGE, SKILL_HEIGHT):
+				continue
+			hit_mobs += 1
+			var mdmg: int = 0
+			for e: Dictionary in eff:
+				match String(e["w"]):
+					"enemy_hp":
+						mdmg += int(e["n"])
+					"win_now":
+						mdmg += m.hp
+					"enemy_skip":
+						m.stun_t = maxi(m.stun_t, secs(RuleWords.seconds("enemy_skip", int(e["n"]))))
+			if mdmg > 0:
+				_hurt_mob(m, mdmg, a.face, "skill")
+		ev["mob_hits"] = hit_mobs
 	_ev(a, "skill", ev)
 	if dmg > 0:
 		_hurt(a, b, dmg, "skill")
@@ -356,6 +480,80 @@ func _apply_cost(f: Fighter, i: int, c: Dictionary) -> void:
 				save.add_crack(i)
 
 
+func _mob_body_y(m: Mob) -> float:
+	return m.y - 14.0 if m.kind == "grunt" else m.y
+
+
+func _mob_in_reach(a: Fighter, m: Mob, r: float, h: float) -> bool:
+	var dx: float = (m.x - a.x) * a.face
+	return dx >= -Fighter.BODY_HALF - 4.0 and dx <= r + Fighter.BODY_HALF and absf(_mob_body_y(m) - (a.y - 22.0)) < h
+
+
+func _mev(m: Mob, kind: String, extra: Dictionary = {}) -> void:
+	var e: Dictionary = {"t": tick, "who": "mob", "id": m.id, "kind": kind}
+	e.merge(extra)
+	_events.append(e)
+
+
+func _hurt_mob(m: Mob, dmg: int, dir: int, by: String) -> void:
+	if m.state == "windup":
+		_mev(m, "interrupt")
+	m.hp = maxi(0, m.hp - dmg)
+	m.iframe_t = MOB_IFRAMES
+	m.vx = dir * 2.5
+	if m.alive():
+		m.set_state("hurt")
+		_mev(m, "hurt", {"dmg": dmg, "by": by})
+		return
+	m.set_state("dead")
+	var c: int = int(Mob.COINS.get(m.kind, 1))
+	coins += c
+	_mev(m, "mob_dead", {"coins": c, "x": m.x, "y": _mob_body_y(m)})
+
+
+func _mobs_step() -> void:
+	for m: Mob in mobs:
+		if not m.alive():
+			m.state_t += 1
+			continue
+		m.think(me, layout, rng)
+		if not m.striking() or not me.alive():
+			continue
+		var touch: bool
+		if m.kind == "grunt":
+			var dx: float = (me.x - m.x) * m.face
+			touch = dx >= -Fighter.BODY_HALF and dx <= Mob.GRUNT_REACH + Fighter.BODY_HALF and absf(me.y - m.y) < 36.0
+		else:
+			touch = Vector2(me.x - m.x, (me.y - 22.0) - m.y).length() < 22.0
+		if not touch:
+			continue
+		m.hit_done = true
+		if me.invulnerable():
+			_ev(me, "dodge", {"by": "mob"})
+		elif me.shield_t > 0:
+			_ev(me, "block", {"by": "mob"})
+		else:
+			_hurt_dir(m.face, me, Mob.DMG, "mob")
+
+
+func _pickups() -> void:
+	for p: Dictionary in pickups:
+		if not p["taken"] and absf(float(p["x"]) - me.x) < 14.0 and absf(float(p["y"]) - (me.y - 16.0)) < 26.0:
+			p["taken"] = true
+			coins += 1
+			_ev(me, "coin", {"id": p["id"], "x": p["x"], "y": p["y"]})
+
+
+## 문을 지나면 닫히고(뒤로 못 감) 적 검객이 깨어난다.
+func _gate() -> void:
+	if layout == null or gate_closed or me.x < layout.gate_x + 40.0:
+		return
+	gate_closed = true
+	foe_awake = true
+	left_wall = layout.gate_x + EDGE
+	_ev(me, "gate")
+
+
 func _check_end() -> void:
 	if over:
 		return
@@ -375,4 +573,7 @@ func _check_end() -> void:
 
 ## 같은 시드 비교용: 한 판의 기록을 글로.
 func log_text() -> String:
-	return JSON.stringify({"ev": history, "me": me.to_dict(), "foe": foe.to_dict(), "tick": tick})
+	var ms: Array = []
+	for m: Mob in mobs:
+		ms.append(m.to_dict())
+	return JSON.stringify({"ev": history, "me": me.to_dict(), "foe": foe.to_dict(), "mobs": ms, "coins": coins, "tick": tick})
