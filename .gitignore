@@ -1,0 +1,13 @@
+# Godot 캐시·빌드
+.godot/
+/android/
+*.apk
+*.aab
+*.tmp
+
+# 비밀(절대 올리지 않음): API 키, 서명 열쇠
+api_key.txt
+*.key
+.env
+*.keystore
+*.jks

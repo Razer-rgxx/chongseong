@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeightTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/weight_table.gd" id="1_wt"]
+
+[resource]
+script = ExtResource("1_wt")
+effects = {
+"enemy_hp": {"min": 1, "max": 10, "per": 1.0},
+"self_hp": {"min": -3, "max": 3, "per": 1.5, "neg_per": 1.0},
+"shield": {"min": 1, "max": 3, "per": 2.0},
+"enemy_skip": {"min": 1, "max": 3, "per": 2.5},
+"win_now": {"min": 1, "max": 1, "fixed": 24.0}
+}
+costs = {
+"no_attack": {"min": 1, "max": 3, "per": 2.0},
+"stun": {"min": 1, "max": 3, "per": 2.5},
+"self_hp": {"min": 1, "max": 3, "per": 2.0},
+"next_fight_stun": {"min": 1, "max": 5, "per": 2.0},
+"daily_limit": {"min": 1, "max": 5, "table": [15.0, 11.0, 8.0, 5.0, 3.0]},
+"sword_crack": {"min": 1, "max": 1, "fixed": 6.0}
+}
+tolerance = 1.5
+max_effect_score = 22.0
+max_extra_costs = 2
+min_cost_score = 2.0

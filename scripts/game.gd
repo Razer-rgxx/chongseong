@@ -1,0 +1,33 @@
+extends Node
+## 자동 로드(Game). 저장 상태와 무게 표를 들고 있다. 규칙은 scripts/core/ 에 있다.
+
+const WEIGHTS: WeightTable = preload("res://data/weights.tres")
+
+var table: WeightTable = WEIGHTS
+var state: SaveState = SaveState.new()
+
+
+func _ready() -> void:
+	state = SaveState.load_from()
+	if state.seed_base == 0:
+		# 시드의 밑값만 시계에서 한 번 정한다. 그 뒤 판마다 seed_base*1000 + 판 수.
+		state.seed_base = int(Time.get_unix_time_from_system()) % 1000000 + 1
+
+
+func today() -> String:
+	return Time.get_date_string_from_system()
+
+
+func save() -> void:
+	state.save_to()
+
+
+func next_seed() -> int:
+	return state.seed_base * 1000 + state.battles
+
+
+## 들고 싸울 검(아직 안 만들었으면 기본 검).
+func current_sword() -> SwordData:
+	if state.sword == null:
+		return DefaultSword.make(table)
+	return state.sword
