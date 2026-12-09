@@ -54,6 +54,19 @@ var _sfx: Sfx
 var _no_attack_note: int = 0
 ## 그림마다 방금 띄운 글 수(겹치지 않게 위로 쌓는다).
 var _pop_stack: Dictionary = {}
+var _obj_views: Dictionary = {}   # 대본 물체 id → FxSheet
+var _rules: Label
+var _dark: ColorRect
+var _dark_mat: ShaderMaterial
+
+const DARK_SHADER: String = """shader_type canvas_item;
+uniform vec2 hole = vec2(0.0);
+uniform vec2 rect = vec2(1280.0, 720.0);
+uniform float r = 110.0;
+void fragment() {
+	float d = distance(UV * rect, hole);
+	COLOR = vec4(0.0, 0.0, 0.02, 0.93 * smoothstep(r * 0.6, r, d));
+}"""
 
 
 func _enter_tree() -> void:
@@ -130,7 +143,7 @@ func _show_intro() -> void:
 	info.add_child(UiTheme.label(foe_sw.name, 44, UiTheme.BAD, false))
 	info.add_child(UiTheme.label("새긴 글: " + ("「%s」" % foe_sw.engrave if foe_sw.engrave != "" else "없음"), 22, UiTheme.ACCENT))
 	for sk: SwordData.Skill in foe_sw.skills:
-		info.add_child(UiTheme.label("· %s — %s" % [sk.name, RuleWords.describe_list(sk.effects, false)], 22, UiTheme.TEXT))
+		info.add_child(UiTheme.label("· %s — %s" % [sk.name, UiTheme.skill_summary(sk)], 22, UiTheme.TEXT))
 	var go: Button = UiTheme.button("결투 시작", 33)
 	go.pressed.connect(func() -> void:
 		_intro.queue_free()
@@ -191,6 +204,17 @@ func _build() -> void:
 	FxSheet.warm(battle.me.sword.fx_index())
 	FxSheet.warm(battle.foe.sword.fx_index())
 
+	# 어둠 규칙: 상대가 걸면 내 둘레만 보인다
+	_dark = ColorRect.new()
+	_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dark_mat = ShaderMaterial.new()
+	_dark_mat.shader = Shader.new()
+	_dark_mat.shader.code = DARK_SHADER
+	_dark.material = _dark_mat
+	_dark.visible = false
+	add_child(_dark)
+
 	_fx = FxLayer.new()
 	add_child(_fx)
 	_sfx = Sfx.new()
@@ -232,6 +256,13 @@ func _build() -> void:
 	_tele.offset_left = -400
 	_tele.offset_right = 400
 	_hud.add_child(_tele)
+	_rules = UiTheme.label("", 22, Color("b9a8ff"), false)
+	_rules.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rules.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_rules.offset_top = 176
+	_rules.offset_left = -400
+	_rules.offset_right = 400
+	_hud.add_child(_rules)
 
 	_controls = TouchControls.new()
 	_hud.add_child(_controls)
@@ -331,12 +362,33 @@ func _on_event(e: Dictionary) -> void:
 			_popup_at(v, String(e["name"]), Color("ff8a5a"), 0.9)
 		"slash":
 			_sfx.play("swing", -6.0, 0.92 + 0.04 * (battle.tick % 5))
+		"blink":
+			# 순간이동: 떠난 자리와 닿은 자리에 번쩍
+			var col: Color = SwordPainter.glow_color((v as FighterView).fighter.sword.design)
+			_fx.hit(_world.to_global(Vector2(float(e["from"]), GROUND_Y - 30.0)), Vector2(0, -1), col, 1.2)
+			_fx.hit(_world.to_global(Vector2(float(e["to"]), GROUND_Y - 30.0)), Vector2(0, -1), col, 1.2)
+		"heal":
+			_popup_at(v, "+%d" % int(e["n"]), UiTheme.GOOD, 0.9)
+		"hp_loss":
+			_popup_at(v, "-%d" % int(e["n"]), UiTheme.BAD, 0.8, 0.0, 28)
+		"fx":
+			_world_fx(int(e["look"]), Vector2(float(e["x"]), float(e["y"])), (v as FighterView).fighter.face)
+		"say":
+			_popup_at(v, "“%s”" % String(e["text"]), Color("f3e6c8"), 1.6, 26.0)
+		"rule":
+			_tele.text = "판이 바뀐다: %s" % RULE_NAMES.get(String(e["name"]), String(e["name"]))
+			_tele_left = 1.6
+			_kick(0, 0.25, 3.0)
+			_sfx.play("cast", -6.0, 0.8)
+		"turn":
+			_popup_at(v, "차례", Color("b9a8ff"), 0.6)
+		"obj_hit":
+			_fx.hit(_world.to_global(Vector2(float(e["x"]), GROUND_Y + float(e["y"]))), Vector2(0, -1), Color.WHITE, 0.8)
+			_sfx.play("hit", -6.0)
+		"obj_gone":
+			if String(e.get("why", "")) == "broken":
+				_fx.hit(_world.to_global(Vector2(float(e["x"]), GROUND_Y + float(e["y"]))), Vector2(0, -1), Color("ffd27a"), 1.0)
 		"skill":
-			if e.has("blink_from"):
-				# 순간이동: 떠난 자리와 닿은 자리에 번쩍
-				var col: Color = SwordPainter.glow_color((v as FighterView).fighter.sword.design)
-				_fx.hit(_world.to_global(Vector2(float(e["blink_from"]), GROUND_Y - 30.0)), Vector2(0, -1), col, 1.2)
-				_fx.hit(_world.to_global(Vector2((v as FighterView).fighter.x, GROUND_Y - 30.0)), Vector2(0, -1), col, 1.2)
 			_play_skill_fx(v as FighterView, e)
 			_sfx.play("cast", -4.0)
 			if e["who"] == "me":
@@ -419,6 +471,77 @@ func _finish() -> void:
 		_again.text = "%d층 다시 도전" % Game.state.floor_no
 	lines.append("가진 동전 %d" % Game.state.coins)
 	_end_detail.text = "\n".join(lines)
+
+
+const RULE_NAMES: Dictionary = {"turns": "턴제", "time": "시간", "gravity": "무게", "walls": "좁은 결투장", "flip": "좌우 뒤집힘", "dark": "어둠"}
+
+
+## 대본 fx: 이펙트 하나를 세계 (x, 땅 기준 y)에 한 번 튼다.
+func _world_fx(idx: int, at: Vector2, face: int) -> void:
+	if idx < 0:
+		return
+	var fx: FxSheet = FxSheet.new()
+	fx.setup(idx, face)
+	fx.position = Vector2(at.x, GROUND_Y + at.y)
+	_world.add_child(fx)
+
+
+## 대본 물체를 FxSheet로 그린다: 새 것은 만들고, 사라진 것은 지운다.
+func _sync_objects() -> void:
+	var seen: Dictionary = {}
+	for o: ScriptRunner.Obj in battle.scripts.objects:
+		if o.gone:
+			continue
+		seen[o.id] = true
+		var fx: FxSheet = _obj_views.get(o.id)
+		if fx == null:
+			fx = FxSheet.new()
+			fx.setup(o.look, o.face, 64.0 * o.size)
+			fx.forever = true
+			_world.add_child(fx)
+			_obj_views[o.id] = fx
+			fx.position = Vector2(o.x, GROUND_Y + o.y)
+		var p: Vector2 = Vector2(o.x, GROUND_Y + o.y)
+		if String(fx.base.get("role", "")) == "shot" and p.distance_squared_to(fx.position) > 0.5:
+			var k: float = absf(fx.scale.y)
+			fx.scale = Vector2(k, k)
+			fx.rotation = (p - fx.position).angle()
+		fx.position = p
+	for id: int in _obj_views.keys():
+		if not seen.has(id):
+			var gone: FxSheet = _obj_views[id]
+			_obj_views.erase(id)
+			if is_instance_valid(gone):
+				gone.queue_free()
+
+
+## 판 규칙 표시줄과 어둠 덮개.
+func _show_rules() -> void:
+	var sc: ScriptRunner = battle.scripts
+	var parts: PackedStringArray = []
+	for name: String in sc.rules:
+		var rd: Dictionary = sc.rules[name]
+		var left: float = maxf(0.0, float(int(rd["until"]) - battle.tick) / Battle.TICK_HZ)
+		var txt: String = RULE_NAMES.get(name, name)
+		match name:
+			"turns":
+				txt += " — %s 차례" % ("내" if rd["turn"] == battle.me else "적")
+			"time":
+				var tv: float = float(rd.get("value", 1.0))
+				txt = "시간 멈춤" if tv < 0.05 else ("시간 느림" if tv < 1.0 else "시간 빠름")
+			"flip":
+				txt += " (%s)" % ("내 조작" if sc.flipped(battle, battle.me) else "적 조작")
+			"dark":
+				txt += " (%s)" % ("내 눈" if rd["by"] != battle.me else "적 눈")
+		parts.append("%s %.1f초" % [txt, left])
+	_rules.text = " · ".join(parts)
+	var dark_me: bool = sc.dark_by() != null and sc.dark_by() != battle.me
+	_dark.visible = dark_me
+	if dark_me:
+		var at: Vector2 = _world.get_global_transform() * (_me_view.position + Vector2(0, -30))
+		_dark_mat.set_shader_parameter("hole", at - global_position)
+		_dark_mat.set_shader_parameter("rect", size)
+		_dark_mat.set_shader_parameter("r", 150.0)
 
 
 ## 검의 이펙트(500개 중 하나)를 세계 안에 튼다. 갈래(role)로 놓는 곳이 다르다:
@@ -556,8 +679,17 @@ func _process(delta: float) -> void:
 	_world.position = Vector2(-roundf(_cam_x) * WORLD_SCALE, ground_screen - GROUND_Y * WORLD_SCALE) + shake
 	_far.position = Vector2(roundf(_cam_x * FAR_PARALLAX), 0)
 	for v: FighterView in [_me_view, _foe_view]:
-		v.position = Vector2(roundf(v.fighter.x), roundf(GROUND_Y + v.fighter.y))
+		var fi: Fighter = v.fighter
+		v.position = Vector2(roundf(fi.x), roundf(GROUND_Y + fi.y))
 		v.refresh(delta)
+		var k: float = fi.mul("size")
+		v.scale = Vector2(k, k)
+		# 보이지 않음: 나는 흐릿하게, 적은 거의 안 보이게. 시간이 멈춘 쪽은 푸르게.
+		var a: float = 1.0 if fi.visible() else (0.3 if v == _me_view else 0.06)
+		var stopped: bool = fi.mul("time") * battle.scripts.world_time() < 0.05
+		v.modulate = Color(0.6, 0.75, 1.0, a) if stopped else Color(1, 1, 1, a)
+	_sync_objects()
+	_show_rules()
 	for mv: MobView in _mob_views:
 		mv.position = Vector2(roundf(mv.mob.x), roundf(GROUND_Y + mv.mob.y))
 		mv.refresh(delta)
@@ -575,6 +707,10 @@ func _process(delta: float) -> void:
 		st.append("기절 %.1f초" % (float(me.stun_t) / Battle.TICK_HZ))
 	if me.no_attack_t > 0:
 		st.append("베기·기술 금지 %.1f초" % (float(me.no_attack_t) / Battle.TICK_HZ))
+	if battle.scripts.flipped(battle, me):
+		st.append("좌우 뒤집힘")
+	if me.timer("no_move") > 0:
+		st.append("못 걸음 %.1f초" % (float(me.timer("no_move")) / Battle.TICK_HZ))
 	if me.shield_t > 0:
 		st.append("막기 %.1f초" % (float(me.shield_t) / Battle.TICK_HZ))
 	if Game.state.pending_stun > 0:

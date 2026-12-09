@@ -73,8 +73,18 @@ static func button(text: String, size: int = 22) -> Button:
 
 
 ## 기술 한 줄 설명: 효과와 대가 후보 3개.
+## 기술 한 줄 요약: 예전 기술은 효과 낱말, 대본 기술은 바꾼 점(changed)과 시험 결과.
+static func skill_summary(sk: SwordData.Skill) -> String:
+	if sk.legacy():
+		return RuleWords.describe_list(sk.effects, false)
+	var s: String = SkillProbe.describe(sk.probe)
+	if sk.changed != "":
+		s = sk.changed + " · " + s
+	return s
+
+
 static func skill_lines(sk: SwordData.Skill, crack: int = 0) -> String:
-	var s: String = "%s — %s" % [sk.name, RuleWords.describe_list(sk.effects, false)]
+	var s: String = "%s — %s" % [sk.name, skill_summary(sk)]
 	if crack > 0:
 		s += " (금 -%d)" % crack
 	for k: int in sk.costs.size():

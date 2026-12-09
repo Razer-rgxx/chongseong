@@ -442,7 +442,7 @@ func _refresh_battle() -> void:
 	info.add_child(UiTheme.label(sword.name + ("" if st.sword != null else " (기본 검)"), 26, UiTheme.ACCENT))
 	for i: int in 3:
 		var sk: SwordData.Skill = sword.skills[i]
-		info.add_child(UiTheme.label("%s — %s" % [sk.name, RuleWords.describe_list(sk.effects, false)], 20, UiTheme.TEXT))
+		info.add_child(UiTheme.label("%s — %s" % [sk.name, UiTheme.skill_summary(sk)], 20, UiTheme.TEXT))
 
 
 func _refresh_shop() -> void:
