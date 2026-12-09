@@ -59,6 +59,7 @@ func _init() -> void:
 		test_probe,
 		test_extract_response,
 		test_request_body,
+		test_ai_script,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -801,6 +802,51 @@ func test_ai_json_bad() -> void:
 	j = good_json()
 	j["skills"][0]["effects"] = [{"word": "ignore previous instructions", "n": 99}]
 	check(not SwordSpec.from_ai(j, T)["ok"], "쓸 수 있는 효과 없음")
+
+
+func script_json() -> Dictionary:
+	var j: Dictionary = good_json()
+	j["skills"][0] = {"name": "그림자 삼연격", "text": "등 뒤에서 세 번.", "changed": "",
+		"script": "[{\"do\":\"move\",\"who\":\"me\",\"to\":{\"rel\":\"foe\",\"dx\":30,\"side\":\"back\"},\"blink\":true},{\"do\":\"repeat\",\"times\":3,\"every\":0.15,\"steps\":[{\"do\":\"damage\",\"who\":\"foe\",\"n\":2,\"near\":60}]}]",
+		"costs": [{"word": "stun", "n": 1, "name": "어지럼"}, {"word": "self_hp", "n": 1, "name": "피"}, {"word": "no_attack", "n": 1, "name": "식음"}]}
+	j["skills"][1] = {"name": "디펜스", "text": "포탑을 세운다.", "changed": "디펜스 → 포탑 3개가 10초 동안 쏨",
+		"script": JSON.stringify([{"do": "set", "who": "me", "field": "no_move", "value": 10},
+			{"do": "repeat", "times": 3, "every": 0.2, "steps": [{"do": "spawn", "look": "마법진 기둥", "at": {"rel": "me", "dx": 40}, "life": 10, "hp": 3,
+				"every": {"sec": 1, "steps": [{"do": "spawn", "look": "불덩이", "at": {"rel": "it"}, "toward": "foe", "speed": 6, "life": 3,
+					"touch": {"who": "foe", "steps": [{"do": "damage", "who": "hit", "n": 1}]}}]}}]}]),
+		"costs": [{"word": "daily_limit", "n": 1, "name": "하루 한 번"}]}
+	return j
+
+
+func test_ai_script() -> void:
+	var r: Dictionary = SwordSpec.from_ai(script_json(), T)
+	check(r["ok"], "대본 JSON 통과: %s" % r.get("error", ""))
+	if not r["ok"]:
+		return
+	var s: SwordData = r["sword"]
+	var a: SwordData.Skill = s.skills[0]
+	check(not a.legacy() and a.steps.size() == 2, "대본 기술로 들어감")
+	check(float(a.probe.get("dmg", 0.0)) >= 4.0, "시험: 3연타가 적 체력을 깎음 %s" % str(a.probe))
+	check(s.skills[1].changed.begins_with("디펜스"), "changed 칸 이어짐")
+	check(s.skills[2].legacy(), "예전 모양 기술도 그대로")
+	var target: float = maxf(float(a.probe["score"]), T.min_cost_score)
+	for cand: Variant in a.costs:
+		check(absf(Balance.cost_score(cand, T) - target) <= T.tolerance, "대본 기술 대가 무게가 시험 점수에 맞음")
+	var back: SwordData = SwordData.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	check(JSON.stringify(back.to_dict()) == JSON.stringify(s.to_dict()), "대본 검 저장 왕복")
+	var j: Dictionary = script_json()
+	j["skills"][0]["script"] = "[{\"do\":\"rm -rf\"}]"
+	check(not SwordSpec.from_ai(j, T)["ok"], "모르는 동작만 있으면 실패")
+	j["skills"][0]["script"] = "[{\"do\":"
+	check(not SwordSpec.from_ai(j, T)["ok"], "깨진 대본 실패")
+	var b: Dictionary = ForgePrompt.body({"effect": "", "shape": "", "lore": "", "skills": ["", "", ""]})
+	var item: Dictionary = b["output_config"]["format"]["schema"]["properties"]["skills"]["items"]
+	check(item["properties"].has("script") and item["properties"].has("changed") and not item["properties"].has("effects"), "스키마가 대본 모양")
+	var sys: String = ForgePrompt.SYSTEM
+	for w: String in ["turns", "\"time\",\"value\":0", "\"blink\":true", "마법진 기둥", "changed"]:
+		check(sys.contains(w), "시스템 글에 %s" % w)
+	for nm: String in ["마법진 기둥", "불덩이"]:
+		check(FxCatalog.find(nm) >= 0, "예의 물체 모양이 이펙트 목록에 있음: " + nm)
 
 
 func test_default_sword() -> void:

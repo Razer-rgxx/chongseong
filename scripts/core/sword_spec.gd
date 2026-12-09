@@ -109,21 +109,36 @@ static func from_ai(data: Variant, t: WeightTable, cells: Dictionary = {}) -> Di
 		var tx: Variant = _str(sd, "text", LINE_MAX)
 		if sn == null or tx == null:
 			return fail("기술 이름·연출 글 없음")
-		if typeof(sd.get("effects")) != TYPE_ARRAY or typeof(sd.get("costs")) != TYPE_ARRAY:
-			return fail("효과·대가 목록 없음")
-		var raw_e: Array = sd["effects"]
+		if typeof(sd.get("costs")) != TYPE_ARRAY:
+			return fail("대가 목록 없음")
 		var raw_c: Array = sd["costs"]
-		var any_e: bool = false
-		for e: Variant in raw_e:
-			if not RuleWords.clamp_effect(e, t).is_empty():
-				any_e = true
-		if not any_e:
-			return fail("쓸 수 있는 효과 낱말 없음")
-		var bal: Dictionary = Balance.balance_skill(raw_e, raw_c, t)
 		var sk: SwordData.Skill = SwordData.Skill.new()
 		sk.name = sn
 		sk.text = tx
-		sk.effects = bal["effects"]
+		var bal: Dictionary
+		if sd.has("script"):
+			# 대본 기술: 검사 → 세기 시험 → 대가 맞추기
+			var steps: Array = SkillScript.parse(sd["script"])
+			if steps.is_empty():
+				return fail("대본에 쓸 동작 없음")
+			bal = SkillProbe.balance(steps, raw_c, t)
+			sk.steps = steps
+			sk.probe = bal["probe"]
+			var ch: Variant = _str(sd, "changed", LINE_MAX)
+			sk.changed = ch if ch != null else ""
+		else:
+			# 예전 모양(효과 낱말)
+			if typeof(sd.get("effects")) != TYPE_ARRAY:
+				return fail("효과·대본 없음")
+			var raw_e: Array = sd["effects"]
+			var any_e: bool = false
+			for e: Variant in raw_e:
+				if not RuleWords.clamp_effect(e, t).is_empty():
+					any_e = true
+			if not any_e:
+				return fail("쓸 수 있는 효과 낱말 없음")
+			bal = Balance.balance_skill(raw_e, raw_c, t)
+			sk.effects = bal["effects"]
 		sk.costs = bal["costs"]
 		for si: Variant in bal["src"]:
 			var nm2: String = ""
