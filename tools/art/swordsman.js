@@ -342,13 +342,15 @@ function knight(S, J, look, sway, K, v) {
     const sx = hx + (cx - hx) * 0.38, sy = hy + (cy - hy) * 0.38;   // 반짝임 중심(빛 쪽 끝에서 조금 안)
     let md = 1;
     for (const [x, y] of pts) md = Math.max(md, Math.hypot(x - sx, y - sy));
-    const dk = o.dark ? 0.68 : 1, b0 = o.base ?? 0;
+    const dk = o.dark ? 0.7 : 1, b0 = o.base ?? 0;
     for (const [x, y] of pts) {
       let t = o.mode === 'ball' ? 1 - Math.hypot(x - sx, y - sy) / md : (x * LX + y * LY - mn) / Math.max(1, mx - mn);
       t = Math.max(0, Math.min(1, t + b0));
-      let k = t > 0.84 && o.shine !== false && !o.dark ? 0.98 : t > 0.6 ? 0.78 : t > 0.3 ? 0.56 : 0.34;
+      // 쇠: 그늘 → 중간 → 어두운 반사 띠 → 밝음 → 1~2칸 반짝임. 천(shine:false)은 세 단만.
+      let k = o.shine === false ? (t > 0.62 ? 0.7 : t > 0.3 ? 0.5 : 0.3)
+        : t > 0.9 && !o.dark ? 1 : t > 0.64 ? 0.8 : t > 0.55 ? 0.44 : t > 0.24 ? 0.56 : 0.3;
       const edge = !T.has(x + 1, y) || !T.has(x - 1, y) || !T.has(x, y + 1) || !T.has(x, y - 1);
-      if (edge) k = t > 0.7 ? Math.min(k, 0.86) : 0.16;
+      if (edge) k = t > 0.6 ? Math.min(k, 0.9) : 0.12;   // 빛 쪽 테는 밝게, 그늘 쪽은 진하게
       S.mark(x, y, R(ramp, k * dk));
     }
     return T;
@@ -380,105 +382,93 @@ function knight(S, J, look, sway, K, v) {
   const H = J.head, Ft = fr(J.shoulder, J.hip);   // 몸통: s 0(어깨)~18, w 앞(+)
   const kneeMid = lerp(J.kneeF, J.kneeB, 0.5), footMid = lerp(J.footF, J.footB, 0.5);
 
-  // 1) 망토: 판 여섯(주름마다 빛 받는 쪽이 번갈아), 끝은 해진 톱니
-  const hem = lerp(kneeMid, footMid, 0.8);
+  // 1) 망토: 크게 펼쳐져 실루엣을 만든다. 판 여섯(주름마다 빛 받는 쪽이 번갈아), 끝은 해진 톱니
+  const hem = lerp(kneeMid, footMid, 0.95);
   const CP = (/** @type {number} */ o, /** @type {number} */ t, /** @type {number} */ rag) => ({
-    x: J.shoulder.x + (hem.x - J.shoulder.x) * t + bx * (1.5 + o * (3 + t * 9)) + sway * t * t * 2.6 * (0.5 + o),
-    y: J.shoulder.y + 0.5 + (hem.y - rag * t * t - J.shoulder.y - 0.5) * t + by * (1.5 + o * (3 + t * 9)) - o * t * 1.5 });
-  const rags = [0.4, 2.2, 0.8, 2.8, 1.0, 2.0, 0.6];
+    x: J.shoulder.x + (hem.x - J.shoulder.x) * t + bx * (1.5 + o * (3.5 + t * 14)) + sway * t * t * 3 * (0.5 + o),
+    y: J.shoulder.y + 0.5 + (hem.y + 1 - rag * t * t - J.shoulder.y - 0.5) * t + by * (1.5 + o * (3.5 + t * 14)) - o * t * 3 });
+  const rags = [0.4, 2.6, 0.8, 3.2, 1.0, 2.4, 0.6];
   for (let j = 0; j < 6; j++) {
     const o0 = j / 6, o1 = (j + 1) / 6, pts = [];
     for (let i = 0; i <= 10; i++) pts.push(CP(o0, i / 10, rags[j]));
-    pts.push(CP((o0 + o1) / 2, 1, (rags[j] + rags[j + 1]) / 2 + (j % 2 ? -1.6 : 1.4)));
+    pts.push(CP((o0 + o1) / 2, 1, (rags[j] + rags[j + 1]) / 2 + (j % 2 ? -1.8 : 1.6)));
     for (let i = 10; i >= 0; i--) pts.push(CP(o1, i / 10, rags[j + 1]));
-    vol((g) => g.poly(pts), CAPE, { shine: false, base: j === 5 ? 0.25 : (j % 2 ? 0.08 : -0.12) });
+    vol((g) => g.poly(pts), CAPE, { shine: false, base: j === 5 ? 0.25 : (j % 2 ? 0.1 : -0.14) });
   }
 
-  // 2) 다리: 넓적다리 판(위가 넓다) → 큰 무릎 덮개(옆 날개, 금 테) → 종아리 불룩한 정강이 판 → 쇠신(앞코 금)
+  // 2) 다리: 넓적다리 판 → 무릎 덮개(작게, 옆 날개) → 종아리 불룩한 정강이 판 → 쇠신. 금 없음.
   const leg = (/** @type {any} */ knee, /** @type {any} */ foot, /** @type {boolean} */ dark) => {
     const F = fr(J.hip, knee), Gs = fr(knee, foot);
-    vol((g) => g.cap(J.hip, knee, 2.2), STEEL, { dark: true, shine: false });   // 사슬·속옷
-    vol((g) => g.poly([F.p(1.0, -3.6), F.p(1.0, 3.8), F.p(F.len - 1.6, 3.0), F.p(F.len - 0.6, 0.2), F.p(F.len - 1.6, -2.8)]), STEEL, { dark });
-    seam(F.p(F.len * 0.5, -3.3), F.p(F.len * 0.5, 3.5), dark);
-    vol((g) => g.poly([Gs.p(0.8, -2.0), Gs.p(1.2, 2.6), Gs.p(Gs.len - 1.6, 2.0), Gs.p(Gs.len - 0.6, -1.8), Gs.p(Gs.len * 0.45, -3.2)]), STEEL, { dark });
-    gold(Gs.p(Gs.len - 1.6, -1.9), Gs.p(Gs.len - 1.6, 2.1), dark);
-    // 쇠신
-    const toe = Gs.p(Gs.len + 0.4, 6.6);
-    vol((g) => g.poly([Gs.p(Gs.len - 2.0, -2.2), Gs.p(Gs.len - 2.0, 2.4), Gs.p(Gs.len - 0.6, 4.6), toe, Gs.p(Gs.len + 1.6, 5.4), Gs.p(Gs.len + 1.6, -2.6)]), STEEL, { dark });
-    seam(Gs.p(Gs.len - 0.4, 0.4), Gs.p(Gs.len + 1.4, 0.4), dark);
-    gold(Gs.p(Gs.len - 0.4, 4.4), Gs.p(Gs.len + 1.4, 4.8), dark);
-    // 무릎 덮개 + 옆 날개
-    vol((g) => { g.blob(knee.x + F.Y * 0.9, knee.y - F.X * 0.9, 2.9, 2.7); g.poly([F.p(F.len - 2.0, 1.6), F.p(F.len, 4.6), F.p(F.len + 2.0, 1.6)]); }, STEEL, { mode: 'ball', dark });
-    goldArc(knee.x + F.Y * 0.9, knee.y - F.X * 0.9, 2.9, 2.7, 0, Math.PI * 2, dark);
+    vol((g) => g.cap(J.hip, knee, 2.4), STEEL, { dark: true, shine: false });   // 사슬·속옷
+    vol((g) => g.poly([F.p(1.0, -3.8), F.p(1.0, 4.0), F.p(F.len - 1.8, 3.2), F.p(F.len - 0.8, 0.2), F.p(F.len - 1.8, -3.0)]), STEEL, { dark });
+    vol((g) => g.poly([Gs.p(0.6, -2.4), Gs.p(1.0, 2.8), Gs.p(Gs.len - 1.6, 2.2), Gs.p(Gs.len - 0.6, -2.0), Gs.p(Gs.len * 0.42, -3.6)]), STEEL, { dark });
+    const toe = Gs.p(Gs.len + 0.6, 6.4);
+    vol((g) => g.poly([Gs.p(Gs.len - 2.2, -2.4), Gs.p(Gs.len - 2.2, 2.6), Gs.p(Gs.len - 0.4, 4.6), toe, Gs.p(Gs.len + 1.8, 5.4), Gs.p(Gs.len + 1.8, -2.8)]), STEEL, { dark });
+    seam(Gs.p(Gs.len - 0.2, 0.6), Gs.p(Gs.len + 1.6, 0.6), dark);
+    vol((g) => { g.blob(knee.x + F.Y * 0.8, knee.y - F.X * 0.8, 2.4, 2.2); g.poly([F.p(F.len - 1.6, 1.4), F.p(F.len + 0.2, 3.8), F.p(F.len + 1.8, 1.4)]); }, STEEL, { dark, base: 0.05 });
   };
   const arm = (/** @type {any} */ sh, /** @type {any} */ el, /** @type {any} */ hd, /** @type {boolean} */ dark) => {
     const U = fr(sh, el), V = fr(el, hd);
-    vol((g) => g.poly([U.p(0, -2.6), U.p(0, 2.6), U.p(U.len, 2.2), U.p(U.len, -2.2)]), STEEL, { dark });
-    // 아래팔: 손목 쪽으로 벌어진 판
-    vol((g) => g.poly([V.p(0.6, -2.0), V.p(0.6, 2.0), V.p(V.len * 0.72, 2.7), V.p(V.len * 0.72, -2.7)]), STEEL, { dark });
-    gold(V.p(V.len * 0.72, -2.7), V.p(V.len * 0.72, 2.7), dark);
-    // 팔꿈치 덮개(뾰족)
-    vol((g) => { g.blob(el.x, el.y, 2.5, 2.5); g.poly([U.p(U.len - 1.5, -1.6), U.p(U.len + 1.8, -3.4), U.p(U.len + 1.2, 0.4)]); }, STEEL, { mode: 'ball', dark });
-    // 판 장갑
-    vol((g) => g.poly([V.p(V.len * 0.72, -2.4), V.p(V.len * 0.72, 2.4), V.p(V.len + 1.4, 2.6), V.p(V.len + 2.6, 0.6), V.p(V.len + 1.8, -2.4)]), STEEL, { dark });
-    seam(V.p(V.len + 0.4, -2.2), V.p(V.len + 0.4, 2.5), dark);
+    vol((g) => g.poly([U.p(0, -2.8), U.p(0, 2.8), U.p(U.len, 2.3), U.p(U.len, -2.3)]), STEEL, { dark });
+    vol((g) => g.poly([V.p(0.6, -2.1), V.p(0.6, 2.1), V.p(V.len * 0.72, 2.8), V.p(V.len * 0.72, -2.8)]), STEEL, { dark });
+    seam(V.p(V.len * 0.72, -2.7), V.p(V.len * 0.72, 2.7), dark);
+    vol((g) => { g.blob(el.x, el.y, 2.2, 2.2); g.poly([U.p(U.len - 1.4, -1.6), U.p(U.len + 1.6, -3.2), U.p(U.len + 1.0, 0.4)]); }, STEEL, { dark, base: 0.05 });
+    vol((g) => g.poly([V.p(V.len * 0.72, -2.5), V.p(V.len * 0.72, 2.5), V.p(V.len + 1.4, 2.7), V.p(V.len + 2.6, 0.6), V.p(V.len + 1.8, -2.5)]), STEEL, { dark });
+    seam(V.p(V.len + 0.4, -2.3), V.p(V.len + 0.4, 2.6), dark);
   };
+  // 어깨받이: 둥근 공 대신 위가 둥근 판(돔) + 아래로 겹친 판 둘. 금은 돔 아래 가장자리에만.
   const pauldron = (/** @type {any} */ sh, /** @type {any} */ el, /** @type {boolean} */ dark) => {
-    const ul = Math.hypot(el.x - sh.x, el.y - sh.y) || 1;
-    const vx = (el.x - sh.x) / ul * 0.4 + dx * 0.6, vy = (el.y - sh.y) / ul * 0.4 + dy * 0.6, vl = Math.hypot(vx, vy) || 1;
-    const P = (/** @type {number} */ k) => ({ x: sh.x + vx / vl * k + bx * 0.6, y: sh.y + vy / vl * k + by * 0.6 });
-    for (const [k, rx, ry] of [[4.2, 3.9, 2.3], [2.4, 4.6, 2.6]]) {
-      const c = P(k);
-      vol((g) => g.blob(c.x, c.y, rx, ry), STEEL, { dark, base: -0.08 });
-      if (k > 4) goldArc(c.x, c.y, rx, ry, 0.1, Math.PI - 0.1, dark);
+    const A = fr(sh, el);
+    for (const [k, w] of [[5.0, 4.2], [3.2, 4.8]]) {
+      vol((g) => g.poly([A.p(k - 1.6, -w), A.p(k - 1.6, w), A.p(k + 0.4, w * 0.9), A.p(k + 1.0, 0), A.p(k + 0.4, -w * 0.9)]), STEEL, { dark, base: -0.05 });
     }
-    const c = P(-1.4);
-    vol((g) => g.blob(c.x, c.y, 5.2, 4.1), STEEL, { mode: 'ball', dark });
-    goldArc(c.x, c.y, 5.2, 4.1, -0.3, Math.PI + 0.3, dark);
+    const dome = [];
+    for (let i = 0; i <= 12; i++) { const a = Math.PI * i / 12; dome.push(A.p(1.8 - Math.sin(a) * 5.6, -Math.cos(a) * 5.4)); }
+    vol((g) => g.poly(dome), STEEL, { dark });
+    gold(A.p(2.0, -5.3), A.p(2.0, 5.3), dark);
   };
 
   leg(J.kneeB, J.footB, true);
   arm(J.shB, J.elbowB, J.handB, true);
   pauldron(J.shB, J.elbowB, true);
 
-  // 3) 몸통: 사슬 허리(격자 점) → 겹친 배 판 셋 → 두툼한 가슴판 → 목 받침 → 허리띠 → 넓적다리 가리개
-  const mail = vol((g) => g.cap(Ft.p(10, 0), Ft.p(19.5, 0.4), 4.0), STEEL, { dark: true, shine: false });
-  for (const k of mail.px.keys()) { const [x, y] = k.split(',').map(Number); if ((x + y) % 3 === 0) S.mark(x, y, R(STEEL, 0.42)); }
-  for (let i = 2; i >= 0; i--) vol((g) => g.poly([Ft.p(10.6 + i * 2.1, -4.4 + i * 0.2), Ft.p(10.6 + i * 2.1, 4.6 - i * 0.5), Ft.p(13.0 + i * 2.1, 4.3 - i * 0.5), Ft.p(13.0 + i * 2.1, -4.2 + i * 0.2)]), STEEL, { base: -0.05 });
-  const ch = Ft.p(4.6, 1.2);
-  vol((g) => { g.blob(ch.x, ch.y, 6.8, 7.0); g.poly([Ft.p(-1.4, -4.6), Ft.p(-1.4, 4.0), Ft.p(10.4, 4.6), Ft.p(11.4, 0), Ft.p(10.4, -4.6)]); }, STEEL, { mode: 'ball' });
-  line(Ft.p(-0.6, 6.4), Ft.p(9.4, 6.0), R(STEEL, 0.9));   // 가슴 앞 능선
-  const nk = Ft.p(-2.0, 0.4);
-  vol((g) => g.blob(nk.x, nk.y, 3.6, 2.2), STEEL, {});
-  goldArc(nk.x, nk.y, 3.6, 2.2, -Math.PI, 0);
+  // 3) 몸통: 사슬 허리 → 겹친 배 판 셋 → 가슴판(가운데 능선) → 목 받침 → 허리띠 → 넓적다리 가리개
+  const mail = vol((g) => g.cap(Ft.p(10, 0), Ft.p(19.5, 0.4), 4.2), STEEL, { dark: true, shine: false });
+  for (const k of mail.px.keys()) { const [x, y] = k.split(',').map(Number); if ((x + y) % 3 === 0) S.mark(x, y, R(STEEL, 0.4)); }
+  for (let i = 2; i >= 0; i--) vol((g) => g.poly([Ft.p(10.6 + i * 2.1, -4.6 + i * 0.2), Ft.p(10.6 + i * 2.1, 4.8 - i * 0.5), Ft.p(13.0 + i * 2.1, 4.5 - i * 0.5), Ft.p(13.0 + i * 2.1, -4.4 + i * 0.2)]), STEEL, { base: -0.08 });
+  // 가슴판: 앞으로 불룩한 각진 판(공 아님)
+  vol((g) => g.poly([Ft.p(-1.6, -5.0), Ft.p(-1.2, 4.2), Ft.p(2.4, 6.6), Ft.p(6.8, 7.0), Ft.p(10.6, 5.0), Ft.p(11.4, 0), Ft.p(10.6, -5.0), Ft.p(4.0, -5.6)]), STEEL, {});
+  line(Ft.p(0.6, 5.0), Ft.p(9.8, 4.6), R(STEEL, 0.32));   // 가운데 능선(그늘 쪽 선)
+  line(Ft.p(0.6, 5.6), Ft.p(9.8, 5.3), R(STEEL, 1));      // 능선 반짝임 1칸
+  const nk = Ft.p(-2.2, 0.4);
+  vol((g) => g.poly([{ x: nk.x - 3.8, y: nk.y + 1.4 }, { x: nk.x - 3.0, y: nk.y - 1.6 }, { x: nk.x + 3.2, y: nk.y - 1.8 }, { x: nk.x + 4.0, y: nk.y + 1.4 }]), STEEL, {});
   // 허리띠 + 금 고리
-  vol((g) => g.poly([Ft.p(12.4, -4.6), Ft.p(12.4, 4.8), Ft.p(14.0, 4.7), Ft.p(14.0, -4.5)]), LEATHER, { shine: false });
-  const bk = Ft.p(13.2, 4.4);
+  vol((g) => g.poly([Ft.p(12.4, -4.8), Ft.p(12.4, 5.0), Ft.p(14.0, 4.9), Ft.p(14.0, -4.7)]), LEATHER, { shine: false });
+  const bk = Ft.p(13.2, 4.6);
   vol((g) => g.blob(bk.x, bk.y, 1.4, 1.4), GOLDK, { mode: 'ball' });
-  // 넓적다리 가리개(뒤)
   const tasset = (/** @type {any} */ knee, /** @type {number} */ side, /** @type {boolean} */ dark) => {
     const F = fr(J.hip, knee);
-    vol((g) => g.poly([F.p(-2.2, side * 0.4), F.p(-2.2, side * 4.6), F.p(6.0, side * 5.0), F.p(6.8, side * 0.8)]), STEEL, { dark });
-    gold(F.p(6.0, side * 5.0), F.p(6.8, side * 0.8), dark);
-    seam(F.p(2.2, side * 0.6), F.p(2.0, side * 4.8), dark);
+    vol((g) => g.poly([F.p(-2.2, side * 0.4), F.p(-2.2, side * 4.8), F.p(6.0, side * 5.2), F.p(6.8, side * 0.8)]), STEEL, { dark });
+    seam(F.p(2.2, side * 0.6), F.p(2.0, side * 5.0), dark);
   };
   tasset(J.kneeB, -1, true);
 
-  // 4) 투구: 통 투구 — 위는 둥글고 앞은 평평, 금 십자 테, 눈 틈(붉은 빛), 숨구멍
-  const Hf = fr(H, { x: H.x - ux, y: H.y - uy });   // s 아래, w 앞
-  vol((g) => g.poly([Hf.p(-5.4, -3.6), Hf.p(-6.0, 0), Hf.p(-5.4, 3.0), Hf.p(-4.2, 4.6), Hf.p(4.2, 4.8), Hf.p(4.8, 2.0), Hf.p(4.6, -3.4), Hf.p(2.4, -4.6), Hf.p(-3.4, -4.7)]), STEEL, { mode: 'ball' });
-  gold(Hf.p(-3.0, -4.4), Hf.p(-3.4, 4.8));                 // 이마 테(앞으로 돌아감)
-  gold(Hf.p(-3.0, 4.9), Hf.p(4.0, 4.9));                   // 얼굴 가운데 세로 테
-  for (const q of [-1.3, -0.8]) line(Hf.p(q, 0.4), Hf.p(q, 4.7), INK);   // 눈 틈
-  line(Hf.p(-1.05, 3.0), Hf.p(-1.05, 4.6), look.eye, 150);
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) line(Hf.p(1.2 + i * 0.9, 3.0 + j * 0.9), Hf.p(1.2 + i * 0.9, 3.0 + j * 0.9), INK);
-  gold(Hf.p(4.4, -3.4), Hf.p(4.6, 4.6));                   // 아래 테
+  // 4) 투구: 크게(머리 비율을 키움) — 위는 둥글고 앞은 평평한 통 투구, 금 십자 테, 눈 틈(붉은 빛), 숨구멍
+  const HS = 1.25, Hc = { x: H.x - ux * 0.8, y: H.y - uy * 0.8 };
+  const Hf = fr(Hc, { x: Hc.x - ux, y: Hc.y - uy });   // s 아래, w 앞
+  const hp = (/** @type {number} */ a, /** @type {number} */ b) => Hf.p(a * HS, b * HS);
+  vol((g) => g.poly([hp(-5.4, -3.8), hp(-6.0, 0), hp(-5.4, 3.0), hp(-4.2, 4.6), hp(4.0, 4.9), hp(4.8, 2.0), hp(4.6, -3.6), hp(2.4, -4.8), hp(-3.4, -4.8)]), STEEL, {});
+  gold(hp(-3.0, -4.5), hp(-3.4, 4.9));                     // 이마 테
+  gold(hp(-3.0, 5.0), hp(4.0, 5.0));                       // 얼굴 가운데 세로 테
+  for (const q of [-1.3, -0.8]) line(hp(q, 0.4), hp(q, 4.8), INK);   // 눈 틈
+  line(hp(-1.05, 3.0), hp(-1.05, 4.7), look.eye, 150);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) line(hp(1.2 + i * 0.9, 3.0 + j * 0.9), hp(1.2 + i * 0.9, 3.0 + j * 0.9), INK);
 
   // 5) 앞 다리 → 앞 가리개 → 붉은 앞천 → 앞 팔 → 앞 어깨받이
   leg(J.kneeF, J.footF, false);
   tasset(J.kneeF, 1, false);
   {
-    const top = Ft.p(13.8, 4.4), top2 = Ft.p(13.8, 0.6);
+    const top = Ft.p(13.8, 4.6), top2 = Ft.p(13.8, 0.8);
     const len = 17, sw = sway * 1.2 - 1.0;
     const hx = dx * 0.5, hy = dy * 0.5 + 0.5, hl = Math.hypot(hx, hy) || 1;
     const at = (/** @type {any} */ o, /** @type {number} */ t) => ({ x: o.x + hx / hl * len * t + sw * t * t, y: o.y + hy / hl * len * t });
@@ -488,7 +478,6 @@ function knight(S, J, look, sway, K, v) {
     for (let i = 8; i >= 0; i--) pts.push(at(top2, i / 8));
     vol((g) => g.poly(pts), TABARD, { shine: false });
     for (let i = 1; i < 8; i++) line(at(lerp(top, top2, 0.55), i / 8), at(lerp(top, top2, 0.55), (i + 1) / 8), R(TABARD, 0.3));
-    gold(top, top2);
   }
   arm(J.shF, J.elbowF, J.handF, false);
   pauldron(J.shF, J.elbowF, false);
