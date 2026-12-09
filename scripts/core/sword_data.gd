@@ -18,6 +18,8 @@ class Skill:
 	var changed: String = ""
 	## 세기 시험 결과(SkillProbe): score, dmg, guard, bind, win, dist.
 	var probe: Dictionary = {}
+	## 이 기술의 이펙트 번호(FxCatalog). -1이면 검 이펙트에서 기술마다 다르게 고른다(SwordData.skill_fx).
+	var fx: int = -1
 
 	func to_dict() -> Dictionary:
 		var d: Dictionary = {"name": name, "text": text, "effects": effects, "costs": costs, "cost_names": Array(cost_names)}
@@ -26,6 +28,8 @@ class Skill:
 			d["steps"] = steps
 			d["changed"] = changed
 			d["probe"] = probe
+		if fx >= 0:
+			d["fx"] = FxCatalog.name_of(fx)
 		return d
 
 	## 저장된 시험 결과: 숫자만 범위 안으로.
@@ -69,6 +73,8 @@ class Skill:
 				var cd: Dictionary = c
 				words.append({"w": String(cd["w"]), "n": int(cd["n"])})
 			s.costs.append(words)
+		if typeof(d.get("fx")) == TYPE_STRING:
+			s.fx = FxCatalog.find(String(d["fx"]))
 		for nm: Variant in d.get("cost_names", []):
 			s.cost_names.append(String(nm))
 		while s.cost_names.size() < s.costs.size():
@@ -107,6 +113,15 @@ func to_dict() -> Dictionary:
 ## 이펙트 번호(FxCatalog).
 func fx_index() -> int:
 	return fx if fx >= 0 else FxCatalog.from_legacy(fx_kind, fx_hue)
+
+
+## 기술 k번의 이펙트: 기술이 고른 것, 없으면 첫 기술은 검 이펙트, 나머지는 검 이펙트와 같은 갈래의 다른 효과(검마다 다르게, 늘 같게).
+func skill_fx(k: int) -> int:
+	if k >= 0 and k < skills.size() and skills[k].fx >= 0:
+		return skills[k].fx
+	if k <= 0:
+		return fx_index()
+	return FxCatalog.sibling(fx_index(), k - 1, posmod(name.hash(), 97))
 
 
 static func from_dict(d: Dictionary) -> SwordData:

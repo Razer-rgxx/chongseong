@@ -1,5 +1,5 @@
 # pixelfx(patch-gg/pixelfx, MIT)로 구운 효과 시트를 게임에 넣는다: 64색으로 줄여 assets/fx/<key>.png,
-# 이펙트 500개 목록(한국어 이름·색·놓는 자리)은 assets/fx/catalog.json.
+# 이펙트 2000개 목록(한국어 이름·색·꾸밈·놓는 자리)은 assets/fx/catalog.json.
 #   1) node tools/art/fx_bake.mjs <pixelfx 뿌리> <구운 폴더> $(python3 tools/art/fx_pack.py --ids)
 #   2) python3 tools/art/fx_pack.py <구운 폴더> <저장소 뿌리>
 import colorsys
@@ -86,9 +86,21 @@ TINTS = {
     "새하얀": ["#10141c", "#4a5468", "#98a4b8", "#dce4f0", "#ffffff"],
 }
 TINT_HUE = {"핏빛": 0, "주홍": 25, "황금": 48, "초록": 130, "청록": 178, "푸른": 215, "보랏빛": 270, "분홍": 320}
-TOTAL = 500
-# 색 하나 더 받는 기본 효과(모두 500개가 되도록): 흰빛·무채색이 많은 갈래부터
-EXTRA_ORDER = ["melee", "impacts", "arcane", "explosions", "projectiles", "lightning", "holy", "fire"]
+TOTAL = 2000
+# 꾸밈(이름 맨 앞): 같은 그림을 다르게 튼다(게임 안 FxSheet). 색 다음으로 2000개를 채운다.
+MODS = {"거대한": {"size": 1.4}, "빠른": {"speed": 1.7}, "번쩍이는": {"add": True}, "겹친": {"double": True}}
+# 어색하게 보이던 것 다듬기(게임 안 셰이더):
+#   top  = 위쪽 이만큼(그림 높이 비율)을 지운다(앞 0.4는 다, 나머지는 서서히) — 하늘에서 내려오는 빛·번개가 허공에서 칼로 자른 듯 끊기지 않게
+#   edge = 네 가장자리를 서서히 지운다, dark = 이 밝기보다 어두운 바탕을 지운다 — 날씨 그림의 어두운 네모 상자를 없앤다
+SOFT = {
+    "arcane/star-fall": {"top": 0.3}, "arcane/magic-circle-cast": {"top": 0.3},
+    "fire/flame-pillar": {"top": 0.2}, "fire/meteor": {"top": 0.25},
+    "holy/holy-pillar": {"top": 0.5}, "holy/smite": {"top": 0.4}, "ice/icicle-fall": {"top": 0.3},
+    "lightning/lightning-strike": {"top": 0.3},
+    "weather/blizzard": {"top": 0.3, "edge": 0.18, "dark": 0.3}, "weather/storm": {"top": 0.3, "edge": 0.18, "dark": 0.25},
+    "weather/shooting-stars": {"top": 0.3, "edge": 0.18, "dark": 0.2}, "weather/god-rays": {"top": 0.35, "edge": 0.2, "dark": 0.3},
+    "weather/cherry-blossoms": {"edge": 0.18, "dark": 0.3}, "weather/falling-leaves": {"edge": 0.18, "dark": 0.3},
+}
 
 
 def native_tint(img) -> str:
@@ -125,34 +137,45 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     idx = {e["id"]: e for e in json.loads((src / "_index.json").read_text())}
     names = list(TINTS)
-    n_base = len(BASES)
-    extra = TOTAL - n_base * 4
-    order = sorted(BASES, key=lambda i: (EXTRA_ORDER.index(i.split("/")[0]) if i.split("/")[0] in EXTRA_ORDER else 99))
-    five = set(order[:extra])
-    bases, effects = [], []
-    used: dict = {}
+    bases, effects, plain = [], [], []
     for bi, (fid, (ko, role)) in enumerate(BASES.items()):
         e = idx[fid]
         im = Image.open(src / (e["key"] + ".png")).convert("RGBA")
         q = im.quantize(colors=64, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
         q.save(out / (e["key"] + ".png"), optimize=True)
         nat = native_tint(im)
-        bases.append({"key": e["key"], "id": fid, "ko": ko, "cat": CATS[fid.split("/")[0]], "role": role,
-                      "w": e["w"], "h": e["h"], "frames": e["frames"], "fps": e["fps"], "cols": e["cols"],
-                      "pivot": e["pivot"], "loop": e["loop"], "dur": e["duration"], "native": nat})
-        # 본래 색 + 다른 색 3개(몇몇은 4개). 지금까지 덜 쓴 색부터(500개 안에서 색이 고르게).
-        k = 4 if fid in five else 3
-        others = [names[(bi + j) % len(names)] for j in range(len(names))]
-        others = [n for n in others if n != nat]
-        picks = sorted(others, key=lambda n: used.get(n, 0))[:k]
-        for t in picks:
-            used[t] = used.get(t, 0) + 1
-        effects.append({"ko": ko, "base": bi, "tint": ""})
-        for t in picks:
-            effects.append({"ko": f"{t} {ko}", "base": bi, "tint": t})
+        b = {"key": e["key"], "id": fid, "ko": ko, "cat": CATS[fid.split("/")[0]], "role": role,
+             "w": e["w"], "h": e["h"], "frames": e["frames"], "fps": e["fps"], "cols": e["cols"],
+             "pivot": e["pivot"], "loop": e["loop"], "dur": e["duration"], "native": nat}
+        b.update(SOFT.get(fid, {}))
+        bases.append(b)
+        # 본래 색 + 본래 색과 다른 모든 색
+        tints = [""] + [n for n in names if n != nat]
+        plain.append(tints)
+        for t in tints:
+            effects.append({"ko": f"{t} {ko}".strip(), "base": bi, "tint": t})
+    # 남은 자리는 꾸밈: 기본 효과마다 고르게, 꾸밈·색을 돌려 가며(칠흑은 번쩍이지 않는다)
+    mods = list(MODS)
+    left = TOTAL - len(effects)
+    nb = len(BASES)
+    for bi in range(nb):
+        k = left // nb + (1 if bi < left % nb else 0)
+        tints = plain[bi]
+        got, j = 0, 0
+        while got < k:
+            m = mods[(bi + j) % len(mods)]
+            t = tints[(bi * 3 + j * 7) % len(tints)]
+            j += 1
+            if m == "번쩍이는" and t == "칠흑":
+                continue
+            ko = f"{m} {t} {BASES[list(BASES)[bi]][0]}".replace("  ", " ")
+            if any(x["ko"] == ko for x in effects):
+                continue
+            effects.append({"ko": ko, "base": bi, "tint": t, "mod": m})
+            got += 1
     assert len(effects) == TOTAL, len(effects)
     assert len({e["ko"] for e in effects}) == TOTAL
-    cat = {"source": "patch-gg/pixelfx (MIT) — tools/art/fx_pack.py", "tints": TINTS, "bases": bases, "effects": effects}
+    cat = {"source": "patch-gg/pixelfx (MIT) — tools/art/fx_pack.py", "tints": TINTS, "mods": MODS, "bases": bases, "effects": effects}
     (out / "catalog.json").write_text(json.dumps(cat, ensure_ascii=False, separators=(",", ":")))
     print(f"bases {len(bases)}, effects {len(effects)}")
 

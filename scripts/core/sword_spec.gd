@@ -115,6 +115,9 @@ static func from_ai(data: Variant, t: WeightTable, cells: Dictionary = {}) -> Di
 		var sk: SwordData.Skill = SwordData.Skill.new()
 		sk.name = sn
 		sk.text = tx
+		# 기술 이펙트(모르는 이름이면 검 이펙트에서 고른다)
+		if typeof(sd.get("fx")) == TYPE_STRING:
+			sk.fx = FxCatalog.find(String(sd["fx"]))
 		var bal: Dictionary
 		if sd.has("script"):
 			# 대본 기술: 검사 → 세기 시험 → 대가 맞추기

@@ -48,7 +48,8 @@ const SYSTEM: String = """너는 모바일 게임 「문장 전투」의 대장�
 - 대가 숫자 범위(넘으면 게임이 자른다): no_attack 1~3, stun 1~3, self_hp 1~3, next_fight_stun 1~5, daily_limit 1~5.
 - 검 디자인(design)은 부품 번호와 숫자로 고른다. 검 모양·이펙트·설정 칸 글에 가장 맞는 것을 고른다(아래 목록, 번호는 0부터).
 %s
-- fx.name: 이펙트 칸 글(없으면 설정·기술)에 가장 맞는 이펙트 하나의 이름을 아래 목록에서 그대로 적는다. 이름은 "색 효과"(예: 핏빛 서리 폭발), 본래 색이면 효과 이름만(예: 서리 폭발). 괄호 안 색만 쓸 수 있다. 대본의 look도 이 목록의 이름이다.
+- fx.name: 이펙트 칸 글(없으면 설정·기술)에 가장 맞는 이펙트 하나의 이름. 이름은 "[꾸밈] [색] 효과"로, 효과는 아래 목록에서 그대로 적고 색·꾸밈은 고를 때만 붙인다(예: 서리 폭발, 핏빛 서리 폭발, 거대한 핏빛 서리 폭발). 대본의 look도 같은 이름이다.
+- 기술마다 fx: 그 기술 연출 글에 맞는 이펙트 이름(같은 꼴). 세 기술끼리 서로 다르게 고른다.
 %s
 - 이름은 10자 안, 설명과 연출 글은 40자 안의 한국어. 연출 글은 설정의 말투로 쓴다.
 - 기술은 꼭 3개."""
@@ -117,9 +118,10 @@ static func schema() -> Dictionary:
 						"text": {"type": "string"},
 						"script": {"type": "string"},
 						"changed": {"type": "string"},
+						"fx": {"type": "string"},
 						"costs": {"type": "array", "items": _word_item(RuleWords.COSTS, true)},
 					},
-					"required": ["name", "text", "script", "changed", "costs"],
+					"required": ["name", "text", "script", "changed", "fx", "costs"],
 					"additionalProperties": false,
 				},
 			},

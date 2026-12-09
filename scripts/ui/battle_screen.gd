@@ -217,8 +217,9 @@ func _build() -> void:
 	_arrows.battle = battle
 	_arrows.ground_y = GROUND_Y
 	_world.add_child(_arrows)
-	FxSheet.warm(battle.me.sword.fx_index())
-	FxSheet.warm(battle.foe.sword.fx_index())
+	for f: Fighter in [battle.me, battle.foe]:
+		for k: int in f.sword.skills.size():
+			FxSheet.warm(f.sword.skill_fx(k))
 
 	# 어둠 규칙: 상대가 걸면 내 둘레만 보인다
 	_dark = ColorRect.new()
@@ -620,14 +621,14 @@ func _show_rules() -> void:
 		_dark_mat.set_shader_parameter("r", 150.0)
 
 
-## 검의 이펙트(500개 중 하나)를 세계 안에 튼다. 갈래(role)로 놓는 곳이 다르다:
+## 기술의 이펙트(2000개 중 하나, 기술마다 다르다)를 세계 안에 튼다. 갈래(role)로 놓는 곳이 다르다:
 ## 과녁은 적 검객(깨어 있으면) 또는 앞쪽 가장 가까운 졸개, 없으면 앞 허공.
 ## dir 시전자 앞을 향해 · shot 칼끝에서 과녁으로 날아감 · hit 과녁 위 · self 시전자 위.
 func _play_skill_fx(v: FighterView, e: Dictionary) -> void:
 	if v == null:
 		return
 	var f: Fighter = v.fighter
-	var idx: int = f.sword.fx_index()
+	var idx: int = f.sword.skill_fx(int(e.get("skill", 0)))
 	var role: String = String(FxCatalog.base_of(idx).get("role", "dir"))
 	var feet: bool = FxSheet.grounded(idx)
 	var tip: Vector2 = _world.to_local(v.sword_view.to_global(v.sword_view.tip_local()))

@@ -139,6 +139,7 @@ func refresh() -> void:
 	box.add_child(pv)
 	for i: int in sw.skills.size():
 		_card.add_child(UiTheme.label(UiTheme.skill_lines(sw.skills[i], Game.state.crack[i]), 22))
+		_card.add_child(UiTheme.label("   이펙트: %s" % FxCatalog.name_of(sw.skill_fx(i)), 20, UiTheme.DIM))
 	_refresh_vault()
 
 
