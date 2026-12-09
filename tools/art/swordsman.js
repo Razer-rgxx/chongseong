@@ -331,20 +331,23 @@ function knight(S, J, look, sway, K, v) {
    * 덩어리 하나를 셀 명암으로 칠한다. mode 'cyl' = 빛 쪽으로 갈수록 밝은 띠, 'ball' = 빛 쪽 한 점에서 퍼지는 둥근 반짝임.
    * dark = 뒤쪽(몸 너머)이라 전체를 어둡게. 가장자리는 그늘 쪽만 진한 선, 빛 쪽은 밝은 테.
    */
-  const vol = (/** @type {(g:any)=>void} */ draw, /** @type {number[]} */ ramp, o = /** @type {{mode?:string, dark?:boolean, shine?:boolean, base?:number}} */ ({})) => {
+  const vol = (/** @type {(g:any)=>void} */ draw, /** @type {number[]} */ ramp, o = /** @type {{mode?:string, dark?:boolean, shine?:boolean, base?:number, axis?:{X:number,Y:number}}} */ ({})) => {
     const T = new Sprite();
     draw(G(T));
     const pts = [...T.px.keys()].map((k) => k.split(',').map(Number));
     if (!pts.length) return T;
+    // axis가 있으면 팔다리처럼 긴 판: 명암 띠가 길이 방향으로 나란히(빛 쪽 옆면이 밝다)
+    let lx = LX, ly = LY;
+    if (o.axis) { lx = o.axis.Y; ly = -o.axis.X; if (lx * LX + ly * LY < 0) { lx = -lx; ly = -ly; } }
     let mn = 1e9, mx = -1e9, hx = 0, hy = 0, cx = 0, cy = 0;
-    for (const [x, y] of pts) { const pj = x * LX + y * LY; if (pj < mn) mn = pj; if (pj > mx) { mx = pj; hx = x; hy = y; } cx += x; cy += y; }
+    for (const [x, y] of pts) { const pj = x * lx + y * ly; if (pj < mn) mn = pj; if (pj > mx) { mx = pj; hx = x; hy = y; } cx += x; cy += y; }
     cx /= pts.length; cy /= pts.length;
     const sx = hx + (cx - hx) * 0.38, sy = hy + (cy - hy) * 0.38;   // 반짝임 중심(빛 쪽 끝에서 조금 안)
     let md = 1;
     for (const [x, y] of pts) md = Math.max(md, Math.hypot(x - sx, y - sy));
     const dk = o.dark ? 0.7 : 1, b0 = o.base ?? 0;
     for (const [x, y] of pts) {
-      let t = o.mode === 'ball' ? 1 - Math.hypot(x - sx, y - sy) / md : (x * LX + y * LY - mn) / Math.max(1, mx - mn);
+      let t = o.mode === 'ball' ? 1 - Math.hypot(x - sx, y - sy) / md : (x * lx + y * ly - mn) / Math.max(1, mx - mn);
       t = Math.max(0, Math.min(1, t + b0));
       // 쇠: 그늘 → 중간 → 어두운 반사 띠 → 밝음 → 1~2칸 반짝임. 천(shine:false)은 세 단만.
       let k = o.shine === false ? (t > 0.62 ? 0.7 : t > 0.3 ? 0.5 : 0.3)
@@ -400,8 +403,8 @@ function knight(S, J, look, sway, K, v) {
   const leg = (/** @type {any} */ knee, /** @type {any} */ foot, /** @type {boolean} */ dark) => {
     const F = fr(J.hip, knee), Gs = fr(knee, foot);
     vol((g) => g.cap(J.hip, knee, 2.4), STEEL, { dark: true, shine: false });   // 사슬·속옷
-    vol((g) => g.poly([F.p(1.0, -3.8), F.p(1.0, 4.0), F.p(F.len - 1.8, 3.2), F.p(F.len - 0.8, 0.2), F.p(F.len - 1.8, -3.0)]), STEEL, { dark });
-    vol((g) => g.poly([Gs.p(0.6, -2.4), Gs.p(1.0, 2.8), Gs.p(Gs.len - 1.6, 2.2), Gs.p(Gs.len - 0.6, -2.0), Gs.p(Gs.len * 0.42, -3.6)]), STEEL, { dark });
+    vol((g) => g.poly([F.p(1.0, -3.8), F.p(1.0, 4.0), F.p(F.len - 1.8, 3.2), F.p(F.len - 0.8, 0.2), F.p(F.len - 1.8, -3.0)]), STEEL, { dark, axis: F });
+    vol((g) => g.poly([Gs.p(0.6, -2.4), Gs.p(1.0, 2.8), Gs.p(Gs.len - 1.6, 2.2), Gs.p(Gs.len - 0.6, -2.0), Gs.p(Gs.len * 0.42, -3.6)]), STEEL, { dark, axis: Gs });
     const toe = Gs.p(Gs.len + 0.6, 6.4);
     vol((g) => g.poly([Gs.p(Gs.len - 2.2, -2.4), Gs.p(Gs.len - 2.2, 2.6), Gs.p(Gs.len - 0.4, 4.6), toe, Gs.p(Gs.len + 1.8, 5.4), Gs.p(Gs.len + 1.8, -2.8)]), STEEL, { dark });
     seam(Gs.p(Gs.len - 0.2, 0.6), Gs.p(Gs.len + 1.6, 0.6), dark);
@@ -409,8 +412,8 @@ function knight(S, J, look, sway, K, v) {
   };
   const arm = (/** @type {any} */ sh, /** @type {any} */ el, /** @type {any} */ hd, /** @type {boolean} */ dark) => {
     const U = fr(sh, el), V = fr(el, hd);
-    vol((g) => g.poly([U.p(0, -2.8), U.p(0, 2.8), U.p(U.len, 2.3), U.p(U.len, -2.3)]), STEEL, { dark });
-    vol((g) => g.poly([V.p(0.6, -2.1), V.p(0.6, 2.1), V.p(V.len * 0.72, 2.8), V.p(V.len * 0.72, -2.8)]), STEEL, { dark });
+    vol((g) => g.poly([U.p(0, -2.8), U.p(0, 2.8), U.p(U.len, 2.3), U.p(U.len, -2.3)]), STEEL, { dark, axis: U });
+    vol((g) => g.poly([V.p(0.6, -2.1), V.p(0.6, 2.1), V.p(V.len * 0.72, 2.8), V.p(V.len * 0.72, -2.8)]), STEEL, { dark, axis: V });
     seam(V.p(V.len * 0.72, -2.7), V.p(V.len * 0.72, 2.7), dark);
     vol((g) => { g.blob(el.x, el.y, 2.2, 2.2); g.poly([U.p(U.len - 1.4, -1.6), U.p(U.len + 1.6, -3.2), U.p(U.len + 1.0, 0.4)]); }, STEEL, { dark, base: 0.05 });
     vol((g) => g.poly([V.p(V.len * 0.72, -2.5), V.p(V.len * 0.72, 2.5), V.p(V.len + 1.4, 2.7), V.p(V.len + 2.6, 0.6), V.p(V.len + 1.8, -2.5)]), STEEL, { dark });
@@ -425,7 +428,7 @@ function knight(S, J, look, sway, K, v) {
     const dome = [];
     for (let i = 0; i <= 12; i++) { const a = Math.PI * i / 12; dome.push(A.p(1.8 - Math.sin(a) * 5.6, -Math.cos(a) * 5.4)); }
     vol((g) => g.poly(dome), STEEL, { dark });
-    gold(A.p(2.0, -5.3), A.p(2.0, 5.3), dark);
+    for (let i = 0; i < 12; i++) { const a0 = Math.PI * i / 12, a1 = Math.PI * (i + 1) / 12; if (i < 3 || i > 8) gold(A.p(1.8 - Math.sin(a0) * 5.0, -Math.cos(a0) * 4.8), A.p(1.8 - Math.sin(a1) * 5.0, -Math.cos(a1) * 4.8), dark); }
   };
 
   leg(J.kneeB, J.footB, true);
@@ -435,9 +438,9 @@ function knight(S, J, look, sway, K, v) {
   // 3) 몸통: 사슬 허리 → 겹친 배 판 셋 → 가슴판(가운데 능선) → 목 받침 → 허리띠 → 넓적다리 가리개
   const mail = vol((g) => g.cap(Ft.p(10, 0), Ft.p(19.5, 0.4), 4.2), STEEL, { dark: true, shine: false });
   for (const k of mail.px.keys()) { const [x, y] = k.split(',').map(Number); if ((x + y) % 3 === 0) S.mark(x, y, R(STEEL, 0.4)); }
-  for (let i = 2; i >= 0; i--) vol((g) => g.poly([Ft.p(10.6 + i * 2.1, -4.6 + i * 0.2), Ft.p(10.6 + i * 2.1, 4.8 - i * 0.5), Ft.p(13.0 + i * 2.1, 4.5 - i * 0.5), Ft.p(13.0 + i * 2.1, -4.4 + i * 0.2)]), STEEL, { base: -0.08 });
+  for (let i = 2; i >= 0; i--) vol((g) => g.poly([Ft.p(10.6 + i * 2.1, -4.6 + i * 0.2), Ft.p(10.6 + i * 2.1, 4.8 - i * 0.5), Ft.p(13.0 + i * 2.1, 4.5 - i * 0.5), Ft.p(13.0 + i * 2.1, -4.4 + i * 0.2)]), STEEL, { base: -0.08, axis: Ft });
   // 가슴판: 앞으로 불룩한 각진 판(공 아님)
-  vol((g) => g.poly([Ft.p(-1.6, -5.0), Ft.p(-1.2, 4.2), Ft.p(2.4, 6.6), Ft.p(6.8, 7.0), Ft.p(10.6, 5.0), Ft.p(11.4, 0), Ft.p(10.6, -5.0), Ft.p(4.0, -5.6)]), STEEL, {});
+  vol((g) => g.poly([Ft.p(-1.6, -5.0), Ft.p(-1.2, 4.2), Ft.p(2.4, 6.6), Ft.p(6.8, 7.0), Ft.p(10.6, 5.0), Ft.p(11.4, 0), Ft.p(10.6, -5.0), Ft.p(4.0, -5.6)]), STEEL, { axis: Ft });
   line(Ft.p(0.6, 5.0), Ft.p(9.8, 4.6), R(STEEL, 0.32));   // 가운데 능선(그늘 쪽 선)
   line(Ft.p(0.6, 5.6), Ft.p(9.8, 5.3), R(STEEL, 1));      // 능선 반짝임 1칸
   const nk = Ft.p(-2.2, 0.4);
@@ -448,13 +451,13 @@ function knight(S, J, look, sway, K, v) {
   vol((g) => g.blob(bk.x, bk.y, 1.4, 1.4), GOLDK, { mode: 'ball' });
   const tasset = (/** @type {any} */ knee, /** @type {number} */ side, /** @type {boolean} */ dark) => {
     const F = fr(J.hip, knee);
-    vol((g) => g.poly([F.p(-2.2, side * 0.4), F.p(-2.2, side * 4.8), F.p(6.0, side * 5.2), F.p(6.8, side * 0.8)]), STEEL, { dark });
+    vol((g) => g.poly([F.p(-2.2, side * 0.4), F.p(-2.2, side * 4.8), F.p(6.0, side * 5.2), F.p(6.8, side * 0.8)]), STEEL, { dark, axis: F });
     seam(F.p(2.2, side * 0.6), F.p(2.0, side * 5.0), dark);
   };
   tasset(J.kneeB, -1, true);
 
   // 4) 투구: 크게(머리 비율을 키움) — 위는 둥글고 앞은 평평한 통 투구, 금 십자 테, 눈 틈(붉은 빛), 숨구멍
-  const HS = 1.25, Hc = { x: H.x - ux * 0.8, y: H.y - uy * 0.8 };
+  const HS = 1.15, Hc = { x: H.x - ux * 1.9, y: H.y - uy * 1.9 };
   const Hf = fr(Hc, { x: Hc.x - ux, y: Hc.y - uy });   // s 아래, w 앞
   const hp = (/** @type {number} */ a, /** @type {number} */ b) => Hf.p(a * HS, b * HS);
   vol((g) => g.poly([hp(-5.4, -3.8), hp(-6.0, 0), hp(-5.4, 3.0), hp(-4.2, 4.6), hp(4.0, 4.9), hp(4.8, 2.0), hp(4.6, -3.6), hp(2.4, -4.8), hp(-3.4, -4.8)]), STEEL, {});
