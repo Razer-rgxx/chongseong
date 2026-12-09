@@ -1,17 +1,21 @@
 class_name FxCatalog
 extends RefCounted
-## 이펙트 2000개 목록(assets/fx/catalog.json, tools/art/fx_pack.py가 만든다): 한국어 이름 · 기본 효과 · 다시 칠한 색 · 꾸밈.
-## 이름은 "[꾸밈] [색] 효과"(꾸밈: 거대한·빠른·번쩍이는·겹친, 본래 색이면 색 없이).
-## 기본 효과 114개는 pixelfx(patch-gg/pixelfx, MIT)로 구운 그림. 규칙(싸움)은 이펙트를 모른다 — 보이는 것만 정한다.
+## 이펙트 2000개 목록(assets/fx/catalog.json, tools/art/fx_pack.py가 만든다). 다시 칠하기·꾸밈 없이 모두 모양이 다르다:
+##   그린 것 114개(pixelfx(patch-gg/pixelfx, MIT)로 구운 시트, 이름 = 효과 이름)
+##   게임이 그리는 것(FxProc): 원소 20가지 × 모양, 이름 = "원소 모양"(예: 불 고리, 서리 세 기둥)
+## 이펙트마다 원소(elem)·하는 일(act: attack·bind·guard·heal·aura·move)·놓는 자리(role)가 있다(FxMatch가 기술에 맞춰 고른다).
+## 규칙(싸움)은 이펙트를 모른다 — 보이는 것만 정한다.
 
 const PATH: String = "res://assets/fx/catalog.json"
 const DEFAULT_NAME: String = "칼날 베기"
-## 예전 저장(fx_kind) → 기본 효과 이름
+## 예전 저장(fx_kind) → 효과 이름
 const LEGACY: Dictionary = {"slash": "칼날 베기", "burst": "작은 폭발", "beam": "비전 광선", "rain": "별똥비", "swirl": "불 회오리"}
-const TINT_HUE: Dictionary = {"핏빛": 0, "주홍": 25, "황금": 48, "초록": 130, "청록": 178, "푸른": 215, "보랏빛": 270, "분홍": 320}
 
 static var _data: Dictionary = {}
 static var _by_name: Dictionary = {}
+static var _by_flat: Dictionary = {}
+static var _proc_base: Dictionary = {}
+static var _forms: Dictionary = {}   # 모양 이름 → 그 모양 이펙트 번호들
 
 
 static func data() -> Dictionary:
@@ -20,7 +24,15 @@ static func data() -> Dictionary:
 		if typeof(d) == TYPE_DICTIONARY:
 			_data = d
 			for i: int in (_data["effects"] as Array).size():
-				_by_name[String(_data["effects"][i]["ko"])] = i
+				var e: Dictionary = _data["effects"][i]
+				var ko: String = String(e["ko"])
+				_by_name[ko] = i
+				_by_flat[ko.replace(" ", "")] = i
+				if e.has("proc"):
+					var form: String = ko.substr(String(e["elem"]).length() + 1)
+					if not _forms.has(form):
+						_forms[form] = []
+					(_forms[form] as Array).append(i)
 	return _data
 
 
@@ -37,145 +49,102 @@ static func name_of(i: int) -> String:
 	return String(effect(i).get("ko", ""))
 
 
+## 게임이 그리는 이펙트인가.
+static func is_proc(i: int) -> bool:
+	return effect(i).has("proc")
+
+
+static func elem_of(i: int) -> String:
+	return String(effect(i).get("elem", ""))
+
+
+static func act_of(i: int) -> String:
+	return String(effect(i).get("act", "attack"))
+
+
+static func role_of(i: int) -> String:
+	return String(effect(i).get("role", "hit"))
+
+
+## 그림 정보: 그린 것은 시트(key·칸·기준점…), 게임이 그리는 것은 proc(꼴·숫자)과 원소 색·그림 칸.
 static func base_of(i: int) -> Dictionary:
 	var e: Dictionary = effect(i)
-	return (data()["bases"] as Array)[int(e["base"])] if not e.is_empty() else {}
-
-
-static func tint_of(i: int) -> String:
-	return String(effect(i).get("tint", ""))
-
-
-## 꾸밈 이름(없으면 "").
-static func mod_of(i: int) -> String:
-	return String(effect(i).get("mod", ""))
-
-
-## 꾸밈이 하는 일(size·speed·add·double). 없으면 빈 사전.
-static func mod_spec(i: int) -> Dictionary:
-	return (data().get("mods", {}) as Dictionary).get(mod_of(i), {})
-
-
-## 같은 갈래에서 i와 다른 효과 j번째(검 이펙트 → 기술마다 다른 이펙트). seed·j가 같으면 늘 같다.
-## 같은 갈래의 다른 기본 효과를 seed부터 돌려 가며 고르고(색·꾸밈은 되도록 그대로), 한 바퀴 돌면 다음 색·꾸밈.
-static func sibling(i: int, j: int, seed: int = 0) -> int:
-	var e: Dictionary = effect(i)
 	if e.is_empty():
-		return i
-	var bases: Array = data()["bases"]
-	var bi: int = int(e["base"])
-	var cat: String = String(bases[bi]["cat"])
-	var same: Array[int] = []
-	for k: int in bases.size():
-		if String(bases[k]["cat"]) == cat and k != bi:
-			same.append(k)
-	if same.is_empty():
-		return i
-	# 기본 효과를 돌려 가며 고르고, 한 바퀴 돌면 그 효과의 다음 색·꾸밈으로
-	var nb: int = same[posmod(seed + j, same.size())]
-	var rank: int = maxi(0, j) / same.size()
-	var cand: Array = []
-	for k: int in count():
-		var x: Dictionary = effect(k)
-		if int(x["base"]) != nb:
-			continue
-		var sc: int = (2 if String(x["tint"]) == String(e["tint"]) else 0) + (1 if String(x.get("mod", "")) == String(e.get("mod", "")) else 0)
-		cand.append([-sc, k])
-	if cand.is_empty():
-		return i
-	cand.sort()
-	return int(cand[mini(rank, cand.size() - 1)][1])
+		return {}
+	if not e.has("proc"):
+		return (data()["bases"] as Array)[int(e["base"])]
+	var k: int = clampi(i, 0, count() - 1)
+	if not _proc_base.has(k):
+		var spec: Dictionary = e["proc"]
+		var box: Dictionary = (data().get("shapes", {}) as Dictionary).get(String(spec["shape"]), {"w": 160, "h": 160})
+		var w: float = float(box["w"])
+		var h: float = float(box["h"])
+		var ground: bool = float(spec.get("ground", 0)) > 0.0
+		_proc_base[k] = {"ko": String(e["ko"]), "role": String(e["role"]), "w": w, "h": h,
+			"pivot": [w * 0.5, h if ground else h * 0.5], "proc": spec, "seed": int(e.get("seed", k)),
+			"elem": (data().get("elems", {}) as Dictionary).get(String(e["elem"]), {})}
+	return _proc_base[k]
 
 
-## 색 이름 → 어두움→밝음 색 5개(없으면 빈 배열 = 본래 색).
-static func ramp(tint: String) -> PackedColorArray:
-	var out: PackedColorArray = []
-	for h: Variant in (data().get("tints", {}) as Dictionary).get(tint, []):
-		out.append(Color(String(h)))
-	return out
+## 원소 이름들(목록 순서).
+static func elems() -> PackedStringArray:
+	return PackedStringArray((data().get("elems", {}) as Dictionary).keys())
 
 
-## 이름으로 찾는다: 똑같은 이름 → 띄어쓰기 무시 → 기본 효과 이름이 들어 있으면 그 효과(색·꾸밈 낱말이 맞는 것). 못 찾으면 -1.
+## 이름으로 찾는다: 똑같은 이름 → 띄어쓰기 무시 → 목록 이름이 들어 있으면 가장 긴 것 → 모양 이름(+원소 낱말) → 못 찾으면 -1.
+## 예전 저장 이름("핏빛 서리 폭발", "거대한 낙뢰")은 든 효과 이름으로 찾아진다.
 static func find(text: String) -> int:
 	data()
 	var t: String = text.strip_edges()
 	if _by_name.has(t):
 		return _by_name[t]
 	var flat: String = t.replace(" ", "")
-	for nm: String in _by_name:
-		if nm.replace(" ", "") == flat:
-			return _by_name[nm]
-	# 가장 긴 기본 효과 이름이 든 것 → 그 효과 중 색·꾸밈이 맞는 것(없는 조합이면 색을 먼저 맞춘다)
-	var best: int = -1
-	var best_len: int = 0
-	var bases: Array = data().get("bases", [])
-	for bi: int in bases.size():
-		var ko: String = String(bases[bi]["ko"])
-		if flat.contains(ko.replace(" ", "")) and ko.length() > best_len:
-			best = bi
-			best_len = ko.length()
-	if best < 0:
+	if flat.is_empty():
 		return -1
-	var rest: String = flat.replace(String(bases[best]["ko"]).replace(" ", ""), "")
-	var asked_tint: bool = false
-	for tn: String in data().get("tints", {}):
-		asked_tint = asked_tint or rest.contains(tn)
-	var pick: int = -1
-	var pick_s: int = -1
-	for i: int in count():
-		var e: Dictionary = effect(i)
-		if int(e["base"]) != best:
-			continue
-		var tint: String = String(e["tint"])
-		var md: String = String(e.get("mod", ""))
-		var sc: int = 0
-		if md != "":
-			sc += 2 if rest.contains(md) else -2
-		if tint != "":
-			sc += 3 if rest.contains(tint) else (-3 if asked_tint else -1)
-		if sc > pick_s:
-			pick_s = sc
-			pick = i
-	return pick
+	if _by_flat.has(flat):
+		return _by_flat[flat]
+	var best: int = -1
+	var best_len: int = 1
+	for nm: String in _by_flat:
+		if nm.length() > best_len and flat.contains(nm):
+			best = _by_flat[nm]
+			best_len = nm.length()
+	if best >= 0:
+		return best
+	# 모양 이름이 들었으면 그 모양 중 원소가 맞는 것(없으면 첫 것)
+	var form: String = ""
+	for f: String in _forms:
+		if flat.contains(f.replace(" ", "")) and f.length() > form.length():
+			form = f
+	if form != "":
+		var el: String = FxMatch.elem_of_text(t)
+		for i: Variant in _forms[form]:
+			if elem_of(int(i)) == el:
+				return int(i)
+		return int((_forms[form] as Array)[0])
+	return -1
 
 
-## 예전 저장(fx_kind·fx_hue): 그 기본 효과에서 색상각이 가장 가까운 것.
-static func from_legacy(kind: String, hue: int) -> int:
-	var base_i: int = find(String(LEGACY.get(kind, DEFAULT_NAME)))
-	if base_i < 0:
-		return 0
-	var bi: int = int(effect(base_i)["base"])
-	var best: int = base_i
-	var best_d: float = 999.0
-	for i: int in count():
-		var e: Dictionary = effect(i)
-		if int(e["base"]) != bi or String(e.get("mod", "")) != "":
-			continue
-		var tint: String = String(e["tint"])
-		if tint == "":
-			tint = String(base_of(i).get("native", ""))
-		if not TINT_HUE.has(tint):
-			continue
-		var d: float = absf(float(TINT_HUE[tint]) - hue)
-		d = minf(d, 360.0 - d)
-		if d < best_d:
-			best_d = d
-			best = i
-	return best
+## 예전 저장(fx_kind·fx_hue): 그 효과(색은 이제 없다).
+static func from_legacy(kind: String, _hue: int) -> int:
+	return maxi(0, find(String(LEGACY.get(kind, DEFAULT_NAME))))
 
 
-## AI에게 줄 목록: 갈래마다 기본 효과 이름, 그 다음 색과 꾸밈. 2000개를 다 늘어놓지 않는다(어떤 조합이든 가장 가까운 것으로 찾는다).
+## AI에게 줄 목록: 그린 것은 갈래마다 이름, 게임이 그리는 것은 원소와 모양(이름 = "원소 모양").
 static func prompt_list() -> String:
-	var bases: Array = data().get("bases", [])
 	var by_cat: Dictionary = {}
-	for bi: int in bases.size():
-		var c: String = String(bases[bi]["cat"])
+	for i: int in count():
+		if is_proc(i):
+			continue
+		var c: String = String(base_of(i)["cat"])
 		if not by_cat.has(c):
 			by_cat[c] = []
-		(by_cat[c] as Array).append(String(bases[bi]["ko"]))
+		(by_cat[c] as Array).append(name_of(i))
 	var lines: PackedStringArray = []
 	for c: String in by_cat:
 		lines.append("  %s: %s" % [c, ", ".join(PackedStringArray(by_cat[c]))])
-	lines.append("  색: %s (없으면 본래 색)" % "·".join(PackedStringArray((data().get("tints", {}) as Dictionary).keys())))
-	lines.append("  꾸밈: %s (없어도 된다)" % "·".join(PackedStringArray((data().get("mods", {}) as Dictionary).keys())))
+	data()
+	lines.append("  게임이 그리는 것(이름 = \"원소 모양\", 예: 불 고리, 서리 세 기둥, 그림자 사슬)")
+	lines.append("    원소: %s" % ", ".join(elems()))
+	lines.append("    모양: %s" % ", ".join(PackedStringArray(_forms.keys())))
 	return "\n".join(lines)

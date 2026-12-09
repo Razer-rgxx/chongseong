@@ -1,8 +1,9 @@
-# pixelfx(patch-gg/pixelfx, MIT)로 구운 효과 시트를 게임에 넣는다: 64색으로 줄여 assets/fx/<key>.png,
-# 이펙트 2000개 목록(한국어 이름·색·꾸밈·놓는 자리)은 assets/fx/catalog.json.
+# 이펙트 2000개 목록(assets/fx/catalog.json)을 만든다. 다시 칠하기·꾸밈 없이 모두 모양이 다른 그림:
+#   그린 것 114개 = pixelfx(patch-gg/pixelfx, MIT)로 구운 시트(64색으로 줄여 assets/fx/<key>.png)
+#   게임이 그리는 것 = 원소 20가지 × 모양 FORMS(scripts/ui/fx_proc.gd가 숫자대로 그린다)
+# 이펙트마다 원소(elem)·하는 일(act)·놓는 자리(role)를 적어 두고, 기술 내용에 맞는 이펙트를 고를 때 쓴다(FxMatch).
 #   1) node tools/art/fx_bake.mjs <pixelfx 뿌리> <구운 폴더> $(python3 tools/art/fx_pack.py --ids)
 #   2) python3 tools/art/fx_pack.py <구운 폴더> <저장소 뿌리>
-import colorsys
 import json
 import sys
 from pathlib import Path
@@ -72,23 +73,7 @@ BASES = {
 CATS = {"arcane": "비전", "explosions": "폭발", "fire": "불", "holy": "신성", "ice": "얼음", "impacts": "타격",
         "lightning": "번개", "melee": "베기", "nature": "자연", "projectiles": "날리기", "scifi": "기계",
         "shadow": "그림자", "spawn": "소환", "water": "물", "weather": "하늘"}
-# 다시 칠하는 색(어두움 → 밝음). 그림의 밝기를 이 줄에 대어 바꾼다(게임 안 셰이더).
-TINTS = {
-    "핏빛": ["#1a0206", "#5a0a14", "#b01828", "#ff4a4a", "#ffd0c8"],
-    "주홍": ["#1a0802", "#6a2008", "#d85a10", "#ffa030", "#fff0b0"],
-    "황금": ["#1a1004", "#6a4810", "#c89a20", "#ffe060", "#fffbe0"],
-    "초록": ["#021a08", "#0a5a20", "#20b048", "#80ff80", "#e8ffe0"],
-    "청록": ["#021618", "#0a4a50", "#18a8a8", "#60f0e0", "#e0fff8"],
-    "푸른": ["#040820", "#10287a", "#2a68e0", "#70b8ff", "#e8f4ff"],
-    "보랏빛": ["#0e0420", "#3a1070", "#8040d8", "#c890ff", "#f4e8ff"],
-    "분홍": ["#1a0412", "#6a1048", "#d040a0", "#ff90d0", "#fff0f8"],
-    "칠흑": ["#000000", "#12081c", "#2a1440", "#6a4890", "#d8c8f0"],
-    "새하얀": ["#10141c", "#4a5468", "#98a4b8", "#dce4f0", "#ffffff"],
-}
-TINT_HUE = {"핏빛": 0, "주홍": 25, "황금": 48, "초록": 130, "청록": 178, "푸른": 215, "보랏빛": 270, "분홍": 320}
 TOTAL = 2000
-# 꾸밈(이름 맨 앞): 같은 그림을 다르게 튼다(게임 안 FxSheet). 색 다음으로 2000개를 채운다.
-MODS = {"거대한": {"size": 1.4}, "빠른": {"speed": 1.7}, "번쩍이는": {"add": True}, "겹친": {"double": True}}
 # 어색하게 보이던 것 다듬기(게임 안 셰이더):
 #   top  = 위쪽 이만큼(그림 높이 비율)을 지운다(앞 0.4는 다, 나머지는 서서히) — 하늘에서 내려오는 빛·번개가 허공에서 칼로 자른 듯 끊기지 않게
 #   edge = 네 가장자리를 서서히 지운다, dark = 이 밝기보다 어두운 바탕을 지운다 — 날씨 그림의 어두운 네모 상자를 없앤다
@@ -103,27 +88,110 @@ SOFT = {
 }
 
 
-def native_tint(img) -> str:
-    """그림의 주된 색에 가장 가까운 다시 칠하기 색(같은 색으로는 다시 칠하지 않는다)."""
-    px = img.convert("RGBA").resize((max(1, img.width // 4), max(1, img.height // 4)))
-    sx = sy = wsum = 0.0
-    grey = 0.0
-    import math
-    for r, g, b, a in (px.get_flattened_data() if hasattr(px, 'get_flattened_data') else px.getdata()):
-        if a < 40:
-            continue
-        h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
-        w = (a / 255) * s * l
-        if s < 0.25:
-            grey += a / 255
-            continue
-        sx += math.cos(h * 2 * math.pi) * w
-        sy += math.sin(h * 2 * math.pi) * w
-        wsum += w
-    if wsum < 1e-3 or grey > wsum * 6:
-        return "새하얀"
-    hue = (math.degrees(math.atan2(sy, sx)) + 360) % 360
-    return min(TINT_HUE, key=lambda k: min(abs(TINT_HUE[k] - hue), 360 - abs(TINT_HUE[k] - hue)))
+# 그린 것의 원소(갈래 기본값, 아래 ELEM_OF가 덮는다)와 하는 일
+CAT_ELEM = {"arcane": "비전", "explosions": "불", "fire": "불", "holy": "빛", "ice": "서리", "impacts": "강철",
+            "lightning": "번개", "melee": "강철", "nature": "꽃잎", "projectiles": "비전", "scifi": "번개",
+            "shadow": "그림자", "spawn": "영혼", "water": "물", "weather": "바람"}
+ELEM_OF = {"explosions/dirt-explosion": "바위", "explosions/smoke-bomb": "안개", "explosions/plasma-explosion": "비전",
+           "arcane/star-fall": "별", "fire/meteor": "용암", "impacts/ground-slam": "바위", "impacts/heavy-landing": "바위",
+           "nature/acid-splash": "독", "nature/poison-cloud": "독", "nature/toxic-puddle": "독", "nature/spore-burst": "독",
+           "nature/boulder": "바위", "nature/earth-spike": "바위", "nature/quake": "바위", "nature/tornado": "바람",
+           "nature/leaf-storm": "바람", "shadow/soul-drain": "영혼", "shadow/necro-skulls": "영혼", "spawn/poof": "안개",
+           "weather/blizzard": "서리", "weather/storm": "번개", "weather/shooting-stars": "별", "weather/god-rays": "빛",
+           "weather/cherry-blossoms": "꽃잎", "ice/ice-crystal": "수정", "melee/claw-swipe": "피", "shadow/eclipse": "별"}
+# 하는 일: attack(때림) · bind(묶음) · guard(막음) · heal(낫게) · aura(힘 모으기·강해짐) · move(움직임)
+ACT_OF = {"holy/blessing": "aura", "holy/halo": "aura", "holy/heal": "heal", "holy/heal-aoe": "heal",
+          "nature/healing-bloom": "heal", "holy/divine-shield": "guard", "scifi/force-field": "guard",
+          "impacts/shield-block": "guard", "impacts/parry": "guard", "arcane/rune-circle": "aura", "arcane/spell-charge": "aura",
+          "lightning/charge-up": "aura", "fire/spirit-flame": "aura", "arcane/magic-circle-cast": "aura",
+          "ice/ice-crystal": "guard", "nature/root-snare": "bind", "shadow/grasping-hands": "bind",
+          "shadow/hex-sigil": "bind", "arcane/time-stop": "bind", "shadow/shadow-tendrils": "bind",
+          "nature/leaf-storm": "aura", "shadow/necro-skulls": "aura", "arcane/portal": "move", "spawn/spawn-portal": "move",
+          "spawn/poof": "move", "explosions/smoke-bomb": "move", "shadow/soul-drain": "heal"}
+
+# 원소: 어두움 → 밝음 색 5개와 알갱이 꼴(fx_proc.gd)
+ELEMS = {
+    "불": (["#4a1208", "#b8300e", "#ff7a1a", "#ffd060", "#fff6d0"], "flame"),
+    "서리": (["#0a2050", "#2a64d0", "#6cc4ff", "#cdeeff", "#ffffff"], "shard"),
+    "번개": (["#141860", "#3a5cf0", "#70e8ff", "#c8f8ff", "#ffffff"], "bolt"),
+    "빛": (["#6a4810", "#c89a20", "#ffe060", "#fff6c0", "#ffffff"], "glow"),
+    "그림자": (["#08030e", "#24103a", "#552a86", "#9a62d8", "#dcc8ff"], "smoke"),
+    "독": (["#0a2808", "#2a7418", "#78d430", "#c8ff70", "#f0ffd0"], "bubble"),
+    "바람": (["#1e3c3a", "#4a8a80", "#9cdccc", "#dcfff4", "#ffffff"], "streak"),
+    "물": (["#06204a", "#1060b0", "#30a0e8", "#a0e0ff", "#ffffff"], "drop"),
+    "바위": (["#24160c", "#553820", "#8e6438", "#c8a070", "#eedcb8"], "rock"),
+    "피": (["#240206", "#640a14", "#b81626", "#ff4848", "#ffd0c8"], "drop"),
+    "비전": (["#180838", "#5228c8", "#9c6cff", "#dcc4ff", "#ffffff"], "spark"),
+    "꽃잎": (["#4e0e3a", "#b83c7a", "#ff8cc4", "#ffd6ea", "#ffffff"], "petal"),
+    "강철": (["#1c2028", "#545e72", "#9aa6bc", "#dce4f0", "#ffffff"], "shard"),
+    "영혼": (["#052626", "#167070", "#4cdccc", "#c0fff2", "#ffffff"], "wisp"),
+    "용암": (["#1c0604", "#6a1406", "#d83a0a", "#ff9a2a", "#ffe880"], "rock"),
+    "모래": (["#3a2a10", "#7a5c28", "#c09a54", "#ead08a", "#fff4d0"], "dust"),
+    "수정": (["#2a0a3a", "#6a3ab0", "#b88aff", "#ecd8ff", "#ffffff"], "shard"),
+    "별": (["#0c0c30", "#3a3aa0", "#8a9aff", "#e0e8ff", "#ffffff"], "star"),
+    "안개": (["#1a1c24", "#4a5060", "#8a92a4", "#c8ced8", "#eef0f4"], "smoke"),
+    "황금": (["#3a2808", "#8a6010", "#d8a820", "#ffe070", "#fffbe0"], "glow"),
+}
+# 모양: 이름 → (그리는 꼴, 숫자, 놓는 자리, 하는 일). 꼴과 숫자는 fx_proc.gd가 읽는다.
+#   자리: dir 앞으로 · shot 날아감 · hit 상대 자리 · self 내 자리 / 땅(발밑)에 놓는 것은 숫자에 "ground": 1
+FORMS = {
+    "고리": ("ring", {"n": 1, "ground": 1}, "hit", "attack"), "겹고리": ("ring", {"n": 3, "ground": 1}, "hit", "attack"),
+    "조임 고리": ("ring", {"n": 2, "shrink": 1}, "hit", "bind"), "톱니 고리": ("ring", {"n": 1, "teeth": 10}, "hit", "attack"),
+    "도는 고리": ("ring", {"n": 1, "dash": 8, "spin": 1}, "self", "aura"), "땅 고리": ("ring", {"n": 1, "flat": 1, "ground": 1}, "hit", "attack"),
+    "파문": ("ring", {"n": 5, "flat": 1, "thin": 1, "ground": 1}, "hit", "attack"), "큰 고리": ("ring", {"n": 1, "r": 1.5}, "hit", "attack"),
+    "기둥": ("pillar", {"n": 1}, "hit", "attack"), "쌍기둥": ("pillar", {"n": 2}, "hit", "attack"),
+    "세 기둥": ("pillar", {"n": 3}, "hit", "attack"), "가는 기둥": ("pillar", {"n": 1, "w": 0.5, "h": 1.3}, "hit", "attack"),
+    "솟는 기둥": ("pillar", {"n": 1, "top": 1}, "hit", "attack"), "휘감는 기둥": ("pillar", {"n": 1, "spiral": 1}, "hit", "attack"),
+    "기둥 숲": ("pillar", {"n": 5, "w": 0.35}, "hit", "attack"), "굵은 기둥": ("pillar", {"n": 1, "w": 1.8}, "hit", "attack"),
+    "터짐": ("burst", {"n": 18}, "hit", "attack"), "큰 터짐": ("burst", {"n": 34, "r": 1.4}, "hit", "attack"),
+    "별꼴 터짐": ("burst", {"n": 12, "rays": 8}, "hit", "attack"), "꽃 터짐": ("burst", {"n": 20, "lobes": 5}, "hit", "attack"),
+    "연쇄 터짐": ("burst", {"n": 10, "chain": 3}, "hit", "attack"), "분수": ("burst", {"n": 24, "fountain": 1, "ground": 1}, "hit", "attack"),
+    "안으로 터짐": ("burst", {"n": 22, "implode": 1}, "hit", "attack"), "두 번 터짐": ("burst", {"n": 14, "twice": 1}, "hit", "attack"),
+    "광선": ("beam", {"n": 1}, "dir", "attack"), "굵은 광선": ("beam", {"n": 1, "w": 2.0}, "dir", "attack"),
+    "세 줄 광선": ("beam", {"n": 3}, "dir", "attack"), "나선 광선": ("beam", {"n": 2, "helix": 1}, "dir", "attack"),
+    "끊긴 광선": ("beam", {"n": 1, "dash": 1}, "dir", "attack"), "부채 광선": ("beam", {"n": 5, "fan": 1}, "dir", "attack"),
+    "휘는 광선": ("beam", {"n": 1, "wavy": 1}, "dir", "attack"),
+    "비": ("rain", {"n": 26}, "hit", "attack"), "폭우": ("rain", {"n": 60}, "hit", "attack"),
+    "큰 덩이 낙하": ("rain", {"n": 4, "big": 1}, "hit", "attack"), "사선 비": ("rain", {"n": 30, "slant": 1}, "hit", "attack"),
+    "한 줄기 낙하": ("rain", {"n": 1, "big": 2}, "hit", "attack"), "소나기": ("rain", {"n": 40, "wide": 1}, "hit", "attack"),
+    "흩날림": ("rain", {"n": 22, "drift": 1}, "hit", "attack"),
+    "참격": ("arc", {"n": 1}, "dir", "attack"), "십자 참격": ("arc", {"n": 2, "cross": 1}, "dir", "attack"),
+    "세 겹 참격": ("arc", {"n": 3}, "dir", "attack"), "올려 베기": ("arc", {"n": 1, "up": 1}, "dir", "attack"),
+    "회전 참격": ("arc", {"n": 1, "full": 1}, "dir", "attack"), "날아가는 초승달": ("arc", {"n": 1, "fly": 1}, "dir", "attack"),
+    "내려 베기": ("arc", {"n": 1, "down": 1}, "dir", "attack"), "난도질": ("arc", {"n": 7, "rand": 1}, "hit", "attack"),
+    "구슬": ("orb", {"n": 1}, "shot", "attack"), "쌍구슬": ("orb", {"n": 2}, "shot", "attack"),
+    "세 구슬": ("orb", {"n": 3}, "shot", "attack"), "꼬리 구슬": ("orb", {"n": 1, "tail": 2}, "shot", "attack"),
+    "나선 구슬": ("orb", {"n": 2, "helix": 1}, "shot", "attack"), "창": ("orb", {"n": 1, "lance": 1}, "shot", "attack"),
+    "원반": ("orb", {"n": 1, "disc": 1}, "shot", "attack"), "화살": ("orb", {"n": 1, "dart": 1}, "shot", "attack"),
+    "소용돌이": ("spiral", {"n": 30}, "hit", "bind"), "회오리": ("spiral", {"n": 40, "cone": 1, "ground": 1}, "hit", "attack"),
+    "맴도는 구슬": ("spiral", {"n": 4, "orbit": 1}, "self", "aura"), "나선 오름": ("spiral", {"n": 24, "rise": 1, "ground": 1}, "self", "aura"),
+    "휘감기": ("spiral", {"n": 3, "wrap": 1}, "hit", "bind"),
+    "가시": ("spike", {"n": 3, "ground": 1}, "hit", "attack"), "가시 줄": ("spike", {"n": 7, "row": 1, "ground": 1}, "dir", "attack"),
+    "가시 왕관": ("spike", {"n": 8, "crown": 1, "ground": 1}, "hit", "bind"), "솟구침": ("spike", {"n": 1, "big": 1, "ground": 1}, "hit", "attack"),
+    "가시 비": ("spike", {"n": 12, "small": 1, "ground": 1}, "hit", "attack"),
+    "파도": ("wave", {"n": 1, "ground": 1}, "dir", "attack"), "두 겹 파도": ("wave", {"n": 2, "ground": 1}, "dir", "attack"),
+    "땅 물결": ("wave", {"n": 3, "low": 1, "ground": 1}, "dir", "attack"), "충격파": ("wave", {"n": 1, "shock": 1, "ground": 1}, "dir", "attack"),
+    "앞 물결": ("wave", {"n": 1, "tall": 1, "ground": 1}, "dir", "attack"),
+    "기운": ("aura", {"n": 20, "ground": 1}, "self", "aura"), "짙은 기운": ("aura", {"n": 44, "ground": 1}, "self", "aura"),
+    "날개": ("aura", {"n": 2, "wings": 1, "ground": 1}, "self", "aura"), "후광": ("aura", {"n": 1, "halo": 1, "ground": 1}, "self", "aura"),
+    "발밑 불씨": ("aura", {"n": 16, "feet": 1, "ground": 1}, "self", "aura"), "몸 감싸기": ("aura", {"n": 3, "wrap": 1, "ground": 1}, "self", "aura"),
+    "방벽": ("dome", {"n": 1, "ground": 1}, "self", "guard"), "둥근 방벽": ("dome", {"n": 1, "sphere": 1}, "self", "guard"),
+    "겹 방벽": ("dome", {"n": 3, "ground": 1}, "self", "guard"), "앞 방패": ("dome", {"n": 1, "front": 1, "ground": 1}, "self", "guard"),
+    "깨지는 방벽": ("dome", {"n": 1, "crack": 1, "ground": 1}, "self", "guard"),
+    "사슬": ("bind", {"n": 3, "chain": 1, "ground": 1}, "hit", "bind"), "올가미": ("bind", {"n": 2, "noose": 1, "ground": 1}, "hit", "bind"),
+    "감옥": ("bind", {"n": 6, "cage": 1, "ground": 1}, "hit", "bind"), "낙인": ("bind", {"n": 1, "sigil": 1, "ground": 1}, "hit", "bind"),
+    "덫": ("bind", {"n": 2, "jaws": 1, "ground": 1}, "hit", "bind"),
+    "섬광": ("flash", {"n": 1}, "hit", "attack"), "별빛": ("flash", {"n": 6, "twinkle": 1}, "hit", "attack"),
+    "번뜩임": ("flash", {"n": 1, "quick": 1}, "hit", "attack"), "눈부심": ("flash", {"n": 1, "big": 1}, "hit", "attack"),
+    "치유 오름": ("heal", {"n": 10, "plus": 1, "ground": 1}, "self", "heal"), "치유 고리": ("heal", {"n": 2, "ring": 1, "ground": 1}, "self", "heal"),
+    "생명 꽃": ("heal", {"n": 6, "bloom": 1, "ground": 1}, "self", "heal"),
+    "잔상": ("move", {"n": 5, "trail": 1, "ground": 1}, "self", "move"), "사라짐": ("move", {"n": 18, "vanish": 1, "ground": 1}, "self", "move"),
+    "나타남": ("move", {"n": 18, "appear": 1, "ground": 1}, "self", "move"),
+}
+# 그리는 꼴마다 그림 칸(가로·세로)과 기준점(땅이면 아래 가운데, 아니면 가운데)
+SHAPE_BOX = {"ring": (180, 120), "pillar": (160, 240), "burst": (170, 170), "beam": (260, 90), "rain": (180, 240),
+             "arc": (170, 150), "orb": (120, 60), "spiral": (150, 190), "spike": (200, 150), "wave": (260, 120),
+             "aura": (130, 170), "dome": (150, 150), "bind": (140, 170), "flash": (160, 160), "heal": (130, 170), "move": (150, 160)}
 
 
 def main() -> None:
@@ -136,48 +204,47 @@ def main() -> None:
     out = root / "assets" / "fx"
     out.mkdir(parents=True, exist_ok=True)
     idx = {e["id"]: e for e in json.loads((src / "_index.json").read_text())}
-    names = list(TINTS)
-    bases, effects, plain = [], [], []
+    bases, effects = [], []
     for bi, (fid, (ko, role)) in enumerate(BASES.items()):
         e = idx[fid]
         im = Image.open(src / (e["key"] + ".png")).convert("RGBA")
         q = im.quantize(colors=64, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
         q.save(out / (e["key"] + ".png"), optimize=True)
-        nat = native_tint(im)
         b = {"key": e["key"], "id": fid, "ko": ko, "cat": CATS[fid.split("/")[0]], "role": role,
              "w": e["w"], "h": e["h"], "frames": e["frames"], "fps": e["fps"], "cols": e["cols"],
-             "pivot": e["pivot"], "loop": e["loop"], "dur": e["duration"], "native": nat}
+             "pivot": e["pivot"], "loop": e["loop"], "dur": e["duration"]}
         b.update(SOFT.get(fid, {}))
         bases.append(b)
-        # 본래 색 + 본래 색과 다른 모든 색
-        tints = [""] + [n for n in names if n != nat]
-        plain.append(tints)
-        for t in tints:
-            effects.append({"ko": f"{t} {ko}".strip(), "base": bi, "tint": t})
-    # 남은 자리는 꾸밈: 기본 효과마다 고르게, 꾸밈·색을 돌려 가며(칠흑은 번쩍이지 않는다)
-    mods = list(MODS)
-    left = TOTAL - len(effects)
-    nb = len(BASES)
-    for bi in range(nb):
-        k = left // nb + (1 if bi < left % nb else 0)
-        tints = plain[bi]
-        got, j = 0, 0
-        while got < k:
-            m = mods[(bi + j) % len(mods)]
-            t = tints[(bi * 3 + j * 7) % len(tints)]
-            j += 1
-            if m == "번쩍이는" and t == "칠흑":
+        effects.append({"ko": ko, "base": bi, "elem": ELEM_OF.get(fid, CAT_ELEM[fid.split("/")[0]]),
+                        "act": ACT_OF.get(fid, "attack"), "role": role})
+    flat = {x["ko"].replace(" ", "") for x in effects}
+    # 게임이 그리는 것: 원소 × 모양. 이름(띄어쓰기 빼고)이 그린 것과 겹치면 뺀다. 2000개가 넘으면 모양을 돌아가며 덜어 낸다.
+    procs = []
+    for fi, (fname, (shape, par, role, act)) in enumerate(FORMS.items()):
+        for ei, el in enumerate(ELEMS):
+            ko = f"{el} {fname}"
+            if ko.replace(" ", "") in flat:
                 continue
-            ko = f"{m} {t} {BASES[list(BASES)[bi]][0]}".replace("  ", " ")
-            if any(x["ko"] == ko for x in effects):
-                continue
-            effects.append({"ko": ko, "base": bi, "tint": t, "mod": m})
-            got += 1
+            procs.append({"ko": ko, "proc": {"shape": shape, **par}, "elem": el, "act": act, "role": role, "seed": fi * 31 + ei})
+    extra = len(effects) + len(procs) - TOTAL
+    assert extra >= 0, extra
+    # 덜어 낼 것: 뒤쪽 모양·뒤쪽 원소부터 겹치지 않게(앞쪽의 흔한 이름 "불 고리" 같은 것은 남긴다)
+    drop, i = set(), 0
+    names = [p["ko"] for p in procs]
+    forms, elems = list(FORMS), list(ELEMS)
+    while len(drop) < extra:
+        ko = f"{elems[-1 - (i * 3) % len(elems)]} {forms[-1 - i % len(forms)]}"
+        if ko in names:
+            drop.add(ko)
+        i += 1
+    effects += [p for p in procs if p["ko"] not in drop]
     assert len(effects) == TOTAL, len(effects)
-    assert len({e["ko"] for e in effects}) == TOTAL
-    cat = {"source": "patch-gg/pixelfx (MIT) — tools/art/fx_pack.py", "tints": TINTS, "mods": MODS, "bases": bases, "effects": effects}
+    assert len({e["ko"].replace(" ", "") for e in effects}) == TOTAL
+    elems_out = {k: {"pal": v[0], "style": v[1]} for k, v in ELEMS.items()}
+    cat = {"source": "patch-gg/pixelfx (MIT) + fx_proc.gd — tools/art/fx_pack.py", "elems": elems_out,
+           "shapes": {k: {"w": w, "h": h} for k, (w, h) in SHAPE_BOX.items()}, "bases": bases, "effects": effects}
     (out / "catalog.json").write_text(json.dumps(cat, ensure_ascii=False, separators=(",", ":")))
-    print(f"bases {len(bases)}, effects {len(effects)}")
+    print(f"bases {len(bases)}, procs {len(effects) - len(bases)}, effects {len(effects)}")
 
 
 if __name__ == "__main__":

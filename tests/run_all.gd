@@ -1356,18 +1356,29 @@ func test_slash_reach_matches_tip() -> void:
 func test_fx_catalog() -> void:
 	check(FxCatalog.count() == 2000, "이펙트 2000개 (%d)" % FxCatalog.count())
 	var names: Dictionary = {}
+	var procs: int = 0
+	var shapes: Dictionary = {}
 	for i: int in FxCatalog.count():
-		names[FxCatalog.name_of(i)] = true
-	check(names.size() == FxCatalog.count(), "이펙트 이름 겹침 없음")
+		names[FxCatalog.name_of(i).replace(" ", "")] = true
+		var e: Dictionary = FxCatalog.effect(i)
+		check(not e.has("tint") and not e.has("mod"), "다시 칠하기·꾸밈 없음")
+		if FxCatalog.is_proc(i):
+			procs += 1
+			shapes[String(e["proc"]["shape"])] = true
+			if not FxCatalog.elems().has(FxCatalog.elem_of(i)) or not FxCatalog.name_of(i).begins_with(FxCatalog.elem_of(i) + " "):
+				check(false, "게임이 그리는 것 이름 = 원소 모양: " + FxCatalog.name_of(i))
+				break
+		if not ["attack", "bind", "guard", "heal", "aura", "move"].has(FxCatalog.act_of(i)) or not ["dir", "shot", "hit", "self"].has(FxCatalog.role_of(i)):
+			check(false, "하는 일·자리: " + FxCatalog.name_of(i))
+			break
+	check(names.size() == FxCatalog.count(), "이펙트 이름 겹침 없음(띄어쓰기 빼고도)")
+	check(procs >= 1800 and FxCatalog.count() - procs == (FxCatalog.data()["bases"] as Array).size(), "그린 것 %d + 게임이 그리는 것 %d" % [FxCatalog.count() - procs, procs])
+	check(FxCatalog.elems().size() == 20 and shapes.size() == 16, "원소 %d가지, 그리는 꼴 %d가지" % [FxCatalog.elems().size(), shapes.size()])
 	var missing: int = 0
 	for b: Variant in FxCatalog.data()["bases"]:
 		if not ResourceLoader.exists(FxSheet.DIR + String(b["key"]) + ".png"):
 			missing += 1
-	check(missing == 0, "기본 효과 그림 다 있음 (빠짐 %d)" % missing)
-	for i: int in FxCatalog.count():
-		if FxCatalog.tint_of(i) != "" and FxCatalog.ramp(FxCatalog.tint_of(i)).size() != 5:
-			check(false, "색 줄 5칸: %s" % FxCatalog.name_of(i))
-			break
+	check(missing == 0, "그린 효과 그림 다 있음 (빠짐 %d)" % missing)
 	var k: int = FxCatalog.count() - 1
 	check(FxCatalog.find(FxCatalog.name_of(k)) == k, "이름으로 찾기")
 	check(FxCatalog.find(FxCatalog.name_of(k).replace(" ", "")) == k, "띄어쓰기 없어도 찾기")
@@ -1375,7 +1386,11 @@ func test_fx_catalog() -> void:
 	check(FxCatalog.name_of(FxCatalog.find(FxCatalog.DEFAULT_NAME)) == FxCatalog.DEFAULT_NAME, "기본 이펙트 있음")
 	for kind: String in FxCatalog.LEGACY:
 		var li: int = FxCatalog.from_legacy(kind, 200)
-		check(li >= 0 and FxCatalog.name_of(li).contains(String(FxCatalog.LEGACY[kind])), "예전 이펙트 %s → %s" % [kind, FxCatalog.name_of(li)])
+		check(FxCatalog.name_of(li) == String(FxCatalog.LEGACY[kind]), "예전 이펙트 %s → %s" % [kind, FxCatalog.name_of(li)])
+	# 예전 저장 이름(색·꾸밈이 붙은 것)은 든 효과로
+	check(FxCatalog.name_of(FxCatalog.find("핏빛 서리 폭발")) == "서리 폭발", "예전 색 이름 → 효과")
+	check(FxCatalog.name_of(FxCatalog.find("거대한 보랏빛 낙뢰")) == "낙뢰", "예전 꾸밈 이름 → 효과")
+	check(FxCatalog.name_of(FxCatalog.find("불꽃 고리")) == "불 고리", "모양 이름 + 원소 낱말 → " + FxCatalog.name_of(FxCatalog.find("불꽃 고리")))
 	check(DefaultSword.make(T).fx_index() == FxCatalog.find("칼날 베기"), "기본 검 이펙트 칼날 베기")
 	var j: Dictionary = good_json()
 	j["sword"]["fx"] = {"name": FxCatalog.name_of(k)}
@@ -1386,64 +1401,56 @@ func test_fx_catalog() -> void:
 		check(back.fx_index() == k, "이펙트 저장 왕복")
 	j["sword"]["fx"] = {"name": "레이저 빔빔"}
 	check(not SwordSpec.from_ai(j, T)["ok"], "목록에 없는 이펙트 이름")
-	check(ForgePrompt.system().contains(FxCatalog.name_of(k).split(" ")[-1]), "프롬프트에 이펙트 목록")
-	# 꾸밈: 이름 앞 낱말 → 하는 일, 이름으로 찾기
-	var mods: Dictionary = {}
-	for i: int in FxCatalog.count():
-		var md: String = FxCatalog.mod_of(i)
-		if md != "":
-			mods[md] = true
-			check(FxCatalog.name_of(i).begins_with(md + " ") and not FxCatalog.mod_spec(i).is_empty(), "꾸밈 이름: " + FxCatalog.name_of(i))
-	check(mods.size() == 4, "꾸밈 4가지 (%d)" % mods.size())
-	for md: String in mods:
-		check(ForgePrompt.system().contains(md), "프롬프트에 꾸밈 " + md)
-	var big: int = FxCatalog.find("거대한 낙뢰")
-	check(big >= 0 and FxCatalog.mod_of(big) == "거대한" and FxCatalog.base_of(big)["ko"] == "낙뢰", "없는 조합도 가장 가까운 것(꾸밈): " + FxCatalog.name_of(big))
-	var red: int = FxCatalog.find("거대한 핏빛 낙뢰")
-	check(red >= 0 and FxCatalog.tint_of(red) == "핏빛" and FxCatalog.base_of(red)["ko"] == "낙뢰", "없는 조합은 색 먼저: " + FxCatalog.name_of(red))
-	check(FxCatalog.mod_of(FxCatalog.find("핏빛 서리 폭발")) == "", "꾸밈 없는 이름은 꾸밈 없이")
+	var sys: String = ForgePrompt.system()
+	check(sys.contains("서리 폭발") and sys.contains("그림자") and sys.contains("세 기둥") and sys.length() < 16000, "프롬프트에 그린 것·원소·모양 (%d자)" % sys.length())
 	# 하늘에서 내려오는 것·날씨는 다듬기 숫자가 있다
 	for id: String in ["holy/holy-pillar", "lightning/lightning-strike", "weather/god-rays", "weather/storm"]:
 		var found: bool = false
-		for b: Variant in FxCatalog.data()["bases"]:
-			if String(b["id"]) == id:
-				found = float(b.get("top", 0.0)) > 0.0
+		for b2: Variant in FxCatalog.data()["bases"]:
+			if String(b2["id"]) == id:
+				found = float(b2.get("top", 0.0)) > 0.0
 		check(found, "위쪽 서서히 지움: " + id)
 
 
 func test_skill_fx() -> void:
-	# 기술마다 이펙트가 다르다(고른 것 없으면 검 이펙트에서 갈래 안 다른 것), 늘 같다
-	var sw: SwordData = DefaultSword.make(T)
-	check(sw.skill_fx(0) == sw.fx_index(), "첫 기술은 검 이펙트")
+	# 글의 원소: 한 글자 낱말은 토씨가 붙을 때만
+	check(FxMatch.elem_of_text("불꽃이 타오른다") == "불", "불꽃 → 불")
+	check(FxMatch.elem_of_text("얼음 창을 던진다") == "서리", "얼음 → 서리")
+	check(FxMatch.elem_of_text("물러나며 피한다") == "", "물러나·피하 는 원소 아님")
+	check(FxMatch.elem_of_text("검은 번개와 불이 엉킨다, 번개가 친다") == "번개", "많이 나온 원소")
+	# 하는 일: 대본으로
+	var sw: SwordData = SwordSpec.from_ai(good_json(), T)["sword"]
+	check(FxMatch.act_of_skill(sw.skills[0]) == "attack" and FxMatch.act_of_skill(sw.skills[2]) == "guard", "대본 → 때림·막음 (%s, %s)" % [FxMatch.act_of_skill(sw.skills[0]), FxMatch.act_of_skill(sw.skills[2])])
+	var f0: int = sw.skill_fx(0)
+	check(FxCatalog.elem_of(f0) == "빛" and FxMatch.fits(f0, "attack"), "빛이 쏟아지는 공격 → 빛 공격 이펙트: " + FxCatalog.name_of(f0))
+	var f2: int = sw.skill_fx(2)
+	check(FxCatalog.elem_of(f2) == "그림자" and FxCatalog.act_of(f2) == "guard", "그림자로 막기 → 그림자 막기 이펙트: " + FxCatalog.name_of(f2))
 	var seen: Dictionary = {}
 	for k: int in sw.skills.size():
 		seen[sw.skill_fx(k)] = true
-		check(sw.skill_fx(k) == DefaultSword.make(T).skill_fx(k), "기술 이펙트 늘 같음 %d" % k)
+		check(sw.skill_fx(k) == (SwordSpec.from_ai(good_json(), T)["sword"] as SwordData).skill_fx(k), "기술 이펙트 늘 같음 %d" % k)
 	check(seen.size() == sw.skills.size(), "기술 %d개 이펙트가 다 다름" % sw.skills.size())
-	# 갈래에 기본 효과가 둘뿐인 검도 다 다르게
-	var few: SwordData = DefaultSword.make(T)
-	few.fx = FxCatalog.find("육각 방벽")
-	var s2: Dictionary = {}
-	for k: int in few.skills.size():
-		s2[few.skill_fx(k)] = true
-	check(s2.size() == few.skills.size(), "작은 갈래도 기술 이펙트 다 다름")
-	# AI가 기술마다 고른 이펙트 → 저장 왕복
+	# 기본 검도 기술마다 다르고 내용에 맞다
+	var ds: SwordData = DefaultSword.make(T)
+	var dseen: Dictionary = {}
+	for k2: int in ds.skills.size():
+		var fi: int = ds.skill_fx(k2)
+		dseen[fi] = true
+		check(FxMatch.fits(fi, FxMatch.act_of_skill(ds.skills[k2])), "기본 검 기술 %s → %s" % [ds.skills[k2].name, FxCatalog.name_of(fi)])
+	check(dseen.size() == ds.skills.size(), "기본 검 기술 이펙트 다 다름")
+	# AI가 고른 것: 맞으면 그대로, 어긋나면 바꾼다
 	var j: Dictionary = good_json()
-	var want: PackedStringArray = ["거대한 보랏빛 낙뢰", "빛기둥", "겹친 핏빛 회오리바람"]
-	for k: int in (j["skills"] as Array).size():
-		j["skills"][k]["fx"] = want[k]
-	var r: Dictionary = SwordSpec.from_ai(j, T)
-	check(r["ok"], "기술 이펙트 넣은 AI 답")
-	if r["ok"]:
-		var a: SwordData = r["sword"]
-		for k: int in want.size():
-			check(FxCatalog.name_of(a.skill_fx(k)) == want[k], "기술 %d 이펙트 %s" % [k, FxCatalog.name_of(a.skill_fx(k))])
-		var back: SwordData = SwordData.from_dict(JSON.parse_string(JSON.stringify(a.to_dict())))
-		for k: int in want.size():
-			check(back.skill_fx(k) == a.skill_fx(k), "기술 이펙트 저장 왕복 %d" % k)
+	j["skills"][0]["fx"] = "빛 기둥"
+	j["skills"][2]["fx"] = "불 고리"
+	var a: SwordData = SwordSpec.from_ai(j, T)["sword"]
+	check(a.skill_fx(0) == FxCatalog.find("빛 기둥") and a.skill_fx(0) >= 0, "맞는 AI 이펙트는 그대로")
+	check(a.skills[2].fx == FxCatalog.find("불 고리") and FxCatalog.act_of(a.skill_fx(2)) == "guard", "막기 기술에 불 고리 → 바꿈: " + FxCatalog.name_of(a.skill_fx(2)))
+	var back: SwordData = SwordData.from_dict(JSON.parse_string(JSON.stringify(a.to_dict())))
+	for k3: int in a.skills.size():
+		check(back.skill_fx(k3) == a.skill_fx(k3), "기술 이펙트 저장 왕복 %d" % k3)
 	j["skills"][1]["fx"] = "아무 이펙트"
 	var r2: Dictionary = SwordSpec.from_ai(j, T)
-	check(r2["ok"] and (r2["sword"] as SwordData).skills[1].fx == -1, "모르는 기술 이펙트는 검 이펙트에서")
+	check(r2["ok"] and (r2["sword"] as SwordData).skills[1].fx == -1, "모르는 기술 이펙트는 내용으로 고른다")
 	var item: Dictionary = ForgePrompt.schema()["properties"]["skills"]["items"]
 	check(item["properties"].has("fx") and (item["required"] as Array).has("fx"), "스키마에 기술 이펙트")
 

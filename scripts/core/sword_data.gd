@@ -18,7 +18,7 @@ class Skill:
 	var changed: String = ""
 	## 세기 시험 결과(SkillProbe): score, dmg, guard, bind, win, dist.
 	var probe: Dictionary = {}
-	## 이 기술의 이펙트 번호(FxCatalog). -1이면 검 이펙트에서 기술마다 다르게 고른다(SwordData.skill_fx).
+	## AI가 고른 이 기술의 이펙트 번호(FxCatalog, 없으면 -1). 실제로 트는 것은 SwordData.skill_fx(기술 내용에 맞춘다).
 	var fx: int = -1
 
 	func to_dict() -> Dictionary:
@@ -88,7 +88,7 @@ var desc: String = ""
 var design: Dictionary = SwordDesign.base()
 ## 날 홈을 따라 빛나게 새길 글(플레이어가 쓴 설정·기술).
 var engrave: String = ""
-## 이펙트 500개 중 번호(FxCatalog). -1이면 예전 저장의 fx_kind·fx_hue로 고른다.
+## 이펙트 2000개 중 번호(FxCatalog). -1이면 예전 저장의 fx_kind·fx_hue로 고른다.
 var fx: int = -1
 var fx_kind: String = "slash"
 var fx_hue: int = 200
@@ -115,13 +115,9 @@ func fx_index() -> int:
 	return fx if fx >= 0 else FxCatalog.from_legacy(fx_kind, fx_hue)
 
 
-## 기술 k번의 이펙트: 기술이 고른 것, 없으면 첫 기술은 검 이펙트, 나머지는 검 이펙트와 같은 갈래의 다른 효과(검마다 다르게, 늘 같게).
+## 기술 k번의 이펙트: 기술 내용(원소 낱말·대본이 하는 일)에 맞는 것(FxMatch). AI가 고른 것이 맞으면 그것.
 func skill_fx(k: int) -> int:
-	if k >= 0 and k < skills.size() and skills[k].fx >= 0:
-		return skills[k].fx
-	if k <= 0:
-		return fx_index()
-	return FxCatalog.sibling(fx_index(), k - 1, posmod(name.hash(), 97))
+	return FxMatch.pick(self, k)
 
 
 static func from_dict(d: Dictionary) -> SwordData:
