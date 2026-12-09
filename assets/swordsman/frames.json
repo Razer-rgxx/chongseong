@@ -87,6 +87,13 @@
    "step": 2,
    "loop": false,
    "strike": 3
+  },
+  "slash_spin": {
+   "start": 96,
+   "count": 12,
+   "step": 2,
+   "loop": false,
+   "strike": 3
   }
  },
  "frames": [
@@ -961,6 +968,120 @@
     57.2
    ],
    "sword": 138.4
+  },
+  {
+   "anim": "slash_spin",
+   "i": 0,
+   "hand": [
+    58,
+    64.6
+   ],
+   "sword": 180
+  },
+  {
+   "anim": "slash_spin",
+   "i": 1,
+   "hand": [
+    37.3,
+    64
+   ],
+   "sword": 246
+  },
+  {
+   "anim": "slash_spin",
+   "i": 2,
+   "hand": [
+    31.1,
+    61.1
+   ],
+   "sword": 268
+  },
+  {
+   "anim": "slash_spin",
+   "i": 3,
+   "hand": [
+    43.5,
+    64.6
+   ],
+   "sword": 314,
+   "slen": 0.63
+  },
+  {
+   "anim": "slash_spin",
+   "i": 4,
+   "hand": [
+    56.3,
+    62
+   ],
+   "sword": 360,
+   "slen": 0.25
+  },
+  {
+   "anim": "slash_spin",
+   "i": 5,
+   "hand": [
+    70.2,
+    52.3
+   ],
+   "sword": 421.3,
+   "slen": 0.75
+  },
+  {
+   "anim": "slash_spin",
+   "i": 6,
+   "hand": [
+    70.4,
+    51.7
+   ],
+   "sword": 481.3,
+   "slen": 0.75
+  },
+  {
+   "anim": "slash_spin",
+   "i": 7,
+   "hand": [
+    57.8,
+    61.1
+   ],
+   "sword": 540,
+   "slen": 0.25
+  },
+  {
+   "anim": "slash_spin",
+   "i": 8,
+   "hand": [
+    29.3,
+    59.7
+   ],
+   "sword": 607.5,
+   "slen": 0.81
+  },
+  {
+   "anim": "slash_spin",
+   "i": 9,
+   "hand": [
+    22.7,
+    52.7
+   ],
+   "sword": 630
+  },
+  {
+   "anim": "slash_spin",
+   "i": 10,
+   "hand": [
+    30.8,
+    59.3
+   ],
+   "sword": 667.6
+  },
+  {
+   "anim": "slash_spin",
+   "i": 11,
+   "hand": [
+    51.1,
+    59.9
+   ],
+   "sword": 737.4
   }
  ]
 }

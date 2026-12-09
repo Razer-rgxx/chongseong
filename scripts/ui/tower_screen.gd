@@ -27,6 +27,8 @@ var _card_box: HBoxContainer
 # 상점
 var _status: Label
 var _shop_rows: Dictionary = {}
+var _grow_rows: Dictionary = {}
+var _grow_title: Label
 # 가방
 var _bag_box: VBoxContainer
 # 설정
@@ -241,6 +243,12 @@ func _shop_page() -> Control:
 	body.add_child(UiTheme.label("상점", 44, UiTheme.ACCENT))
 	for it: Dictionary in Shop.ITEMS:
 		body.add_child(_shop_row(it))
+	# 검 단련: 들고 있는 검에 남는다(보관함에 넣어도 그대로)
+	_grow_title = UiTheme.label("검 단련", 32, UiTheme.ACCENT, false)
+	body.add_child(_grow_title)
+	body.add_child(UiTheme.label("들고 있는 검을 키운다. 단련은 그 검에 남고, 보관함에 넣었다 다시 들어도 그대로다.", 20, UiTheme.DIM))
+	for t: Dictionary in Growth.TRACKS:
+		body.add_child(_grow_row(t))
 	_status = UiTheme.label("", 22, UiTheme.GOOD)
 	body.add_child(_status)
 	return parts[0]
@@ -338,6 +346,36 @@ func _shop_row(it: Dictionary) -> PanelContainer:
 	row.add_child(buy)
 	_shop_rows[id] = {"btn": buy, "why": why}
 	return p
+
+
+func _grow_row(t: Dictionary) -> PanelContainer:
+	var p: PanelContainer = PanelContainer.new()
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	p.add_child(row)
+	var txt: VBoxContainer = VBoxContainer.new()
+	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(txt)
+	var name_lb: Label = UiTheme.label(String(t["name"]), 26, UiTheme.TEXT, false)
+	txt.add_child(name_lb)
+	txt.add_child(UiTheme.label(String(t["desc"]), 20, UiTheme.DIM))
+	var why: Label = UiTheme.label("", 18, UiTheme.BAD, false)
+	txt.add_child(why)
+	var buy: Button = UiTheme.button("", 22)
+	buy.custom_minimum_size = Vector2(150, 72)
+	buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var id: String = t["id"]
+	buy.pressed.connect(func() -> void: _grow(id))
+	row.add_child(buy)
+	_grow_rows[id] = {"btn": buy, "why": why, "name": name_lb}
+	return p
+
+
+func _grow(id: String) -> void:
+	if Growth.buy(Game.state, id, Game.table):
+		Game.save()
+		_status.text = "단련했다: %s %d단" % [String(Growth.track(id)["name"]), Growth.level(Game.state.sword, id)]
+	_refresh()
 
 
 func _icon(tex: Texture2D, sz: Vector2) -> TextureRect:
@@ -440,6 +478,8 @@ func _refresh_battle() -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_card_box.add_child(info)
 	info.add_child(UiTheme.label(sword.name + ("" if st.sword != null else " (기본 검)"), 26, UiTheme.ACCENT))
+	if Growth.describe(sword) != "":
+		info.add_child(UiTheme.label("단련: " + Growth.describe(sword), 20, UiTheme.GOOD))
 	for i: int in 3:
 		var sk: SwordData.Skill = sword.skills[i]
 		info.add_child(UiTheme.label("%s — %s" % [sk.name, UiTheme.skill_summary(sk)], 20, UiTheme.TEXT))
@@ -452,6 +492,19 @@ func _refresh_shop() -> void:
 		(r["btn"] as Button).disabled = why != ""
 		(r["why"] as Label).text = why
 		(r["why"] as Label).visible = why != ""
+	var sw: SwordData = Game.state.sword
+	_grow_title.text = "검 단련 — %s" % (sw.name if sw != null else "기본 검")
+	for id: String in _grow_rows:
+		var t: Dictionary = Growth.track(id)
+		var g: Dictionary = _grow_rows[id]
+		var lv: int = Growth.level(sw, id)
+		var pr: int = Growth.price(sw, id) if sw != null else int(t["prices"][0])
+		(g["name"] as Label).text = "%s  %d/%d" % [String(t["name"]), lv, int(t["max"])]
+		(g["btn"] as Button).text = "%d 동전" % pr if pr >= 0 else "끝"
+		var why: String = Growth.why_not(Game.state, id)
+		(g["btn"] as Button).disabled = why != ""
+		(g["why"] as Label).text = why if why != "다 올림" else ""
+		(g["why"] as Label).visible = why != "" and why != "다 올림"
 
 
 func _refresh_bag() -> void:

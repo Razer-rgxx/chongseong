@@ -72,11 +72,11 @@ func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p
 	if foe_sword == null:
 		foe_sword = EnemySwords.for_floor(p_floor, TABLE) if p_floor > 0 else EnemySwords.pick(p_seed, TABLE)
 	if layout == null:
-		me = Fighter.new("나", p_sword, START_ME, 1, MAX_HP)
+		me = Fighter.new("나", p_sword, START_ME, 1, MAX_HP + Growth.hp_bonus(p_sword))
 		foe = Fighter.new(foe_sword.name, foe_sword, START_FOE, -1, Tower.foe_hp(p_floor) if p_floor > 0 else MAX_HP)
 		ai.level = maxi(1, p_floor)
 	else:
-		me = Fighter.new("나", p_sword, StageLayout.START_X, 1, MAX_HP)
+		me = Fighter.new("나", p_sword, StageLayout.START_X, 1, MAX_HP + Growth.hp_bonus(p_sword))
 		foe = Fighter.new(foe_sword.name, foe_sword, layout.boss_x, -1, Tower.foe_hp(layout.floor_no))
 		foe_awake = false
 		ai.level = layout.floor_no
@@ -292,12 +292,12 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 	if f.state == "slash":
 		f.slash_buf = Fighter.SLASH_BUFFER if inp.get("slash", false) else maxi(0, f.slash_buf - 1)
 		var sp: Dictionary = f.slash_spec()
-		if f.slash_buf > 0 and String(sp["next"]) != "" and f.state_t >= int(sp["chain"]) and f.no_attack_t <= 0 and f.on_ground():
+		if f.slash_buf > 0 and f.next_slash() != "" and f.state_t >= int(sp["chain"]) and f.no_attack_t <= 0 and f.on_ground():
 			if inp.has("face"):
 				f.face = 1 if int(inp["face"]) >= 0 else -1
 			elif move != 0.0:
 				f.face = 1 if move > 0.0 else -1
-			f.start_slash(String(sp["next"]))
+			f.start_slash(f.next_slash())
 			f.vx = 0.0
 			_ev(f, "slash", {"style": f.slash_kind})
 			return
@@ -446,6 +446,11 @@ func _in_reach(a: Fighter, b: Fighter, r: float, h: float = 36.0) -> bool:
 	return dx >= -Fighter.BODY_HALF and dx <= r + Fighter.BODY_HALF and absf(b.y - a.y) < h
 
 
+## 회전 베기: 앞뒤 어느 쪽이든 닿으면.
+func _in_reach_both(a: Fighter, b: Fighter, r: float, h: float) -> bool:
+	return absf(b.x - a.x) <= r + Fighter.BODY_HALF and absf(b.y - a.y) < h
+
+
 func _resolve(a: Fighter, b: Fighter) -> void:
 	if not a.alive():
 		return
@@ -453,18 +458,26 @@ func _resolve(a: Fighter, b: Fighter) -> void:
 	if a.state == "slash" and not a.slash_hit and a.state_t >= int(sp["from"]) and a.state_t <= int(sp["to"]):
 		var r: float = a.reach() + float(sp["reach"])
 		var h: float = float(sp["h"])
-		var dmg: int = int(sp["dmg"])
+		var dmg: int = int(sp["dmg"]) + Growth.dmg_bonus(a.sword, a.slash_kind)
+		var both: bool = bool(sp.get("both", false))
 		if a == me:
 			for m: Mob in mobs:
-				if m.alive() and m.iframe_t == 0 and _mob_in_reach(a, m, r + 6.0, 40.0):
-					_hurt_mob(m, dmg, a.face, "slash")
-		if (b != foe or foe_awake) and _in_reach(a, b, r, h):
+				if m.alive() and m.iframe_t == 0 and _mob_in_reach(a, m, r + 6.0, 40.0, both):
+					_hurt_mob(m, dmg, (1 if m.x >= a.x else -1) if both else a.face, "slash")
+		if (b != foe or foe_awake) and (_in_reach_both(a, b, r, h) if both else _in_reach(a, b, r, h)):
 			a.slash_hit = true
-			var res: String = _target_result(a, b, r + 4.0, h)
+			var res: String = "hit"
+			if not b.alive():
+				res = "miss"
+			elif b.invulnerable():
+				res = "dodge"
+			elif b.shield_t > 0:
+				res = "block"
 			if res != "hit":
 				_ev(b, res, {"by": "slash"})
 			else:
-				_hurt_dir(a.face, b, dmg, "slash", float(sp["knock"]), Fighter.SLASH_HURT_IFRAMES)
+				var dir: int = a.face if not both else (1 if b.x >= a.x else -1)
+				_hurt_dir(dir, b, dmg, "slash", float(sp["knock"]), Fighter.SLASH_HURT_IFRAMES)
 				_events.back()["style"] = a.slash_kind
 		scripts.slash_objects(self, a)
 	if a.state == "windup" and a.state_t >= a.windup_ticks:
@@ -577,8 +590,10 @@ func _mob_body_y(m: Mob) -> float:
 	return m.y - 14.0 if m.kind == "grunt" else m.y
 
 
-func _mob_in_reach(a: Fighter, m: Mob, r: float, h: float) -> bool:
+func _mob_in_reach(a: Fighter, m: Mob, r: float, h: float, both: bool = false) -> bool:
 	var dx: float = (m.x - a.x) * a.face
+	if both:
+		dx = absf(dx)
 	return dx >= -Fighter.BODY_HALF - 4.0 and dx <= r + Fighter.BODY_HALF and absf(_mob_body_y(m) - (a.y - 22.0)) < h
 
 

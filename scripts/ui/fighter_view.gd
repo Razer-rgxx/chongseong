@@ -124,7 +124,7 @@ func refresh(delta: float) -> void:
 		# 가로베기: 칼이 안쪽(화면 안)을 볼 때 짧게 보인다
 		var sl: float = lerpf(float(fa.get("slen", 1.0)), float(fb.get("slen", 1.0)), ft_hand)
 		sword_view.position = hand - Vector2(float(foot[0]), float(foot[1]))
-		sword_view.scale = Vector2(1.0, sl)
+		sword_view.scale = Vector2(1.0, sl * _reach_mul())
 		sword_view.rotation = deg_to_rad(_lifted(sword_view.position, ang))
 	# 맞으면 하얗게 번쩍, 기술 준비(예고) 중이면 검이 빛난다
 	if fighter.state == "hurt" and fighter.state_t <= 1:
@@ -149,6 +149,13 @@ func _lifted(hand: Vector2, ang: float) -> float:
 
 
 ## 베기(anim 그림 이름) tk틱 때 칼끝 자리(오른쪽을 보는 몸 기준, 발밑이 0). 칸 사이는 이어 붙인다.
+## 단련(날 늘이기)만큼 칼을 길게 그린다: 규칙의 닿는 거리와 보이는 칼끝을 맞춘다.
+func _reach_mul() -> float:
+	var bonus: float = Growth.reach_bonus(fighter.sword) if fighter else 0.0
+	var len: float = sword_view.tip_local().length()
+	return 1.0 if bonus <= 0.0 or len < 1.0 else (len + bonus) / len
+
+
 func _slash_tip(tk: float, anim_name: String = "slash") -> Vector2:
 	var m: Dictionary = meta()
 	var foot: Vector2 = Vector2(float(m["foot"][0]), float(m["foot"][1]))
@@ -165,7 +172,7 @@ func _slash_tip(tk: float, anim_name: String = "slash") -> Vector2:
 	var aa: float = _lifted(ha, float(a["sword"]))
 	var ab: float = _lifted(hb, float(b["sword"]))
 	var sl: float = lerpf(float(a.get("slen", 1.0)), float(b.get("slen", 1.0)), f)
-	var p: Vector2 = ha.lerp(hb, f) + (sword_view.tip_local() * Vector2(1.0, sl)).rotated(deg_to_rad(lerpf(aa, ab, f)))
+	var p: Vector2 = ha.lerp(hb, f) + (sword_view.tip_local() * Vector2(1.0, sl * _reach_mul())).rotated(deg_to_rad(lerpf(aa, ab, f)))
 	if fighter.on_ground():
 		p.y = minf(p.y, -2.0)
 	return p
@@ -191,7 +198,7 @@ func _draw() -> void:
 				var p: Vector2 = _slash_tip(lerpf(tail, head, i / 20.0), an)
 				pts.append(Vector2(p.x * fighter.face, p.y))
 			var fade: float = 1.0 - clampf((t - hit_to) / 4.0, 0.0, 1.0)
-			var wide: float = 7.0 if fighter.slash_kind == "thrust" else 5.0
+			var wide: float = 7.0 if fighter.slash_kind in ["thrust", "spin"] else 5.0
 			col.a = 0.85 * fade
 			draw_polyline(pts, col, wide)
 			draw_polyline(pts, Color(1, 1, 1, 0.65 * fade), 2.0)

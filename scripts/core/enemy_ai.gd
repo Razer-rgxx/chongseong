@@ -54,7 +54,7 @@ func think(b: Battle, rng: RandomNumberGenerator) -> Dictionary:
 			if not ready.is_empty() and rng.randf() < SKILL_CHANCE + LEVEL_SKILL * _lv():
 				return {"face": dir, "skill": ready[rng.randi_range(0, ready.size() - 1)]}
 	# 콤보: 베기가 맞았으면 이어지는 틱 바로 전에 한 번 정한다
-	if f.state == "slash" and f.slash_hit and String(f.slash_spec()["next"]) != "" and f.state_t == int(f.slash_spec()["chain"]) - 2:
+	if f.state == "slash" and f.slash_hit and f.next_slash() != "" and f.state_t == int(f.slash_spec()["chain"]) - 2:
 		if rng.randf() < COMBO_CHANCE + LEVEL_COMBO * _lv():
 			return {"face": f.face, "slash": true}
 	if f.busy() or f.locked():

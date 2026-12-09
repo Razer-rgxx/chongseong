@@ -128,6 +128,14 @@ export const SPEC = (() => {
   const a2 = { torso: 26, head: -6, tF: 70, sF: -30, tB: 40, sB: -55, uF: 45, fF: 25, uB: -50, fB: -25, sword: 150, air: 6, sway: -2.5 };
   const a3 = { torso: 18, tF: 55, sF: -20, tB: 30, sB: -45, uF: 20, fF: 15, uB: -35, fB: -10, sword: 172, air: 5, sway: -1.5 };
   A.slash_air = { step: 2, loop: false, strike: 3, poses: track([[0, mix(up, a0, 0.6)], [3, a0, outQuad], [6, a1, (t) => t], [9, a2, (t) => t], [12, a3, outQuad], [16, mix(a3, down, 0.6)]], 2, 8) };
+  // 회전 베기 24틱(단련으로 여는 4타): 칼을 등 뒤로 젖혔다가 몸을 돌려 앞을 가로로 베고, 그대로 한 바퀴 돌아 등 뒤까지 벤다.
+  // 칼이 화면 쪽을 지날 때는 짧게(slen) 보인다. 각도는 360을 넘겨 계속 앞으로 돈다.
+  const r0 = { torso: -6, head: 4, tF: 30, sF: 8, tB: -32, sB: -16, uF: -50, fF: -20, uB: 40, fB: 70, sword: 268, slen: 1, sway: 2, bob: 2 };
+  const r1 = { torso: 4, tF: 32, sF: 8, tB: -32, sB: -18, uF: 15, fF: 45, uB: 10, fB: 40, sword: 360, slen: 0.25, sway: 0.5, bob: 1.5 };
+  const r2 = { torso: 22, head: -6, tF: 38, sF: 10, tB: -36, sB: -26, uF: 90, fF: 92, uB: -40, fB: -20, sword: 452, slen: 1, sway: -3, bob: 1 };
+  const r3 = { torso: 4, tF: 32, sF: 8, tB: -32, sB: -18, uF: 20, fF: 50, uB: -10, fB: 20, sword: 540, slen: 0.25, sway: -1, bob: 1.5 };
+  const r4 = { torso: -10, head: 6, tF: 28, sF: 8, tB: -30, sB: -16, uF: -75, fF: -55, uB: 30, fB: 55, sword: 630, slen: 1, sway: 2.5, bob: 1.5 };
+  A.slash_spin = { step: 2, loop: false, strike: 3, poses: track([[0, mix(p2, r0, 0.5)], [4, r0, outQuad], [8, r1, (t) => t], [11, r2, (t) => t], [14, r3, (t) => t], [18, r4, outQuad], [24, { ...idle, sway: 0, sword: 775 }]], 2, 12) };
   // 기술 준비: 칼을 머리 위로 들고 떨림(4칸)
   const w0 = { torso: -6, head: 4, tF: 16, sF: 4, tB: -18, sB: -8, uF: 172, fF: 178, uB: 150, fB: 175, sword: 0, sway: 1 };
   A.windup = { step: 5, loop: true, poses: [w0, { ...w0, torso: -7, uF: 174, fF: 179, sword: 2, bob: 0.6, sway: 1.6 }, { ...w0, torso: -7.5, uF: 175, sword: 3, bob: 1, sway: 1.2 }, { ...w0, torso: -6.5, uF: 173, sword: 1, bob: 0.4, sway: 0.7 }] };
@@ -152,7 +160,7 @@ export const SPEC = (() => {
 
 export const ANIMS = Object.fromEntries(Object.entries(SPEC).map(([k, v]) => [k, v.poses]));
 
-export const ORDER = ['idle', 'walk', 'jump', 'roll', 'slash', 'windup', 'cast', 'hurt', 'stun', 'dead', 'slash_side', 'slash_thrust', 'slash_air'];
+export const ORDER = ['idle', 'walk', 'jump', 'roll', 'slash', 'windup', 'cast', 'hurt', 'stun', 'dead', 'slash_side', 'slash_thrust', 'slash_air', 'slash_spin'];
 
 /** 칸 순서대로 [{anim, i, pose}] */
 export function frames() {

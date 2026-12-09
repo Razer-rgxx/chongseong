@@ -89,14 +89,19 @@ var fx_hue: int = 200
 var skills: Array[Skill] = []
 ## AI가 만든 검이면 true, 기본 검이면 false.
 var from_ai: bool = false
+## 단련(Growth): 이름 → 단. 동전으로 올린다. 비었으면 저장에 안 넣는다.
+var growth: Dictionary = {}
 
 
 func to_dict() -> Dictionary:
 	var sk: Array = []
 	for s: Skill in skills:
 		sk.append(s.to_dict())
-	return {"name": name, "desc": desc, "design": design.duplicate(), "engrave": engrave, "fx": FxCatalog.name_of(fx_index()),
+	var d: Dictionary = {"name": name, "desc": desc, "design": design.duplicate(), "engrave": engrave, "fx": FxCatalog.name_of(fx_index()),
 		"fx_kind": fx_kind, "fx_hue": fx_hue, "skills": sk, "from_ai": from_ai}
+	if not growth.is_empty():
+		d["growth"] = growth.duplicate()
+	return d
 
 
 ## 이펙트 번호(FxCatalog).
@@ -120,4 +125,5 @@ static func from_dict(d: Dictionary) -> SwordData:
 	for x: Variant in d.get("skills", []):
 		s.skills.append(Skill.from_dict(x))
 	s.from_ai = bool(d.get("from_ai", false))
+	s.growth = Growth.clean(d.get("growth"))
 	return s

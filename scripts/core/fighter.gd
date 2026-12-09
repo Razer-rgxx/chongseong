@@ -23,7 +23,9 @@ const SLASH_DMG: int = 1
 const SLASHES: Dictionary = {
 	"down": {"ticks": 20, "from": 5, "to": 10, "dmg": 1, "chain": 10, "reach": 0.0, "h": 36.0, "lunge": 0.0, "knock": 2.6, "next": "side"},
 	"side": {"ticks": 18, "from": 4, "to": 9, "dmg": 1, "chain": 9, "reach": 6.0, "h": 40.0, "lunge": 1.6, "knock": 2.6, "next": "thrust"},
-	"thrust": {"ticks": 26, "from": 6, "to": 11, "dmg": 2, "chain": 99, "reach": 14.0, "h": 30.0, "lunge": 3.4, "knock": 5.0, "next": ""},
+	"thrust": {"ticks": 26, "from": 6, "to": 11, "dmg": 2, "chain": 14, "reach": 14.0, "h": 30.0, "lunge": 3.4, "knock": 5.0, "next": "spin"},
+	## 4타(단련으로 연다): 몸을 돌려 앞뒤를 다 벤다(both).
+	"spin": {"ticks": 24, "from": 6, "to": 17, "dmg": 2, "chain": 99, "reach": 4.0, "h": 44.0, "lunge": 0.8, "knock": 4.0, "next": "", "both": true},
 	"air": {"ticks": 16, "from": 3, "to": 10, "dmg": 1, "chain": 99, "reach": 0.0, "h": 56.0, "lunge": 0.0, "knock": 2.6, "next": ""},
 }
 ## 베기를 미리 눌러 두면 이만큼(틱) 기억했다가 이어 준다.
@@ -96,12 +98,20 @@ func _init(p_name: String, p_sword: SwordData, p_x: float, p_face: int, p_hp: in
 	max_hp = p_hp
 
 
-## 칼이 닿는 거리: 몸 가운데 → 베는 순간의 날 끝. 화면에 보이는 칼끝과 같은 자리.
+## 칼이 닿는 거리: 몸 가운데 → 베는 순간의 날 끝. 화면에 보이는 칼끝과 같은 자리(단련한 날 길이 포함).
 func reach() -> float:
 	if blade > 0.0:
-		return (HAND_REACH + blade) * mul("size")
+		return (HAND_REACH + blade + Growth.reach_bonus(sword)) * mul("size")
 	var l: int = int(sword.design.get("length", 3)) if sword else 3
-	return (HAND_REACH + default_blade(l)) * mul("size")
+	return (HAND_REACH + default_blade(l) + Growth.reach_bonus(sword)) * mul("size")
+
+
+## 이 베기 다음에 이어지는 타("" = 끝). 4타 회전 베기는 단련해야 열린다.
+func next_slash() -> String:
+	var nxt: String = String(slash_spec()["next"])
+	if nxt == "spin" and not Growth.has_combo4(sword):
+		return ""
+	return nxt
 
 
 ## 길이 단계(1~5)로 어림한 날 길이(검 그림이 없을 때, 시험용).

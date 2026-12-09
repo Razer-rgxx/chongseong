@@ -63,6 +63,7 @@ func _init() -> void:
 		test_readme_examples,
 		test_vault,
 		test_slash_combo,
+		test_growth,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -515,6 +516,98 @@ func test_slash_combo() -> void:
 	var m: Dictionary = FighterView.meta()
 	for an: String in ["slash_side", "slash_thrust", "slash_air"]:
 		check((m["anims"] as Dictionary).has(an), "그림 칸 있음: " + an)
+
+
+func test_growth() -> void:
+	# 값·사기
+	check(Growth.clean({"body": 9, "edge": -1, "zzz": 2, "reach": "3"}) == {"body": 3}, "단련 읽기 다듬기")
+	check(Growth.clean(null).is_empty() and Growth.clean([1]).is_empty(), "이상한 단련 값은 비움")
+	var st: SaveState = SaveState.new()
+	st.coins = 1000
+	check(Growth.why_not(st, "nope") != "", "없는 단련은 못 함")
+	check(Growth.buy(st, "body", T), "검 없으면 기본 검을 들고 단련")
+	check(st.sword != null and Growth.level(st.sword, "body") == 1 and st.coins == 960, "몸 단련 1단, 40 동전")
+	check(Growth.buy(st, "body", T) and Growth.buy(st, "body", T) and not Growth.buy(st, "body", T), "몸 단련은 3단까지")
+	check(Growth.why_not(st, "body") == "다 올림" and Growth.price(st.sword, "body") == -1, "다 올림")
+	var poor: SaveState = SaveState.new()
+	poor.coins = 10
+	check(not Growth.buy(poor, "reach", T) and Growth.why_not(poor, "reach") == "동전 모자람" and poor.coins == 10, "동전 모자라면 못 함")
+	# 체력
+	var s: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}])
+	s.growth = {"body": 2}
+	var b: Battle = duel(s, SaveState.new())
+	check(b.me.hp == Battle.MAX_HP + 10 and b.me.max_hp == Battle.MAX_HP + 10, "몸 단련 2단: 체력 +10")
+	# 닿는 거리
+	var plain: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}])
+	var long: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}])
+	long.growth = {"reach": 3}
+	var r0: float = duel(plain, SaveState.new()).me.reach()
+	var r1: float = duel(long, SaveState.new()).me.reach()
+	check(is_equal_approx(r1 - r0, 18.0), "날 늘이기 3단: 18칸 더 닿음")
+	var far: float = r0 + Fighter.BODY_HALF + 8.0
+	check(_slash_hits(plain, far) == 0 and _slash_hits(long, far) == 1, "늘인 날은 더 먼 적을 벤다")
+	# 피해
+	check(Growth.dmg_bonus(s, "down") == 0, "벼리기 없으면 그대로")
+	s.growth = {"edge": 1}
+	check(Growth.dmg_bonus(s, "down") == 0 and Growth.dmg_bonus(s, "thrust") == 1 and Growth.dmg_bonus(s, "air") == 1, "벼리기 1단: 찌르기·공중만 +1")
+	s.growth = {"edge": 2}
+	check(Growth.dmg_bonus(s, "down") == 1 and Growth.dmg_bonus(s, "side") == 1, "벼리기 2단: 모두 +1")
+	check(_slash_hits(s, 40.0) == 2, "벼린 내려베기 피해 2")
+	# 4타 회전 베기: 열어야만 이어지고, 등 뒤도 벤다
+	var styles: PackedStringArray = _combo_styles(plain)
+	check(not styles.has("spin"), "단련 없으면 4타 없음 %s" % str(styles))
+	var c4: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}])
+	c4.growth = {"combo4": 1}
+	styles = _combo_styles(c4)
+	check(styles.slice(0, 4) == PackedStringArray(["down", "side", "thrust", "spin"]), "4타 회전 베기 %s" % str(styles))
+	b = duel(c4, SaveState.new(), 1, -30.0)   # 적이 등 뒤
+	b.me.face = 1
+	b.me.start_slash("spin")
+	var got: int = 0
+	var dir: float = 0.0
+	for i: int in 30:
+		for e: Dictionary in b.step({}):
+			if e["kind"] == "hurt" and e["who"] == "foe":
+				got += int(e["dmg"])
+				dir = b.foe.vx
+	check(got == 2 and dir < 0.0, "회전 베기는 등 뒤 적도 베고 뒤로 밀어냄 (%d, %f)" % [got, dir])
+	check((FighterView.meta()["anims"] as Dictionary).has("slash_spin"), "회전 베기 그림")
+	# 저장 왕복: 단련은 검에 남는다, 없으면 저장에 안 들어감
+	check(not plain.to_dict().has("growth"), "단련 없으면 저장 그대로")
+	var back: SwordData = SwordData.from_dict(c4.to_dict())
+	check(back.growth == {"combo4": 1}, "단련 저장 왕복")
+	var vs: SaveState = SaveState.new()
+	var ai1: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}])
+	ai1.from_ai = true
+	ai1.growth = {"reach": 2}
+	vs.set_sword(ai1)
+	var ai2: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}])
+	ai2.from_ai = true
+	vs.set_sword(ai2)
+	var vs2: SaveState = SaveState.from_dict(vs.to_dict())
+	check(vs2.equip(0) and Growth.level(vs2.sword, "reach") == 2, "보관함에 넣었다 다시 들어도 단련 그대로")
+
+
+## 한 번 내려베기(또는 이미 가르친 검)로 dist 앞의 적에게 준 피해.
+func _slash_hits(s: SwordData, dist: float) -> int:
+	var b: Battle = duel(s, SaveState.new(), 1, dist)
+	var got: int = 0
+	for i: int in 30:
+		for e: Dictionary in b.step({"slash": i == 0}):
+			if e["kind"] == "hurt" and e["who"] == "foe":
+				got += int(e["dmg"])
+	return got
+
+
+func _combo_styles(s: SwordData) -> PackedStringArray:
+	var b: Battle = duel(s, SaveState.new(), 1, 50.0)
+	b.foe.face = -1
+	var styles: PackedStringArray = []
+	for i: int in 110:
+		for e: Dictionary in b.step({"slash": true} if i % 6 == 0 else {}):
+			if e["kind"] == "slash" and e["who"] == "me":
+				styles.append(String(e["style"]))
+	return styles
 
 
 # ---------- 적 검객 ----------

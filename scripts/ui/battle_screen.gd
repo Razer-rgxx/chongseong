@@ -373,7 +373,7 @@ func _on_event(e: Dictionary) -> void:
 			_tele_left = float(Battle.TELEGRAPH) / Battle.TICK_HZ + 0.3
 			_popup_at(v, String(e["name"]), Color("ff8a5a"), 0.9)
 		"slash":
-			var pitch: Dictionary = {"down": 0.95, "side": 1.08, "thrust": 0.8, "air": 1.18}
+			var pitch: Dictionary = {"down": 0.95, "side": 1.08, "thrust": 0.8, "air": 1.18, "spin": 0.88}
 			_sfx.play("swing", -6.0 if e.get("style", "down") != "thrust" else -3.0, float(pitch.get(String(e.get("style", "down")), 0.95)) + 0.03 * (battle.tick % 3))
 		"blink":
 			# 순간이동: 떠난 자리와 닿은 자리에 번쩍
@@ -411,7 +411,7 @@ func _on_event(e: Dictionary) -> void:
 		"hurt":
 			var mine: bool = e["who"] == "me"
 			var by: String = String(e.get("by", ""))
-			var heavy: bool = by == "skill" or String(e.get("style", "")) == "thrust"
+			var heavy: bool = by == "skill" or String(e.get("style", "")) in ["thrust", "spin"]
 			# 내가 적을 이어 때리면 콤보 수(1초 안에 다음 타)
 			if not mine and by == "slash" and v == _foe_view:
 				_combo = _combo + 1 if battle.tick - _combo_tick <= 60 else 1
