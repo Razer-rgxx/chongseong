@@ -134,8 +134,16 @@ static func fit_candidate(primary: Dictionary, pool: PackedStringArray, target: 
 static func balance_skill(raw_effects: Array, raw_costs: Array, t: WeightTable) -> Dictionary:
 	var effects: Array[Dictionary] = clean_effects(raw_effects, t)
 	var wins: bool = effects.size() == 1 and effects[0]["w"] == "win_now"
+	var out: Dictionary = balance_costs(maxf(effect_score(effects, t), t.min_cost_score), wins, raw_costs, t)
+	out["effects"] = effects
+	out["effect_score"] = effect_score(effects, t)
+	return out
+
+
+## 대가 후보 3개를 target 점수에 맞춘다(효과 낱말 기술·대본 기술 같이 쓴다). wins면 판 밖 대가만.
+## 돌려주는 것: {"costs": [[...], [...], [...]], "src": [후보마다 AI 대가 번호, 코드가 채운 것은 -1]}
+static func balance_costs(target: float, wins: bool, raw_costs: Array, t: WeightTable) -> Dictionary:
 	var pool: PackedStringArray = RuleWords.OUT_OF_FIGHT if wins else RuleWords.COSTS
-	var target: float = maxf(effect_score(effects, t), t.min_cost_score)
 	var primaries: Array[Dictionary] = []
 	var src: Array[int] = []
 	for ri: int in raw_costs.size():
@@ -171,4 +179,4 @@ static func balance_skill(raw_effects: Array, raw_costs: Array, t: WeightTable) 
 				if absf(cost_score(alt, t) - target) < absf(cost_score(cand, t) - target) - 0.0001:
 					cand = alt
 		costs.append(cand)
-	return {"effects": effects, "costs": costs, "src": src, "effect_score": effect_score(effects, t)}
+	return {"costs": costs, "src": src}

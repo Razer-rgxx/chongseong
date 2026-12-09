@@ -42,10 +42,11 @@ func think(b: Battle, rng: RandomNumberGenerator) -> Dictionary:
 			intent = "retreat" if rng.randf() < 0.6 else "hold"
 		else:
 			intent = ["hold", "approach", "retreat", "hold"][rng.randi_range(0, 3)]
-		if f.can_attack() and dist < Battle.SKILL_RANGE * 0.85:
+		if f.can_attack():
+			# 대본 기술은 세기 시험에서 가장 잘 먹힌 거리 근처에서, 예전 기술은 가까이서
 			var ready: Array[int] = []
 			for i: int in f.cd.size():
-				if f.cd[i] == 0:
+				if f.cd[i] == 0 and _good_range(f.sword.skills[i], dist):
 					ready.append(i)
 			if not ready.is_empty() and rng.randf() < SKILL_CHANCE + LEVEL_SKILL * _lv():
 				return {"face": dir, "skill": ready[rng.randi_range(0, ready.size() - 1)]}
@@ -67,3 +68,12 @@ func think(b: Battle, rng: RandomNumberGenerator) -> Dictionary:
 ## 1층 = 0, 그 위로 한 층마다 1(최대 MAX_LEVEL - 1).
 func _lv() -> int:
 	return clampi(level, 1, MAX_LEVEL) - 1
+
+
+const PROBE_SLACK: float = 50.0
+
+
+static func _good_range(sk: SwordData.Skill, dist: float) -> bool:
+	if sk.legacy() or not sk.probe.has("dist"):
+		return dist < Battle.SKILL_RANGE * 0.85
+	return absf(dist - float(sk.probe["dist"])) < PROBE_SLACK

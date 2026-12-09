@@ -56,6 +56,7 @@ func _init() -> void:
 		test_script_runtime_limits,
 		test_script_same_seed,
 		test_script_legacy,
+		test_probe,
 		test_extract_response,
 		test_request_body,
 	]
@@ -1228,6 +1229,47 @@ func test_script_legacy() -> void:
 	bad["skills"][0]["probe"] = {"score": "많이", "win": "yes"}
 	var bs: SwordData = SwordData.from_dict(bad)
 	check(bs.skills[0].steps == [{"do": "damage", "who": "foe", "n": SkillScript.HP_MAX}] and bs.skills[0].probe == {"win": false}, "저장된 대본도 다시 검사 %s" % str(bs.skills[0].steps))
+
+
+# ---------- 세기 시험 ----------
+
+func test_probe() -> void:
+	var weak: Dictionary = SkillProbe.measure(SkillScript.parse([{"do": "damage", "who": "foe", "n": 2, "near": 150}]), T)
+	var strong: Dictionary = SkillProbe.measure(SkillScript.parse([{"do": "damage", "who": "foe", "n": 8, "near": 150}]), T)
+	var none: Dictionary = SkillProbe.measure(SkillScript.parse([{"do": "say", "text": "허세"}]), T)
+	check(float(strong["score"]) > float(weak["score"]) and float(weak["score"]) > float(none["score"]), "센 대본일수록 점수가 큼 (%.1f > %.1f > %.1f)" % [strong["score"], weak["score"], none["score"]])
+	check(absf(float(strong["dmg"]) - 8.0) < 1.0, "시험: 적 체력 약 −8 (%.1f)" % strong["dmg"])
+	check(SkillProbe.measure(SkillScript.parse([{"do": "damage", "who": "foe", "n": 8, "near": 150}]), T) == strong, "같은 대본 → 같은 시험 결과")
+	var bind: Dictionary = SkillProbe.measure(SkillScript.parse([{"do": "set", "who": "foe", "field": "time", "value": 0, "sec": 3}]), T)
+	check(float(bind["bind"]) > 2.0 and float(bind["score"]) > 3.0, "시간 정지: 적을 묶은 초 (%.1f초)" % bind["bind"])
+	var hurt_me: Dictionary = SkillProbe.measure(SkillScript.parse([{"do": "damage", "who": "me", "n": 6}]), T)
+	check(float(hurt_me["score"]) == 0.0 and float(hurt_me["guard"]) < -5.0, "자해만 하면 0점")
+	var win: Dictionary = SkillProbe.measure(SkillScript.parse([{"do": "damage", "who": "foe", "n": "all"}]), T)
+	check(bool(win["win"]) and float(win["score"]) == T.effect_points("win_now", 1), "바로 이김")
+	# 대가: 센 대본일수록 무겁고, 판을 끝내면 판 밖 대가만
+	var bw: Dictionary = SkillProbe.balance(SkillScript.parse([{"do": "damage", "who": "foe", "n": 2, "near": 150}]), [{"word": "stun", "n": 1}], T)
+	var bs: Dictionary = SkillProbe.balance(SkillScript.parse([{"do": "damage", "who": "foe", "n": 8, "near": 150}]), [{"word": "stun", "n": 1}], T)
+	check(Balance.cost_score(bs["costs"][0], T) > Balance.cost_score(bw["costs"][0], T), "센 대본일수록 대가가 무거움 (%.1f > %.1f)" % [Balance.cost_score(bs["costs"][0], T), Balance.cost_score(bw["costs"][0], T)])
+	for cand: Variant in bs["costs"]:
+		check(absf(Balance.cost_score(cand, T) - float(bs["probe"]["score"])) <= T.tolerance, "대가 무게 = 시험 점수")
+	var bwin: Dictionary = SkillProbe.balance(SkillScript.parse([{"do": "damage", "who": "foe", "n": "all"}]), [{"word": "stun", "n": 3}], T)
+	for cand: Variant in bwin["costs"]:
+		for c: Dictionary in cand:
+			check(RuleWords.is_out_of_fight(String(c["w"])), "바로 이기는 대본: 판 밖 대가만")
+	check(SkillProbe.describe(strong).begins_with("시험: 적 체력 약 −8") and SkillProbe.describe(bind).contains("묶음"), "시험 결과 한 줄: %s / %s" % [SkillProbe.describe(strong), SkillProbe.describe(bind)])
+	# 재사용 대기도 시험 점수로
+	var s: SwordData = script_sword([{"do": "damage", "who": "foe", "n": 8, "near": 150}])
+	s.skills[0].probe = strong
+	var b: Battle = duel(s, SaveState.new())
+	check(absf(b.cooldown_sec(b.me, 0) - (3.0 + float(strong["score"]) * 0.45)) < 0.01, "재사용 대기 = 3초 + 점수 × 0.45")
+	# 적 AI는 시험에서 가장 잘 먹힌 거리에서 쓴다
+	var far: Array = SkillScript.parse([{"do": "if", "cond": {"what": "dist", "gt": 180}, "then": [{"do": "damage", "who": "foe", "n": 6}]}])
+	var fp: Dictionary = SkillProbe.measure(far, T)
+	check(float(fp["dist"]) == 220.0, "먼 거리용 대본: 가장 잘 먹힌 거리 220 (%.0f)" % fp["dist"])
+	var fs: SwordData = script_sword(far)
+	fs.skills[0].probe = fp
+	check(EnemyAi._good_range(fs.skills[0], 220.0) and not EnemyAi._good_range(fs.skills[0], 40.0), "적 AI: 그 거리에서만 씀")
+	check(EnemyAi._good_range(DefaultSword.make(T).skills[0], 40.0), "예전 기술은 예전처럼 가까이서")
 
 
 func test_extract_response() -> void:
