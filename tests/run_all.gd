@@ -60,6 +60,7 @@ func _init() -> void:
 		test_extract_response,
 		test_request_body,
 		test_ai_script,
+		test_readme_examples,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -847,6 +848,63 @@ func test_ai_script() -> void:
 		check(sys.contains(w), "시스템 글에 %s" % w)
 	for nm: String in ["마법진 기둥", "불덩이"]:
 		check(FxCatalog.find(nm) >= 0, "예의 물체 모양이 이펙트 목록에 있음: " + nm)
+
+
+## README 2-2의 예 4개가 결투에서 실제로 그 일을 한다.
+func test_readme_examples() -> void:
+	# 1) 적 등 뒤로 순간이동해 세 번 베기
+	var b: Battle = duel(script_sword('[{"do":"move","who":"me","to":{"rel":"foe","dx":30,"side":"back"},"blink":true}, {"do":"repeat","times":3,"every":0.15,"steps":[{"do":"damage","who":"foe","n":2,"near":60}]}]'), SaveState.new(), 1, 200.0)
+	b.foe.face = -1
+	var hp0: int = b.foe.hp
+	var evs: Array[Dictionary] = b.step({"skill": 0})
+	evs.append_array(run(b, 40))
+	var blinks: int = 0
+	var hits: int = 0
+	for e: Dictionary in evs:
+		blinks += 1 if e["kind"] == "blink" and e["who"] == "me" else 0
+		hits += 1 if e["kind"] == "hurt" and e["who"] == "foe" else 0
+	check(blinks == 1 and b.me.x > b.foe.x, "예1: 적 등 뒤로 순간이동 (나 %.0f, 적 %.0f)" % [b.me.x, b.foe.x])
+	check(hits == 3 and hp0 - b.foe.hp == 6, "예1: 세 번 베기, 적 체력 -6 (%d번, %d)" % [hits, hp0 - b.foe.hp])
+	# 2) 턴제로 바꾸기: 6초 동안 한 쪽씩만 움직이고, 끝나면 원래대로
+	b = duel(script_sword('[{"do":"rule","name":"turns","sec":6}]'), SaveState.new(), 1, 250.0)
+	cast(b, 0)
+	var both: int = 0
+	var me_f: int = 0
+	var foe_f: int = 0
+	var turns: int = 0
+	for k: int in 330:
+		for e: Dictionary in b.step({"move": -1.0 if (k / 40) % 2 == 0 else 1.0}):
+			turns += 1 if e["kind"] == "turn" else 0
+		both += 1 if b.me.frozen and b.foe.frozen else 0
+		me_f += 1 if b.me.frozen else 0
+		foe_f += 1 if b.foe.frozen else 0
+	check(both == 0 and me_f > 60 and foe_f > 60 and turns >= 4, "예2: 턴제 — 번갈아 움직임 (나 멈춤 %d, 적 멈춤 %d, 차례 %d번)" % [me_f, foe_f, turns])
+	run(b, 60)
+	check(not b.scripts.rule_on("turns") and not b.me.frozen and not b.foe.frozen, "예2: 6초 뒤 원래대로")
+	# 3) 시간 정지: 적만 3초 멈추고 나는 움직인다
+	b = duel(script_sword('[{"do":"set","who":"foe","field":"time","value":0,"sec":3}]'), SaveState.new(), 1, 200.0)
+	cast(b, 0)
+	var stopped: int = 0
+	var x0: float = b.me.x
+	for k: int in 200:
+		b.step({"move": -1.0})
+		stopped += 1 if b.foe.frozen else 0
+	check(stopped >= 160 and stopped <= 185, "예3: 적이 약 3초 멈춤 (%d틱)" % stopped)
+	check(b.me.x < x0 - 100.0, "예3: 그동안 나는 움직임")
+	check(not b.foe.frozen, "예3: 시간이 다시 흐름")
+	# 4) 디펜스: 포탑 3개가 10초 동안 쏘고, 나는 못 걷는다
+	var j: Dictionary = script_json()
+	b = duel(script_sword(j["skills"][1]["script"]), SaveState.new(), 1, 200.0)
+	hp0 = b.foe.hp
+	cast(b, 0)
+	run(b, 30)
+	check(b.scripts.objects_of(b.me) >= 3, "예4: 포탑 3개 (%d)" % b.scripts.objects_of(b.me))
+	x0 = b.me.x
+	run(b, 300, {"move": 1.0})
+	check(b.me.x == x0, "예4: 디펜스 동안 못 걸음")
+	check(hp0 - b.foe.hp >= 6, "예4: 포탑이 적을 여러 번 맞힘 (-%d)" % (hp0 - b.foe.hp))
+	run(b, 400)
+	check(b.scripts.objects_of(b.me) == 0, "예4: 10초 뒤 포탑 사라짐")
 
 
 func test_default_sword() -> void:
