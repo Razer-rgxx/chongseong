@@ -4,7 +4,6 @@ extends Control
 
 const BATTLE_SCENE: String = "res://scenes/battle.tscn"
 const FORGE_SCENE: String = "res://scenes/forge.tscn"
-const FAR_TEX: String = "res://assets/arena/far.png"
 const TOP_H: float = 84.0
 const TAB_H: float = 140.0
 ## 탭: id, 이름, 그림 칸(kit.png 아래 줄)
@@ -20,6 +19,8 @@ var _top_floor: Label
 var _top_counts: Dictionary = {}
 # 전투
 var _floor_label: Label
+## 머리 그림(지금 층의 바이옴 배경).
+var _head_pic: TextureRect
 var _best_label: Label
 var _notes: Label
 var _go_btn: Button
@@ -202,7 +203,7 @@ func _battle_page() -> Control:
 	head.clip_contents = true
 	col.add_child(head)
 	var pic: TextureRect = TextureRect.new()
-	pic.texture = load(FAR_TEX) if ResourceLoader.exists(FAR_TEX) else null
+	_head_pic = pic
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -568,14 +569,17 @@ func _refresh_battle() -> void:
 	var endless: bool = Game.mode == "endless"
 	for id: String in _mode_btns:
 		(_mode_btns[id] as Button).button_pressed = id == Game.mode
+	var head_path: String = BiomeLook.arena_path("castle" if endless else Biome.for_floor(st.floor_no), "far")
+	_head_pic.texture = load(head_path) if ResourceLoader.exists(head_path) else null
 	if endless:
 		_floor_label.text = "끝없는 무리"
 		_best_label.text = "가장 많이 버틴 무리 %d · 깬 가장 높은 층 %d" % [st.best_waves, st.best_floor]
 		_go_btn.text = "무리 속으로 들어간다"
 		_mode_help.text = "졸개 무리가 끝없이 몰려오고 갈수록 많아지고 단단해진다. %d번째 무리마다 보스 검객(쓰러뜨릴 때마다 더 세짐). 쓰러질 때까지 버틴 무리 수가 기록이고, 버틴 무리·보스만큼 동전." % Endless.BOSS_EVERY
 	else:
+		var bi: String = Biome.for_floor(st.floor_no)
 		_floor_label.text = "%d층" % st.floor_no
-		_best_label.text = "깬 가장 높은 층 %d · 싸움 %d번, %d번 이김" % [st.best_floor, st.battles, st.wins]
+		_best_label.text = "%s%s · 깬 가장 높은 층 %d · 싸움 %d번, %d번 이김" % [Biome.name_of(bi), (" (%s)" % Biome.note_of(bi)) if Biome.note_of(bi) != "" else "", st.best_floor, st.battles, st.wins]
 		_go_btn.text = "%d층으로 올라간다" % st.floor_no
 		_mode_help.text = "층에 들어가면 그 층의 검객과 바로 결투. 층마다 상대 검이 바뀌고 조금씩 세진다. 이기면 다음 층, 동전, 변경권 조각."
 	var notes: PackedStringArray = _notes_list()

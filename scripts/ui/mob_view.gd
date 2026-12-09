@@ -15,6 +15,8 @@ const WISP: Dictionary = {"idle": [0, 4], "walk": [0, 4], "windup": [4, 2], "das
 static var _sheet: Texture2D = null
 
 var mob: Mob
+## 바이옴 색(BiomeLook.tint).
+var tint: Color = Color(1, 1, 1)
 var _spr: Sprite2D
 var _flash: float = 0.0
 var _soldier: bool = false
@@ -181,9 +183,20 @@ func refresh(delta: float) -> void:
 		_flash = 1.0
 	_flash = maxf(0.0, _flash - delta * 6.0)
 	var a: float = 1.0
-	if mob.state == "dead":
+	var c: Color = tint
+	if mob.revive_t > 0:
+		# 뼈: 누워 있다가 일어나기 전 푸르게 깜빡
+		a = 0.7
+		if mob.revive_t < 30 and (mob.revive_t / 4) % 2 == 0:
+			c = Color(0.6, 1.4, 0.8)
+	elif mob.fuse_t > 0:
+		# 불: 터지기 전 붉게 깜빡(점점 빨리)
+		var per: int = 3 if mob.fuse_t < 20 else 6
+		if (mob.fuse_t / per) % 2 == 0:
+			c = Color(2.2, 1.0, 0.5)
+	elif mob.state == "dead":
 		a = clampf(1.0 - (mob.state_t - 30) / 40.0, 0.0, 1.0)
-	modulate = Color(1 + _flash * 3, 1 + _flash * 3, 1 + _flash * 3, a)
+	modulate = Color(c.r + _flash * 3, c.g + _flash * 3, c.b + _flash * 3, a)
 	visible = a > 0.0
 	queue_redraw()
 

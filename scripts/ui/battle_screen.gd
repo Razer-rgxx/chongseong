@@ -10,8 +10,6 @@ const LANDSCAPE: Vector2i = Vector2i(1280, 720)
 const WORLD_SCALE: float = 2.0
 const GROUND_Y: float = 300.0
 const FAR_PARALLAX: float = 0.5
-const FAR_TEX: String = "res://assets/arena/far.png"
-const NEAR_TEX: String = "res://assets/arena/near.png"
 const PLAYER_TEX: String = "res://assets/swordsman/player.png"
 const ENEMY_TEX: String = "res://assets/swordsman/enemy.png"
 
@@ -25,6 +23,9 @@ var _me_view: FighterView
 var _foe_view: FighterView
 var _mob_views: Array[MobView] = []
 var _mob_layer: Node2D
+## 바이옴 날씨(눈·불씨·넋)와 얼음에 느려진 끝 틱(화면용).
+var _weather: BiomeLook
+var _chill_until: int = 0
 var _arrows: ArrowLayer
 var _controls: TouchControls
 var _fx: FxLayer
@@ -127,7 +128,7 @@ func _begin() -> void:
 		_popup_at(_me_view, "끝없는 무리", UiTheme.ACCENT, 2.2)
 		_banner("무리 %d" % battle.wave_no, 1.6, Color("ffd27a"))
 	else:
-		_popup_at(_me_view, "%d층" % Game.state.floor_no, UiTheme.ACCENT, 2.2)
+		_popup_at(_me_view, "%d층 · %s" % [Game.state.floor_no, Biome.name_of(battle.biome)], UiTheme.ACCENT, 2.2)
 	if battle.wave_total > 0 and not battle.foe_awake:
 		_banner("졸개 무리 %d / %d" % [battle.wave_no, battle.wave_total], 1.6, Color("ffd27a"))
 	if battle.start_stun_sec > 0.0:
@@ -150,7 +151,9 @@ func _show_intro() -> void:
 	if battle.endless:
 		col.add_child(UiTheme.label("끝없는 무리 — %d번째 무리마다 나서는 보스 · 체력 %d부터" % [Endless.BOSS_EVERY, battle.foe.max_hp], 22, UiTheme.DIM, false))
 	else:
-		col.add_child(UiTheme.label("%d층 — 적 검객 · 체력 %d" % [Game.state.floor_no, battle.foe.max_hp], 22, UiTheme.DIM, false))
+		col.add_child(UiTheme.label("%d층 %s — 적 검객 · 체력 %d" % [Game.state.floor_no, Biome.name_of(battle.biome), battle.foe.max_hp], 22, UiTheme.DIM, false))
+		if Biome.note_of(battle.biome) != "":
+			col.add_child(UiTheme.label("이 바이옴: %s" % Biome.note_of(battle.biome), 22, Color("9fd8ff") if battle.biome == "ice" else (Color("ff9a6a") if battle.biome == "ash" else Color("b8f0c0")), false))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	col.add_child(row)
@@ -209,9 +212,9 @@ func _build() -> void:
 	_world.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_world.scale = Vector2(WORLD_SCALE, WORLD_SCALE)
 	add_child(_world)
-	_far = _tiled(FAR_TEX, L + 960.0)
+	_far = _tiled(BiomeLook.arena_path(battle.biome, "far"), L + 960.0)
 	_world.add_child(_far)
-	_near = _tiled(NEAR_TEX, L)
+	_near = _tiled(BiomeLook.arena_path(battle.biome, "near"), L)
 	_world.add_child(_near)
 	_terrain = StageTerrain.new()
 	_terrain.setup(battle, GROUND_Y)
@@ -229,6 +232,9 @@ func _build() -> void:
 	battle.me.blade = _me_view.sword_view.tip_local().length()
 	battle.foe.blade = _foe_view.sword_view.tip_local().length()
 	_world.add_child(_me_view)
+	_weather = BiomeLook.new()
+	add_child(_weather)
+	_weather.setup(battle.biome)
 	_arrows = ArrowLayer.new()
 	_arrows.battle = battle
 	_arrows.ground_y = GROUND_Y
@@ -397,6 +403,7 @@ func _view_of(e: Dictionary) -> Node2D:
 func _sync_mob_views() -> void:
 	for i: int in range(_mob_views.size(), battle.mobs.size()):
 		var mv: MobView = MobView.new()
+		mv.tint = BiomeLook.tint(battle.biome)
 		mv.setup(battle.mobs[i])
 		_mob_layer.add_child(mv)
 		_mob_views.append(mv)
@@ -512,6 +519,26 @@ func _on_event(e: Dictionary) -> void:
 			_kick(6, 0.18, 3.0)
 			_sfx.play("kill", -2.0)
 			_jitter = v
+		"mob_down":
+			_popup_at(v, "쓰러졌다…?", UiTheme.DIM, 0.9)
+			_impact(v, Color("b8f0c0"), 1.0)
+			_sfx.play("hit", -4.0, 0.8)
+		"mob_revive":
+			_popup_at(v, "다시 일어났다!", Color("b8f0c0"), 1.0)
+			_fx.hit(_world.to_global(Vector2(float(e["x"]), GROUND_Y + float(e["y"]))), Vector2(0, -1), Color("8affb0"), 1.2)
+			_sfx.play("cast", -6.0, 0.6)
+		"mob_fuse":
+			_popup_at(v, "불씨!", Color("ff9a5a"), 0.7, 26.0)
+		"mob_burst":
+			var bp: Vector2 = _world.to_global(Vector2(float(e["x"]), GROUND_Y + float(e["y"])))
+			for k: int in 3:
+				_fx.hit(bp, Vector2(cos(k * 2.1), sin(k * 2.1)), Color("ff8a3a"), 1.6)
+			_kick(6, 0.2, 4.0)
+			_sfx.play("heavy", -3.0, 0.75)
+		"chill":
+			if battle.tick > _chill_until:
+				_popup_at(_me_view, "얼어서 느려짐", Color("9fd8ff"), 0.8)
+			_chill_until = battle.tick + Battle.secs(float(e["sec"]))
 		"coin":
 			_popup_at(_me_view, "+1", UiTheme.ACCENT, 0.5)
 			_sfx.play("coin", -8.0, 1.0 + 0.06 * (battle.tick % 4))
@@ -799,6 +826,7 @@ func _process(delta: float) -> void:
 	var ground_screen: float = size.y - (360.0 - GROUND_Y) * WORLD_SCALE
 	_world.position = Vector2(-roundf(_cam_x) * WORLD_SCALE, ground_screen - GROUND_Y * WORLD_SCALE) + shake
 	_far.position = Vector2(roundf(_cam_x * FAR_PARALLAX), 0)
+	_weather.cam_x = _cam_x
 	for v: FighterView in [_me_view, _foe_view]:
 		var fi: Fighter = v.fighter
 		v.position = Vector2(roundf(fi.x), roundf(GROUND_Y + fi.y))
@@ -809,6 +837,8 @@ func _process(delta: float) -> void:
 		var a: float = 1.0 if fi.visible() else (0.3 if v == _me_view else 0.06)
 		var stopped: bool = fi.mul("time") * battle.scripts.world_time() < 0.05
 		v.modulate = Color(0.6, 0.75, 1.0, a) if stopped else Color(1, 1, 1, a)
+		if v == _me_view and battle.tick < _chill_until:
+			v.modulate = Color(0.7, 0.88, 1.2, a)
 	_sync_objects()
 	_show_rules()
 	for mv: MobView in _mob_views:
