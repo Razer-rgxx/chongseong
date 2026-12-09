@@ -1017,7 +1017,7 @@ func test_slash_reach_matches_tip() -> void:
 	rng.seed = 21
 	var m: Dictionary = FighterView.meta()
 	var foot: Vector2 = Vector2(m["foot"][0], m["foot"][1])
-	var strike: Dictionary = m["frames"][int(m["anims"]["slash"]["start"]) + 1]
+	var strike: Dictionary = m["frames"][int(m["anims"]["slash"]["start"]) + int(m["anims"]["slash"].get("strike", 1))]
 	check(absf(float(strike["hand"][0]) - foot.x - Fighter.HAND_REACH) < 1.0, "손 나간 거리 = 몸 그림의 베는 칸")
 	for i: int in 12:
 		var s: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}])

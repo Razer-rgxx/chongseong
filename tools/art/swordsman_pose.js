@@ -46,50 +46,90 @@ export function solve(/** @type {Pose} */ p) {
   return { J, sword };
 }
 
-/** 동작 이름, 프레임 자세들. 순서가 곧 그림판의 칸 순서. */
-export const ANIMS = (() => {
-  /** @type {Record<string, Pose[]>} */
+/** 두 자세 사이(t 0~1). 없는 값은 0. */
+function mix(/** @type {any} */ a, /** @type {any} */ b, /** @type {number} */ t) {
+  /** @type {any} */
+  const o = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) o[k] = (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * t;
+  return o;
+}
+const smooth = (/** @type {number} */ t) => t * t * (3 - 2 * t);
+const outQuad = (/** @type {number} */ t) => 1 - (1 - t) * (1 - t);
+
+/** 열쇠 자세 [틱, 자세, 들어오는 곡선?] 를 step 틱마다 한 칸으로 풀어 사이 칸을 만든다. */
+function track(/** @type {[number, any, ((t:number)=>number)?][]} */ keys, /** @type {number} */ step, /** @type {number} */ count) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const tk = i * step;
+    let j = 0;
+    while (j < keys.length - 2 && tk >= keys[j + 1][0]) j++;
+    const [t0, p0] = keys[j], [t1, p1, ez] = keys[j + 1];
+    const u = Math.max(0, Math.min(1, (tk - t0) / Math.max(1e-6, t1 - t0)));
+    out.push(mix(p0, p1, (ez ?? smooth)(u)));
+  }
+  return out;
+}
+
+/** 동작 이름 → {자세들, 칸마다 틱(step), 되풀이(loop)}. 순서가 곧 그림판의 칸 순서.
+ * 열쇠 자세 사이를 곡선으로 이어 칸을 촘촘히 만든다(움직임이 부드럽게). sway = 망토·머리칼이 뒤로 끌리는 정도. */
+export const SPEC = (() => {
+  /** @type {Record<string, {poses:any[], step:number, loop:boolean, strike?:number}>} */
   const A = {};
+  // 서기: 숨 쉬듯 천천히 오르내림(8칸, 64틱 한 바퀴)
   const idle = { torso: 6, tF: 12, sF: 2, tB: -12, sB: -6, uF: 18, fF: 75, uB: -8, fB: 12, sword: 55 };
-  A.idle = [idle, { ...idle, bob: 1, uF: 20, fF: 77, sword: 57 }];
-  A.walk = [];
-  for (let k = 0; k < 6; k++) {
-    const ph = k / 6 * Math.PI * 2;
+  A.idle = { step: 8, loop: true, poses: [] };
+  for (let k = 0; k < 8; k++) {
+    const w = (1 - Math.cos(k / 8 * Math.PI * 2)) / 2;
+    A.idle.poses.push({ ...idle, torso: 6 + w * 1.5, bob: w * 1.2, uF: 18 + w * 3, fF: 75 + w * 3, uB: -8 - w * 2, sword: 55 + w * 3, sway: Math.sin(k / 8 * Math.PI * 2) * 0.8 });
+  }
+  // 걷기: 12칸(36틱 한 바퀴)
+  A.walk = { step: 3, loop: true, poses: [] };
+  for (let k = 0; k < 12; k++) {
+    const ph = k / 12 * Math.PI * 2;
     const tF = 26 * Math.sin(ph), tB = -tF;
     const bendF = 34 * Math.max(0, Math.cos(ph)), bendB = 34 * Math.max(0, -Math.cos(ph));
-    A.walk.push({ torso: 9, tF, sF: tF - bendF, tB, sB: tB - bendB, uF: 22 + 6 * Math.sin(ph + Math.PI), fF: 78, uB: -14 * Math.sin(ph), fB: 6 - 14 * Math.sin(ph), sword: 58 + 3 * Math.sin(ph), bob: Math.round(Math.abs(Math.cos(ph)) * -1) });
+    A.walk.poses.push({ torso: 9, tF, sF: tF - bendF, tB, sB: tB - bendB, uF: 22 + 6 * Math.sin(ph + Math.PI), fF: 78, uB: -14 * Math.sin(ph), fB: 6 - 14 * Math.sin(ph),
+      sword: 58 + 3 * Math.sin(ph), bob: -Math.abs(Math.cos(ph)) * 1.2, sway: -1.5 + Math.sin(ph * 2) * 0.8 });
   }
-  A.jump = [
-    { torso: 10, tF: 55, sF: -10, tB: 15, sB: -45, uF: 120, fF: 150, uB: -40, fB: -10, sword: 25, air: 6 },
-    { torso: 4, tF: 16, sF: 4, tB: -18, sB: -10, uF: 45, fF: 85, uB: -25, fB: 0, sword: 60, air: 4 },
-  ];
-  A.roll = [];
-  for (let k = 0; k < 6; k++) A.roll.push({ torso: 70, head: 25, tF: 100, sF: -40, tB: 85, sB: -55, uF: 70, fF: 130, uB: 50, fB: 110, sword: 100, rot: k * 60 });
-  A.slash = [
-    { torso: -12, head: 6, tF: 22, sF: 8, tB: -26, sB: -14, uF: 165, fF: 200, uB: -30, fB: -10, sword: -35 },
-    { torso: 16, tF: 30, sF: 8, tB: -30, sB: -18, uF: 95, fF: 92, uB: -40, fB: -20, sword: 90 },
-    { torso: 28, head: -6, tF: 40, sF: 12, tB: -38, sB: -30, uF: 55, fF: 35, uB: -45, fB: -25, sword: 150 },
-    { torso: 12, tF: 20, sF: 5, tB: -20, sB: -10, uF: 25, fF: 70, uB: -15, fB: 5, sword: 75 },
-  ];
-  A.windup = [
-    { torso: -6, head: 4, tF: 16, sF: 4, tB: -18, sB: -8, uF: 172, fF: 178, uB: 150, fB: 175, sword: 0 },
-    { torso: -7, head: 4, tF: 17, sF: 5, tB: -18, sB: -8, uF: 174, fF: 179, uB: 152, fB: 176, sword: 2, bob: 1 },
-  ];
-  A.cast = [
-    { torso: 22, tF: 38, sF: 10, tB: -34, sB: -24, uF: 88, fF: 88, uB: 70, fB: 80, sword: 92 },
-  ];
-  A.hurt = [
-    { torso: -18, head: -15, tF: 6, sF: 0, tB: -10, sB: -4, uF: -25, fF: 15, uB: -40, fB: -20, sword: 125 },
-  ];
-  A.stun = [
-    { torso: 26, head: 30, tF: 32, sF: -12, tB: 22, sB: -24, uF: 6, fF: 8, uB: 2, fB: 4, sword: 172 },
-    { torso: 28, head: 34, tF: 33, sF: -13, tB: 23, sB: -25, uF: 8, fF: 10, uB: 3, fB: 5, sword: 174, bob: 1 },
-  ];
-  A.dead = [
-    { torso: 0, head: -10, tF: 8, sF: 2, tB: -6, sB: -2, uF: 40, fF: 60, uB: -60, fB: -40, sword: 110, rot: -90 },
-  ];
+  // 뛰기: 오름 2칸, 내림 2칸(속도로 고름)
+  const up = { torso: 10, tF: 55, sF: -10, tB: 15, sB: -45, uF: 120, fF: 150, uB: -40, fB: -10, sword: 25, air: 6, sway: 2 };
+  const down = { torso: 4, tF: 16, sF: 4, tB: -18, sB: -10, uF: 45, fF: 85, uB: -25, fB: 0, sword: 60, air: 4, sway: -2.5 };
+  A.jump = { step: 1, loop: false, poses: [up, mix(up, down, 0.35), mix(up, down, 0.7), down] };
+  // 구르기: 12칸(24틱)
+  A.roll = { step: 2, loop: false, poses: [] };
+  for (let k = 0; k < 12; k++) {
+    const u = k / 12;
+    A.roll.poses.push({ torso: 70, head: 25, tF: 100, sF: -40, tB: 85, sB: -55, uF: 70, fF: 130, uB: 50, fB: 110, sword: 100, rot: smooth(u) * 360 * (11 / 12) + 15, sway: 2 });
+  }
+  // 베기 20틱: 끌어올림(예비) → 앞으로(6틱, 맞기 시작) → 아래로 → 따라 흐름 → 제자리
+  const k0 = { torso: -12, head: 6, tF: 22, sF: 8, tB: -26, sB: -14, uF: 165, fF: 200, uB: -30, fB: -10, sword: -35, sway: 1.5 };
+  const k1 = { torso: 16, tF: 30, sF: 8, tB: -30, sB: -18, uF: 95, fF: 92, uB: -40, fB: -20, sword: 90, sway: -1 };
+  const k2 = { torso: 28, head: -6, tF: 40, sF: 12, tB: -38, sB: -30, uF: 55, fF: 35, uB: -45, fB: -25, sword: 150, sway: -3 };
+  const k3 = { torso: 12, tF: 20, sF: 5, tB: -20, sB: -10, uF: 25, fF: 70, uB: -15, fB: 5, sword: 75, sway: -1.5 };
+  A.slash = { step: 2, loop: false, strike: 3, poses: track([[0, mix({ ...idle, sway: 0 }, k0, 0.55)], [4, k0, outQuad], [6, k1, (t) => t], [9, k2, (t) => t], [14, k3, outQuad], [20, { ...idle, sway: 0 }]], 2, 10) };
+  // 기술 준비: 칼을 머리 위로 들고 떨림(4칸)
+  const w0 = { torso: -6, head: 4, tF: 16, sF: 4, tB: -18, sB: -8, uF: 172, fF: 178, uB: 150, fB: 175, sword: 0, sway: 1 };
+  A.windup = { step: 5, loop: true, poses: [w0, { ...w0, torso: -7, uF: 174, fF: 179, sword: 2, bob: 0.6, sway: 1.6 }, { ...w0, torso: -7.5, uF: 175, sword: 3, bob: 1, sway: 1.2 }, { ...w0, torso: -6.5, uF: 173, sword: 1, bob: 0.4, sway: 0.7 }] };
+  // 기술: 내려 뻗음(3칸)
+  const c1 = { torso: 22, tF: 38, sF: 10, tB: -34, sB: -24, uF: 88, fF: 88, uB: 70, fB: 80, sword: 92, sway: -3 };
+  A.cast = { step: 3, loop: false, poses: [mix(w0, c1, 0.55), c1, mix(c1, { ...idle, sway: -1 }, 0.25)] };
+  // 맞음: 뒤로 젖혀졌다 돌아옴(3칸)
+  const h1 = { torso: -18, head: -15, tF: 6, sF: 0, tB: -10, sB: -4, uF: -25, fF: 15, uB: -40, fB: -20, sword: 125, sway: 3 };
+  A.hurt = { step: 4, loop: false, poses: [h1, mix(h1, idle, 0.4), mix(h1, idle, 0.75)] };
+  // 기절: 고개 숙이고 휘청(6칸)
+  const s0 = { torso: 26, head: 30, tF: 32, sF: -12, tB: 22, sB: -24, uF: 6, fF: 8, uB: 2, fB: 4, sword: 172 };
+  A.stun = { step: 8, loop: true, poses: [] };
+  for (let k = 0; k < 6; k++) {
+    const ph = k / 6 * Math.PI * 2;
+    A.stun.poses.push({ ...s0, torso: 26 + Math.sin(ph) * 3, head: 30 + Math.sin(ph + 0.8) * 5, bob: (1 - Math.cos(ph)) * 0.6, sword: 172 + Math.sin(ph) * 2, sway: Math.sin(ph) * 1.2 });
+  }
+  // 쓰러짐: 무너지듯 넘어감(4칸)
+  const d1 = { torso: 0, head: -10, tF: 8, sF: 2, tB: -6, sB: -2, uF: 40, fF: 60, uB: -60, fB: -40, sword: 110, rot: -90, sway: 2 };
+  A.dead = { step: 4, loop: false, poses: [mix(h1, d1, 0.3), mix(h1, d1, 0.6), mix(h1, d1, 0.88), d1] };
   return A;
 })();
+
+export const ANIMS = Object.fromEntries(Object.entries(SPEC).map(([k, v]) => [k, v.poses]));
 
 export const ORDER = ['idle', 'walk', 'jump', 'roll', 'slash', 'windup', 'cast', 'hurt', 'stun', 'dead'];
 

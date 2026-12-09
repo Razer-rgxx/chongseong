@@ -15,6 +15,9 @@ var _rig: Node2D
 var _body: Sprite2D
 var _flash: float = 0.0
 var _glow: float = 0.0
+## 눌림·늘어남(착지하면 눌렸다 펴지고, 뛰어오르면 늘어난다)
+var _squash: float = 0.0
+var _was_grounded: bool = true
 
 
 static func meta() -> Dictionary:
@@ -48,6 +51,12 @@ func setup(f: Fighter, sheet: Texture2D, engrave: String) -> void:
 
 ## 지금 동작에 맞는 프레임 번호.
 func frame_index() -> int:
+	return int(_frame_pos()[0])
+
+
+## 지금 칸, 다음 칸, 둘 사이(0~1). 몸 그림은 지금 칸, 검은 두 칸 사이를 이어 매 화면 부드럽게 움직인다.
+## 칸마다 틱 수(step)와 되풀이 여부(loop)는 frames.json에 있다.
+func _frame_pos() -> Array:
 	var m: Dictionary = meta()
 	var a: Array = fighter.anim()
 	var st: String = a[0]
@@ -59,36 +68,60 @@ func frame_index() -> int:
 		st = "idle"
 	var info: Dictionary = anims[st]
 	var n: int = int(info["count"])
-	var k: int = 0
+	var start: int = int(info["start"])
+	var step: float = maxf(1.0, float(info.get("step", 6)))
+	var loop: bool = bool(info.get("loop", false))
+	var pos: float
 	match st:
-		"idle":
-			k = (t / FPS_IDLE) % n
-		"walk":
-			k = (t / FPS_WALK) % n
 		"jump":
-			k = 0 if fighter.vy < 0.0 else 1
+			# 오를 때 앞 칸, 떨어질 때 뒤 칸(속도로)
+			pos = clampf((fighter.vy - Fighter.JUMP_V) / (-2.0 * Fighter.JUMP_V) * (n - 1), 0.0, n - 1.0)
 		"roll":
-			k = mini(n - 1, t * n / Fighter.ROLL_TICKS)
-		"slash":
-			k = 0 if t < Fighter.SLASH_HIT_FROM else 1 if t < 8 else 2 if t < 14 else 3
-		"windup", "stun":
-			k = (t / 10) % n
-	return int(info["start"]) + clampi(k, 0, n - 1)
+			pos = float(t) * n / Fighter.ROLL_TICKS
+		_:
+			pos = float(t) / step
+	var k: int
+	var k2: int
+	var f: float
+	if loop:
+		pos = fposmod(pos, float(n))
+		k = int(pos)
+		k2 = (k + 1) % n
+		f = pos - k
+	else:
+		pos = clampf(pos, 0.0, n - 1.0)
+		k = int(pos)
+		k2 = mini(k + 1, n - 1)
+		f = pos - k
+	return [start + k, start + k2, f]
 
 
 func refresh(delta: float) -> void:
 	var m: Dictionary = meta()
 	var cell: int = int(m.get("cell", 96))
 	var foot: Array = m.get("foot", [44, 88])
-	var idx: int = frame_index()
+	var fp: Array = _frame_pos()
+	var idx: int = fp[0]
 	_body.region_rect = Rect2(idx * cell, 0, cell, cell)
-	_rig.scale = Vector2(fighter.face, 1)
+	if fighter.grounded and not _was_grounded:
+		_squash = 1.0
+	elif not fighter.grounded and _was_grounded and fighter.vy < 0.0:
+		_squash = -0.8
+	_was_grounded = fighter.grounded
+	_squash = move_toward(_squash, 0.0, delta * 7.0)
+	var sq: float = _squash * 0.1
+	_rig.scale = Vector2(fighter.face * (1.0 + sq), 1.0 - sq)
 	var frames: Array = m.get("frames", [])
-	if idx < frames.size():
-		var fr: Dictionary = frames[idx]
-		var hand: Array = fr["hand"]
-		sword_view.position = Vector2(float(hand[0]) - float(foot[0]), float(hand[1]) - float(foot[1]))
-		sword_view.rotation = deg_to_rad(_lifted(sword_view.position, float(fr["sword"])))
+	if idx < frames.size() and int(fp[1]) < frames.size():
+		var fa: Dictionary = frames[idx]
+		var fb: Dictionary = frames[int(fp[1])]
+		var ft: float = fp[2]
+		var ft_hand: float = ft if fb["anim"] == fa["anim"] else 0.0
+		# 몸 그림은 칸 단위라 손은 지금 칸 가까이 두고(그린 손에서 떨어지지 않게), 칼 각도는 다음 칸으로 이어 돈다
+		var hand: Vector2 = Vector2(float(fa["hand"][0]), float(fa["hand"][1])).lerp(Vector2(float(fb["hand"][0]), float(fb["hand"][1])), ft_hand * 0.35)
+		var ang: float = lerpf(float(fa["sword"]), float(fb["sword"]), ft_hand)
+		sword_view.position = hand - Vector2(float(foot[0]), float(foot[1]))
+		sword_view.rotation = deg_to_rad(_lifted(sword_view.position, ang))
 	# 맞으면 하얗게 번쩍, 기술 준비(예고) 중이면 검이 빛난다
 	if fighter.state == "hurt" and fighter.state_t <= 1:
 		_flash = 1.0
@@ -111,22 +144,23 @@ func _lifted(hand: Vector2, ang: float) -> float:
 	return ang
 
 
-## 베기 칸 k(0~2, 사이는 이어 붙임)에서 칼끝 자리(오른쪽을 보는 몸 기준, 발밑이 0).
-func _slash_tip(k: float) -> Vector2:
+## 베기 tk틱 때 칼끝 자리(오른쪽을 보는 몸 기준, 발밑이 0). 칸 사이는 이어 붙인다.
+func _slash_tip(tk: float) -> Vector2:
 	var m: Dictionary = meta()
 	var foot: Vector2 = Vector2(float(m["foot"][0]), float(m["foot"][1]))
-	var start: int = int(m["anims"]["slash"]["start"])
-	var i0: int = clampi(int(floor(k)), 0, 2)
-	var i1: int = mini(i0 + 1, 2)
-	var f: float = k - i0
-	var a: Dictionary = m["frames"][start + i0]
-	var b: Dictionary = m["frames"][start + i1]
+	var info: Dictionary = m["anims"]["slash"]
+	var n: int = int(info["count"])
+	var pos: float = clampf(tk / maxf(1.0, float(info.get("step", 2))), 0.0, n - 1.0)
+	var i0: int = int(pos)
+	var i1: int = mini(i0 + 1, n - 1)
+	var f: float = pos - i0
+	var a: Dictionary = m["frames"][int(info["start"]) + i0]
+	var b: Dictionary = m["frames"][int(info["start"]) + i1]
 	var ha: Vector2 = Vector2(float(a["hand"][0]), float(a["hand"][1])) - foot
 	var hb: Vector2 = Vector2(float(b["hand"][0]), float(b["hand"][1])) - foot
 	var aa: float = _lifted(ha, float(a["sword"]))
 	var ab: float = _lifted(hb, float(b["sword"]))
-	var hand: Vector2 = ha.lerp(hb, f)
-	var p: Vector2 = hand + sword_view.tip_local().rotated(deg_to_rad(lerpf(aa, ab, f)))
+	var p: Vector2 = ha.lerp(hb, f) + sword_view.tip_local().rotated(deg_to_rad(lerpf(aa, ab, f)))
 	p.y = minf(p.y, -2.0)
 	return p
 
@@ -135,22 +169,21 @@ func _draw() -> void:
 	if fighter == null:
 		return
 	# 베기 궤적: 칼끝이 실제로 지나간 길(몸 그림의 베기 칸 사이를 이어서)을 빛 색으로
-	if fighter.state == "slash" and fighter.state_t >= 3 and fighter.state_t <= 13:
-		var t: int = fighter.state_t
-		# 몸 그림 칸과 같은 때: 5틱에 앞으로(칸 1), 8틱에 아래로(칸 2)
-		var head: float = clampf((t - 2) / 3.0, 0.0, 1.0) + clampf((t - 5) / 3.0, 0.0, 1.0)
-		var tail: float = maxf(0.0, head - 1.1) + clampf((t - 9) / 4.0, 0.0, 1.0) * 0.9
-		if head - tail > 0.05:
+	if fighter.state == "slash" and fighter.state_t >= 4 and fighter.state_t <= 14:
+		var t: float = fighter.state_t
+		# 칼끝이 지나간 길: 머리는 지금 틱(맞는 끝 10틱까지), 꼬리는 4틱 뒤따른다
+		var head: float = minf(t, 10.0)
+		var tail: float = clampf(t - 4.0, 4.0, 10.0)
+		if head - tail > 0.3:
 			var col: Color = SwordPainter.glow_color(fighter.sword.design)
 			var pts: PackedVector2Array = []
-			for i: int in 17:
-				var k: float = lerpf(tail, head, i / 16.0)
-				var p: Vector2 = _slash_tip(k)
+			for i: int in 21:
+				var p: Vector2 = _slash_tip(lerpf(tail, head, i / 20.0))
 				pts.append(Vector2(p.x * fighter.face, p.y))
-			var fade: float = 1.0 - clampf((t - 9) / 5.0, 0.0, 1.0)
+			var fade: float = 1.0 - clampf((t - 10.0) / 4.0, 0.0, 1.0)
 			col.a = 0.85 * fade
-			draw_polyline(pts, col, 4.0)
-			draw_polyline(pts, Color(1, 1, 1, 0.6 * fade), 2.0)
+			draw_polyline(pts, col, 5.0)
+			draw_polyline(pts, Color(1, 1, 1, 0.65 * fade), 2.0)
 	# 막기: 둘레에 얇은 빛 고리
 	if fighter.shield_t > 0:
 		var c: Color = Color(0.6, 0.85, 1.0, 0.35 + 0.15 * sin(Engine.get_process_frames() * 0.2))

@@ -9,9 +9,9 @@ import { createApp, setFrame, bakeScene, Z, rampFrom, buildPalette, registerPale
 import { Sprite } from './px_sprite.js';
 import { CELL, solve, frames } from './swordsman_pose.js';
 
-// 소프트웨어 GL에서 한 번에 다 그리면 느려서 ?part=0..PARTS-1 로 나눠 굽는다(자른 뒤 이어 붙임).
+// 소프트웨어 GL에서 한 번에 다 그리면 느려서 ?part=0..PARTS-1 로 5칸씩 나눠 굽는다(자른 뒤 이어 붙임).
 const ALL = frames();
-const PARTS = 6, PER = Math.ceil(ALL.length / PARTS);
+const PER = 5, PARTS = Math.ceil(ALL.length / PER);
 const PART = Number(new URLSearchParams(globalThis.location?.search ?? '').get('part') ?? 0);
 const FR = ALL.slice(PART * PER, PART * PER + PER);
 
@@ -68,7 +68,7 @@ function body(pose, look, fi) {
   const hx = J.head.x - J.neck.x, hy = J.head.y - J.neck.y, hl = Math.hypot(hx, hy) || 1;
   const ux = hx / hl, uy = hy / hl;   // 머리 위쪽
   const fx2 = -uy, fy2 = ux;          // 얼굴 앞쪽(오른쪽)
-  const sway = Math.sin(fi * 1.3) * 1.2;
+  const sway = pose.sway ?? 0;
 
   // 망토: 어깨 뒤에서 아래로 길게, 끝으로 갈수록 넓고 뒤로 날림
   if (look.cloak) {
