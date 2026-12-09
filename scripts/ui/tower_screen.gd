@@ -8,7 +8,7 @@ const FAR_TEX: String = "res://assets/arena/far.png"
 const TOP_H: float = 84.0
 const TAB_H: float = 140.0
 ## 탭: id, 이름, 그림 칸(kit.png 아래 줄)
-const TABS: Array = [["shop", "상점", 0], ["bag", "가방", 1], ["battle", "전투", 2], ["forge", "검", 3], ["settings", "설정", 4]]
+const TABS: Array = [["shop", "상점", 0], ["bag", "가방", 1], ["codex", "도감", -1], ["battle", "전투", 2], ["forge", "검", 3], ["settings", "설정", 4]]
 
 var _pages: Dictionary = {}
 var _tab_btns: Dictionary = {}
@@ -31,6 +31,7 @@ var _grow_rows: Dictionary = {}
 var _grow_title: Label
 # 가방
 var _bag_box: VBoxContainer
+var _codex_box: VBoxContainer
 # 설정
 var _key_edit: LineEdit
 var _key_state: Label
@@ -54,6 +55,7 @@ func _ready() -> void:
 	_pages["battle"] = _battle_page()
 	_pages["shop"] = _shop_page()
 	_pages["bag"] = _bag_page()
+	_pages["codex"] = _codex_page()
 	_forge = (load(FORGE_SCENE) as PackedScene).instantiate()
 	_forge.connect("sword_changed", _refresh)
 	_pages["forge"] = _forge
@@ -135,7 +137,8 @@ func _tab_bar() -> Control:
 		vb.add_theme_constant_override("separation", 2)
 		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(vb)
-		var ic: TextureRect = _icon(StageTerrain.tab_icon(int(t[2])), Vector2(72, 78) if big else Vector2(56, 60))
+		var tab_tex: Texture2D = StageTerrain.tab_icon(int(t[2])) if int(t[2]) >= 0 else _portrait("res://assets/swordsman/player.png")
+		var ic: TextureRect = _icon(tab_tex, Vector2(72, 78) if big else Vector2(56, 60))
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(ic)
@@ -252,6 +255,89 @@ func _shop_page() -> Control:
 	_status = UiTheme.label("", 22, UiTheme.GOOD)
 	body.add_child(_status)
 	return parts[0]
+
+
+func _codex_page() -> Control:
+	var parts: Array = _scroll_page()
+	var col: VBoxContainer = parts[1]
+	var body: VBoxContainer = parts[3]
+	col.add_child(parts[2])
+	body.add_child(UiTheme.label("도감", 44, UiTheme.ACCENT))
+	_codex_box = VBoxContainer.new()
+	_codex_box.add_theme_constant_override("separation", 12)
+	body.add_child(_codex_box)
+	return parts[0]
+
+
+## 검객 그림판의 첫 칸(서기)에서 몸만 잘라 얼굴 그림으로.
+func _portrait(path: String) -> Texture2D:
+	if not ResourceLoader.exists(path):
+		return null
+	var a: AtlasTexture = AtlasTexture.new()
+	a.atlas = load(path)
+	a.region = Rect2(18, 6, 58, 86)
+	return a
+
+
+func _refresh_codex() -> void:
+	var st: SaveState = Game.state
+	for c: Node in _codex_box.get_children():
+		c.queue_free()
+	# 기록
+	var rec: Dictionary = st.records
+	_codex_box.add_child(UiTheme.label("기록 — 최고 층 %d · 최고 콤보 %d · 벤 화살 %d · 쓰러뜨린 졸개 %d · 이긴 보스 %d" % [
+		st.best_floor, int(rec.get("best_combo", 0)), int(rec.get("arrows_cut", 0)), int(rec.get("soldiers", 0)), int(rec.get("bosses", 0))], 22, UiTheme.DIM))
+	# 적
+	var es: Array[Dictionary] = Codex.entries()
+	var met: int = 0
+	for e: Dictionary in es:
+		if Codex.beaten(st, String(e["id"])) > 0:
+			met += 1
+	_codex_box.add_child(UiTheme.label("적 (%d / %d 쓰러뜨림)" % [met, es.size()], 30, UiTheme.ACCENT, false))
+	for i: int in es.size():
+		_codex_box.add_child(_codex_row(es[i], i))
+	# 업적
+	_codex_box.add_child(UiTheme.label("업적 (%d / %d)" % [st.achieved.size(), Codex.ACHIEVEMENTS.size()], 30, UiTheme.ACCENT, false))
+	for a: Dictionary in Codex.ACHIEVEMENTS:
+		var done: bool = st.achieved.has(a["id"])
+		var p: PanelContainer = PanelContainer.new()
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		p.add_child(row)
+		var mark: Label = UiTheme.label("✓" if done else "·", 34, UiTheme.GOOD if done else UiTheme.DIM, false)
+		mark.custom_minimum_size = Vector2(40, 0)
+		row.add_child(mark)
+		var txt: VBoxContainer = VBoxContainer.new()
+		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(txt)
+		txt.add_child(UiTheme.label(String(a["name"]), 26, UiTheme.TEXT if done else UiTheme.DIM, false))
+		txt.add_child(UiTheme.label(String(a["desc"]), 20, UiTheme.DIM))
+		var rw: Dictionary = a["reward"]
+		row.add_child(UiTheme.label(("동전 %d" % int(rw["coins"])) if rw.has("coins") else ("변경권 %d" % int(rw.get("tickets", 0))), 22, UiTheme.ACCENT if not done else UiTheme.DIM, false))
+		_codex_box.add_child(p)
+
+
+func _codex_row(e: Dictionary, i: int) -> PanelContainer:
+	var st: SaveState = Game.state
+	var id: String = e["id"]
+	var seen: bool = Codex.seen(st, id)
+	var n: int = Codex.beaten(st, id)
+	var p: PanelContainer = PanelContainer.new()
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	p.add_child(row)
+	var ic: TextureRect = _icon(_portrait(String(e["sprite"])), Vector2(72, 122))
+	ic.modulate = Color.WHITE if seen else Color(0, 0, 0, 0.85)
+	row.add_child(ic)
+	var txt: VBoxContainer = VBoxContainer.new()
+	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(txt)
+	var where: String = "졸개" if e["kind"] == "soldier" else "보스 · %d층부터" % (i - 2)
+	txt.add_child(UiTheme.label(String(e["name"]) if seen else "???", 28, UiTheme.TEXT if seen else UiTheme.DIM, false))
+	txt.add_child(UiTheme.label(where, 20, UiTheme.ACCENT, false))
+	txt.add_child(UiTheme.label(String(e["desc"]) if seen else "아직 만나지 못했다.", 20, UiTheme.DIM))
+	row.add_child(UiTheme.label("%d번 쓰러뜨림" % n if n > 0 else ("만남" if seen else ""), 22, UiTheme.GOOD if n > 0 else UiTheme.DIM, false))
+	return p
 
 
 func _bag_page() -> Control:
@@ -439,6 +525,8 @@ func _refresh() -> void:
 			_refresh_shop()
 		"bag":
 			_refresh_bag()
+		"codex":
+			_refresh_codex()
 		"forge":
 			_forge.call("refresh")
 		"settings":

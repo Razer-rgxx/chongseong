@@ -33,6 +33,12 @@ var coins: int = 0
 ## 새김 변경권 조각(Tower.SHARDS_PER_TICKET개면 변경권 1장).
 var shards: int = 0
 var potions: int = 0
+## 도감(Codex): {"seen": {id: 0}, "beat": {id: 쓰러뜨린 수}}
+var codex: Dictionary = {}
+## 쌓이는 기록: best_combo, arrows_cut, soldiers, bosses
+var records: Dictionary = {}
+## 이룬 업적: id → 이룬 차례(1부터)
+var achieved: Dictionary = {}
 
 
 func _roll_date(date: String) -> void:
@@ -138,6 +144,9 @@ func to_dict() -> Dictionary:
 		"coins": coins,
 		"shards": shards,
 		"potions": potions,
+		"codex": codex.duplicate(true),
+		"records": records.duplicate(),
+		"achieved": achieved.duplicate(),
 	}
 
 
@@ -185,6 +194,25 @@ static func from_dict(d: Dictionary) -> SaveState:
 	s.coins = maxi(0, int(d.get("coins", 0)))
 	s.shards = maxi(0, int(d.get("shards", 0)))
 	s.potions = maxi(0, int(d.get("potions", 0)))
+	# 도감·기록·업적: 모양이 이상한 것은 버린다
+	if typeof(d.get("codex")) == TYPE_DICTIONARY:
+		for part: String in ["seen", "beat"]:
+			var src: Variant = (d["codex"] as Dictionary).get(part)
+			if typeof(src) == TYPE_DICTIONARY:
+				var clean: Dictionary = {}
+				for k: Variant in src:
+					var v: Variant = src[k]
+					if typeof(k) == TYPE_STRING and (typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT):
+						clean[k] = maxi(0, int(v))
+				s.codex[part] = clean
+	for k: String in ["best_combo", "arrows_cut", "soldiers", "bosses"]:
+		var rv: Variant = (d.get("records", {}) as Dictionary).get(k) if typeof(d.get("records")) == TYPE_DICTIONARY else null
+		if typeof(rv) == TYPE_INT or typeof(rv) == TYPE_FLOAT:
+			s.records[k] = maxi(0, int(rv))
+	if typeof(d.get("achieved")) == TYPE_DICTIONARY:
+		for k: Variant in d["achieved"]:
+			if typeof(k) == TYPE_STRING and not Codex.achievement(k).is_empty():
+				s.achieved[k] = int(d["achieved"][k]) if typeof(d["achieved"][k]) in [TYPE_INT, TYPE_FLOAT] else s.achieved.size() + 1
 	return s
 
 

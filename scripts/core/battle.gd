@@ -749,13 +749,13 @@ func _cuts_arrow(a: Dictionary) -> bool:
 	return dx >= -Fighter.BODY_HALF and dx <= me.reach() + float(sp["reach"]) + 6.0 and absf(float(a["y"]) - (me.y - 30.0)) < float(sp["h"])
 
 
-## 다음 무리를 내보낸다: 보스 쪽(오른쪽)에서 걸어 들어오고, 둘째 무리부터는 하나가 등 뒤(왼쪽)에서.
+## 다음 무리를 내보낸다: 내 앞(오른쪽) 화면 끝 즈음에서 걸어 들어오고, 둘째 무리부터는 하나가 등 뒤(왼쪽)에서.
 func _next_wave() -> void:
 	var kinds: Array = waves.pop_front()
 	wave_no += 1
 	for i: int in kinds.size():
 		var behind: bool = wave_no >= 2 and i == kinds.size() - 1
-		var x0: float = (EDGE + 40.0 + i * 24.0) if behind else (ARENA_W - 150.0 - i * 70.0)
+		var x0: float = maxf(EDGE + 20.0, me.x - 260.0) if behind else minf(ARENA_W - 90.0 - i * 20.0, me.x + 280.0 + i * 55.0)
 		var m: Mob = Mob.new(mobs.size(), String(kinds[i]), x0, 0.0)
 		m.face = 1 if behind else -1
 		mobs.append(m)

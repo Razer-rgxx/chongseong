@@ -65,6 +65,7 @@ func _init() -> void:
 		test_slash_combo,
 		test_growth,
 		test_soldiers,
+		test_codex,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -657,6 +658,10 @@ func test_soldiers() -> void:
 		m.set_state("dead")
 	evs = run(fb, 1)
 	check(fb.foe_awake and not evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "boss").is_empty(), "무리가 끝나면 보스가 깨어남")
+	# 그림: 활 당기기·쏘기 칸, 뒷손 자리
+	var meta: Dictionary = FighterView.meta()
+	check((meta["anims"] as Dictionary).has("aim") and (meta["anims"] as Dictionary).has("shoot"), "궁수 그림 칸")
+	check((meta["frames"][0] as Dictionary).has("hand_b"), "뒷손 자리")
 	# 같은 시드 → 같은 판
 	var l1: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 21, DATE, null, null, 4)
 	var l2: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 21, DATE, null, null, 4)
@@ -665,6 +670,64 @@ func test_soldiers() -> void:
 		l1.step(inp)
 		l2.step(inp)
 	check(l1.log_text() == l2.log_text(), "졸개 무리도 같은 시드면 같은 판")
+
+
+func test_codex() -> void:
+	var es: Array[Dictionary] = Codex.entries()
+	check(es.size() == 3 + EnemySwords.FILES.size(), "도감: 졸개 3 + 보스 %d" % EnemySwords.FILES.size())
+	for e: Dictionary in es:
+		check(ResourceLoader.exists(String(e["sprite"])) and String(e["name"]) != "", "도감 그림·이름 %s" % e["id"])
+	# 판 기록 세기: 콤보·화살·졸개·마무리
+	var st: SaveState = SaveState.new()
+	var b: Battle = soldier_duel("archer", 300.0)
+	b.won = true
+	b.foe_awake = true
+	b.mobs[0].hp = 0
+	b.history.assign([
+		{"t": 10, "who": "mob", "id": 0, "kind": "hurt", "by": "slash", "dmg": 1},
+		{"t": 30, "who": "mob", "id": 0, "kind": "mob_dead", "coins": 3},
+		{"t": 40, "who": "me", "kind": "arrow_cut", "arrow": 1},
+		{"t": 50, "who": "foe", "kind": "hurt", "by": "slash", "style": "down", "dmg": 1},
+		{"t": 70, "who": "foe", "kind": "hurt", "by": "slash", "style": "side", "dmg": 1},
+		{"t": 90, "who": "foe", "kind": "hurt", "by": "slash", "style": "thrust", "dmg": 2},
+		{"t": 110, "who": "foe", "kind": "hurt", "by": "slash", "style": "spin", "dmg": 2},
+		{"t": 200, "who": "foe", "kind": "hurt", "by": "slash", "style": "spin", "dmg": 2},
+	])
+	var bs: Dictionary = Codex.battle_stats(b)
+	check(int(bs["max_combo"]) == 5 and int(bs["arrows_cut"]) == 1 and int(bs["kills"].get("archer", 0)) == 1, "판 기록 %s" % str(bs))
+	check(String(bs["finisher"]) == "spin" and not bool(bs["hurt"]) and int(bs["skills"]) == 0, "마무리·안 맞음·기술 없음")
+	var coins0: int = st.coins
+	var got: Array[Dictionary] = Codex.record(st, b, 1)
+	var ids: Array = got.map(func(a: Dictionary) -> String: return a["id"])
+	for want: String in ["first_win", "combo5", "spin_finish", "no_skill", "flawless"]:
+		check(ids.has(want), "업적 이룸: " + want)
+	check(not ids.has("combo10") and not ids.has("floor5"), "못 이룬 업적은 없음")
+	var reward: int = 0
+	for a: Dictionary in got:
+		reward += int((a["reward"] as Dictionary).get("coins", 0))
+	check(st.coins == coins0 + reward and reward > 0, "업적 보상 동전")
+	check(Codex.seen(st, "soldier_archer") and Codex.beaten(st, "soldier_archer") == 1, "도감: 궁수 쓰러뜨림")
+	check(Codex.beaten(st, Codex.boss_id(1)) == 1, "도감: 1층 보스")
+	check(not Codex.seen(st, "soldier_spear"), "안 만난 적은 비어 있음")
+	check(Codex.record(st, b, 1).is_empty(), "같은 업적은 한 번만")
+	# 단련 끝·도감 완성
+	var full: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}])
+	for t: Dictionary in Growth.TRACKS:
+		full.growth[t["id"]] = int(t["max"])
+	st.sword = full
+	for e: Dictionary in es:
+		st.codex["beat"][e["id"]] = 1
+	ids = Codex.check(st).map(func(a: Dictionary) -> String: return a["id"])
+	check(ids.has("growth_max") and ids.has("codex_all"), "다 벼린 검·도감 완성 %s" % str(ids))
+	# 저장 왕복
+	var st2: SaveState = SaveState.from_dict(st.to_dict())
+	check(st2.achieved == st.achieved and st2.records == st.records and Codex.beaten(st2, "soldier_archer") == 1, "도감·업적 저장 왕복")
+	var bad: Dictionary = st.to_dict()
+	bad["codex"] = {"seen": [1], "beat": {"x": "y", "soldier_twin": 2}}
+	bad["achieved"] = {"nope": 1, "combo5": 3}
+	bad["records"] = "x"
+	var st3: SaveState = SaveState.from_dict(bad)
+	check(Codex.beaten(st3, "soldier_twin") == 2 and not st3.codex["beat"].has("x") and st3.achieved.keys() == ["combo5"] and st3.records.is_empty(), "이상한 도감 저장은 버림")
 
 
 ## 화살 한 대가 날아올 때 이렇게 하면: cut / hit / pass
@@ -739,7 +802,7 @@ func test_enemy_swords() -> void:
 	var m: Dictionary = FighterView.meta()
 	var cols: int = int(m.get("cols", 1))
 	var cell: int = int(m["cell"])
-	for sp: String in sprites.keys() + ["res://assets/swordsman/player.png"]:
+	for sp: String in sprites.keys() + ["res://assets/swordsman/player.png", "res://assets/swordsman/soldier_spear.png", "res://assets/swordsman/soldier_twin.png", "res://assets/swordsman/soldier_archer.png"]:
 		var tex: Texture2D = load(sp)
 		var last: int = (m["frames"] as Array).size() - 1
 		check(tex.get_width() <= 4096 and tex.get_height() <= 4096, "그림판 4096칸 안 %s (%dx%d)" % [sp, tex.get_width(), tex.get_height()])

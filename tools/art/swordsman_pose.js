@@ -42,7 +42,8 @@ export function solve(/** @type {Pose} */ p) {
     ground = Math.max(ground, J[k].y + pad);
   }
   const bob = (p.bob ?? 0) - (p.air ?? 0);   // 공중 자세는 발이 땅에서 air만큼 뜬다
-  for (const k of Object.keys(J)) J[k] = { x: J[k].x + FOOT.x, y: J[k].y - ground + FOOT.y + bob };
+  const dx = p.dx ?? 0;                        // 내디딤: 몸 전체를 칸 안에서 앞으로
+  for (const k of Object.keys(J)) J[k] = { x: J[k].x + FOOT.x + dx, y: J[k].y - ground + FOOT.y + bob };
   return { J, sword };
 }
 
@@ -105,28 +106,29 @@ export const SPEC = (() => {
     A.roll.poses.push({ torso: 70, head: 25, tF: 100, sF: -40, tB: 85, sB: -55, uF: 70, fF: 130, uB: 50, fB: 110, sword: 100, rot: smooth(u) * 360 * (11 / 12) + 15, sway: 2 });
   }
   // 베기 20틱: 끌어올림(예비) → 앞으로(6틱, 맞기 시작) → 아래로 → 따라 흐름 → 제자리
-  const k0 = { torso: -12, head: 6, tF: 22, sF: 8, tB: -26, sB: -14, uF: 165, fF: 200, uB: -30, fB: -10, sword: -35, sway: 1.5 };
-  const k1 = { torso: 16, tF: 30, sF: 8, tB: -30, sB: -18, uF: 95, fF: 92, uB: -40, fB: -20, sword: 90, sway: -1 };
-  const k2 = { torso: 28, head: -6, tF: 40, sF: 12, tB: -38, sB: -30, uF: 55, fF: 35, uB: -45, fB: -25, sword: 150, sway: -3 };
-  const k3 = { torso: 12, tF: 20, sF: 5, tB: -20, sB: -10, uF: 25, fF: 70, uB: -15, fB: 5, sword: 75, sway: -1.5 };
-  A.slash = { step: 2, loop: false, strike: 3, poses: track([[0, mix({ ...idle, sway: 0 }, k0, 0.55)], [4, k0, outQuad], [6, k1, (t) => t], [9, k2, (t) => t], [14, k3, outQuad], [20, { ...idle, sway: 0 }]], 2, 10) };
+  // 크게: 몸을 뒤로 젖혀 칼을 등 뒤까지 끌어올리고 → 앞발을 깊게 내디디며 몸째 내려치고 → 칼이 땅 가까이까지 따라 흐른 채 잠깐 버틴다.
+  const k0 = { torso: -18, head: 8, tF: 16, sF: 4, tB: -30, sB: -16, uF: 172, fF: 212, uB: -45, fB: -25, sword: -55, sway: 3, bob: 0.5, dx: -2 };
+  const k1 = { torso: 20, tF: 46, sF: 14, tB: -42, sB: -26, uF: 98, fF: 92, uB: -60, fB: -35, sword: 92, sway: -2.5, bob: 2.5, dx: -1.7 };
+  const k2 = { torso: 38, head: -8, tF: 56, sF: 20, tB: -48, sB: -38, uF: 48, fF: 28, uB: -70, fB: -45, sword: 168, sway: -4.5, bob: 4, dx: 4 };
+  const k3 = { ...k2, torso: 32, head: -4, uF: 42, fF: 24, sword: 174, sway: -3.5, bob: 3.5 };
+  A.slash = { step: 2, loop: false, strike: 3, poses: track([[0, mix({ ...idle, sway: 0 }, k0, 0.6)], [4, k0, outQuad], [6, k1, (t) => t], [9, k2, (t) => t], [13, k3], [20, { ...idle, sway: 0 }, smooth]], 2, 10) };
   // 가로베기 18틱(콤보 2타): 칼을 몸 뒤로 눕혔다가(칼이 안쪽을 보아 짧게 보임) 앞으로 크게 휘둘러 펼친 뒤 몸 앞을 감싸며 돈다.
   // slen = 칼이 보이는 길이(1 = 다 보임). 옆에서 본 가로 휘두름을 칼 길이로 낸다.
-  const g0 = { torso: -10, head: 4, tF: 26, sF: 6, tB: -28, sB: -14, uF: -35, fF: 20, uB: 30, fB: 60, sword: 100, slen: 0.3, sway: 1.5 };
-  const g1 = { torso: 8, tF: 30, sF: 8, tB: -30, sB: -16, uF: 55, fF: 75, uB: -20, fB: 10, sword: 96, slen: 0.75, sway: 0 };
-  const g2 = { torso: 20, head: -4, tF: 36, sF: 10, tB: -34, sB: -22, uF: 92, fF: 92, uB: -40, fB: -20, sword: 92, slen: 1, sway: -2.5 };
-  const g3 = { torso: 16, tF: 30, sF: 8, tB: -30, sB: -18, uF: 70, fF: 115, uB: -35, fB: -10, sword: 78, slen: 0.5, sway: -2 };
+  const g0 = { torso: -16, head: 6, tF: 28, sF: 6, tB: -30, sB: -14, uF: -50, fF: 10, uB: 35, fB: 70, sword: 104, slen: 0.25, sway: 2.5, bob: 1.5, dx: -2 };
+  const g1 = { torso: 10, tF: 38, sF: 10, tB: -36, sB: -18, uF: 55, fF: 75, uB: -30, fB: 0, sword: 96, slen: 0.75, sway: 0, bob: 2, dx: 1 };
+  const g2 = { torso: 26, head: -6, tF: 46, sF: 14, tB: -42, sB: -28, uF: 94, fF: 94, uB: -60, fB: -35, sword: 92, slen: 1, sway: -3.5, bob: 2.5, dx: 4 };
+  const g3 = { torso: 22, tF: 40, sF: 12, tB: -38, sB: -24, uF: 60, fF: 125, uB: -50, fB: -25, sword: 76, slen: 0.4, sway: -3, bob: 2, dx: 4 };
   A.slash_side = { step: 2, loop: false, strike: 4, poses: track([[0, mix(idle, g0, 0.6)], [3, g0, outQuad], [6, g1, (t) => t], [8, g2, (t) => t], [12, g3, outQuad], [18, { ...idle, sway: 0 }]], 2, 9) };
   // 찌르기 26틱(콤보 끝): 칼을 허리로 당겨 몸을 낮췄다가 크게 내디디며 곧게 찌르고, 잠깐 버틴 뒤 돌아온다.
-  const p0 = { torso: -6, head: 4, tF: 24, sF: 6, tB: -32, sB: -12, uF: 8, fF: 95, uB: -10, fB: 20, sword: 90, sway: 1.5, bob: 1.5 };
-  const p1 = { torso: 34, head: -10, tF: 62, sF: 24, tB: -44, sB: -26, uF: 86, fF: 90, uB: -60, fB: -40, sword: 90, sway: -3.5 };
-  const p2 = { ...p1, torso: 30, uF: 84, fF: 88, sword: 92, sway: -2.5 };
+  const p0 = { torso: -10, head: 6, tF: 22, sF: 4, tB: -34, sB: -12, uF: -10, fF: 92, uB: 20, fB: 60, sword: 90, sway: 2.5, bob: 3, dx: -4 };
+  const p1 = { torso: 40, head: -12, tF: 70, sF: 28, tB: -52, sB: -30, uF: 88, fF: 90, uB: -80, fB: -60, sword: 90, sway: -4.5, bob: 2, dx: 6 };
+  const p2 = { ...p1, torso: 36, uF: 86, fF: 88, sword: 92, sway: -3.5 };
   A.slash_thrust = { step: 2, loop: false, strike: 4, poses: track([[0, mix(idle, p0, 0.5)], [5, p0, outQuad], [8, p1, (t) => 1 - (1 - t) ** 3], [13, p2], [20, mix(p2, idle, 0.6), outQuad], [26, { ...idle, sway: 0 }]], 2, 13) };
   // 공중 베기 16틱: 다리를 접고 머리 위에서 앞아래로 크게 돌려 벤다.
-  const a0 = { torso: -12, head: 6, tF: 70, sF: -30, tB: 40, sB: -55, uF: 168, fF: 195, uB: -20, fB: 10, sword: -40, air: 6, sway: 2 };
-  const a1 = { torso: 12, tF: 75, sF: -35, tB: 45, sB: -60, uF: 110, fF: 100, uB: -40, fB: -10, sword: 70, air: 6, sway: 0 };
-  const a2 = { torso: 26, head: -6, tF: 70, sF: -30, tB: 40, sB: -55, uF: 45, fF: 25, uB: -50, fB: -25, sword: 150, air: 6, sway: -2.5 };
-  const a3 = { torso: 18, tF: 55, sF: -20, tB: 30, sB: -45, uF: 20, fF: 15, uB: -35, fB: -10, sword: 172, air: 5, sway: -1.5 };
+  const a0 = { torso: -20, head: 8, tF: 70, sF: -30, tB: 40, sB: -55, uF: 172, fF: 210, uB: -40, fB: -10, sword: -55, air: 7, sway: 3 };
+  const a1 = { torso: 14, tF: 85, sF: -45, tB: 55, sB: -70, uF: 110, fF: 100, uB: -55, fB: -25, sword: 72, air: 7, sway: 0, rot: 12 };
+  const a2 = { torso: 34, head: -8, tF: 85, sF: -45, tB: 55, sB: -70, uF: 40, fF: 20, uB: -65, fB: -40, sword: 158, air: 7, sway: -3.5, rot: 22 };
+  const a3 = { torso: 24, tF: 60, sF: -25, tB: 35, sB: -50, uF: 22, fF: 15, uB: -45, fB: -20, sword: 176, air: 5, sway: -2, rot: 8 };
   A.slash_air = { step: 2, loop: false, strike: 3, poses: track([[0, mix(up, a0, 0.6)], [3, a0, outQuad], [6, a1, (t) => t], [9, a2, (t) => t], [12, a3, outQuad], [16, mix(a3, down, 0.6)]], 2, 8) };
   // 회전 베기 24틱(단련으로 여는 4타): 칼을 등 뒤로 젖혔다가 몸을 돌려 앞을 가로로 베고, 그대로 한 바퀴 돌아 등 뒤까지 벤다.
   // 칼이 화면 쪽을 지날 때는 짧게(slen) 보인다. 각도는 360을 넘겨 계속 앞으로 돈다.
@@ -136,6 +138,13 @@ export const SPEC = (() => {
   const r3 = { torso: 4, tF: 32, sF: 8, tB: -32, sB: -18, uF: 20, fF: 50, uB: -10, fB: 20, sword: 540, slen: 0.25, sway: -1, bob: 1.5 };
   const r4 = { torso: -10, head: 6, tF: 28, sF: 8, tB: -30, sB: -16, uF: -75, fF: -55, uB: 30, fB: 55, sword: 630, slen: 1, sway: 2.5, bob: 1.5 };
   A.slash_spin = { step: 2, loop: false, strike: 3, poses: track([[0, mix(p2, r0, 0.5)], [4, r0, outQuad], [8, r1, (t) => t], [11, r2, (t) => t], [14, r3, (t) => t], [18, r4, outQuad], [24, { ...idle, sway: 0, sword: 775 }]], 2, 12) };
+  // 활 당기기(졸개 궁수, 4칸): 앞팔을 곧게 뻗고 뒷손으로 시위를 턱까지 끈다. sword = 활 각도(0 = 위로 선 활).
+  const b0 = { torso: 2, tF: 22, sF: 6, tB: -24, sB: -10, uF: 80, fF: 86, uB: 55, fB: 82, sword: 6, sway: 0.5 };
+  const b1 = { torso: -4, head: 3, tF: 24, sF: 6, tB: -26, sB: -12, uF: 88, fF: 90, uB: -95, fB: 78, sword: 0, sway: 1 };
+  A.aim = { step: 11, loop: false, poses: [b0, mix(b0, b1, 0.45), mix(b0, b1, 0.85), { ...b1, bob: 0.6 }] };
+  // 쏨(4칸): 시위를 놓고 뒷손이 뒤로 튄다
+  const b2 = { ...b1, torso: 4, uB: -125, fB: -95, sway: -1.5 };
+  A.shoot = { step: 4, loop: false, poses: [b2, mix(b2, b1, 0.3), mix(b2, idle, 0.5), mix(b2, idle, 0.85)] };
   // 기술 준비: 칼을 머리 위로 들고 떨림(4칸)
   const w0 = { torso: -6, head: 4, tF: 16, sF: 4, tB: -18, sB: -8, uF: 172, fF: 178, uB: 150, fB: 175, sword: 0, sway: 1 };
   A.windup = { step: 5, loop: true, poses: [w0, { ...w0, torso: -7, uF: 174, fF: 179, sword: 2, bob: 0.6, sway: 1.6 }, { ...w0, torso: -7.5, uF: 175, sword: 3, bob: 1, sway: 1.2 }, { ...w0, torso: -6.5, uF: 173, sword: 1, bob: 0.4, sway: 0.7 }] };
@@ -160,7 +169,7 @@ export const SPEC = (() => {
 
 export const ANIMS = Object.fromEntries(Object.entries(SPEC).map(([k, v]) => [k, v.poses]));
 
-export const ORDER = ['idle', 'walk', 'jump', 'roll', 'slash', 'windup', 'cast', 'hurt', 'stun', 'dead', 'slash_side', 'slash_thrust', 'slash_air', 'slash_spin'];
+export const ORDER = ['idle', 'walk', 'jump', 'roll', 'slash', 'windup', 'cast', 'hurt', 'stun', 'dead', 'slash_side', 'slash_thrust', 'slash_air', 'slash_spin', 'aim', 'shoot'];
 
 /** 칸 순서대로 [{anim, i, pose}] */
 export function frames() {

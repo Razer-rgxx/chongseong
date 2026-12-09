@@ -31,7 +31,7 @@ const COINS: Dictionary = {"grunt": 3, "wisp": 2, "spear": 3, "twin": 3, "archer
 ## 졸개 무리. reach 닿는 거리 · windup 예고 · strike 휘두름 전체 · hits 맞는 구간들 [[from, to], ...]
 ## keep 궁수가 두려는 거리 [가깝게, 멀게].
 const SOLDIERS: Dictionary = {
-	"spear": {"name": "창병", "hp": 4, "speed": 1.0, "reach": 66.0, "windup": 32, "strike": 18, "hits": [[4, 10]], "dmg": 2, "knock": 4.5, "rest": 55, "sight": 520.0},
+	"spear": {"name": "창병", "hp": 4, "speed": 1.0, "reach": 96.0, "windup": 32, "strike": 18, "hits": [[4, 10]], "dmg": 2, "knock": 4.5, "rest": 55, "sight": 520.0},
 	"twin": {"name": "쌍검", "hp": 3, "speed": 1.7, "reach": 32.0, "windup": 14, "strike": 24, "hits": [[3, 7], [13, 17]], "dmg": 1, "knock": 2.0, "rest": 40, "sight": 520.0},
 	"archer": {"name": "궁수", "hp": 3, "speed": 1.2, "reach": 0.0, "windup": 44, "strike": 16, "hits": [], "dmg": 2, "knock": 3.0, "rest": 64, "sight": 700.0, "keep": [170.0, 300.0]},
 }

@@ -18,6 +18,12 @@ var _glow: float = 0.0
 ## 눌림·늘어남(착지하면 눌렸다 펴지고, 뛰어오르면 늘어난다)
 var _squash: float = 0.0
 var _was_grounded: bool = true
+## 잔상: 베기·구르기 중 몇 화면마다 몸 그림을 찍어 두고 흐리게 남긴다 [{rect, pos, face, life}]
+var _ghosts: Array[Dictionary] = []
+var _ghost_tick: int = 0
+## 발 먼지 [{p, v, life, r}]
+var _dust: Array[Dictionary] = []
+var _last_state_t: int = -1
 
 
 static func meta() -> Dictionary:
@@ -108,7 +114,10 @@ func refresh(delta: float) -> void:
 		_squash = 1.0
 	elif not fighter.grounded and _was_grounded and fighter.vy < 0.0:
 		_squash = -0.8
+	if fighter.grounded and not _was_grounded:
+		_puff(4, 0.8)
 	_was_grounded = fighter.grounded
+	_trail_fx(delta)
 	_squash = move_toward(_squash, 0.0, delta * 7.0)
 	var sq: float = _squash * 0.1
 	_rig.scale = Vector2(fighter.face * (1.0 + sq), 1.0 - sq)
@@ -136,6 +145,37 @@ func refresh(delta: float) -> void:
 	var blink: bool = fighter.iframe_t > 0 and fighter.state != "roll" and (Engine.get_process_frames() / 4) % 2 == 0
 	_rig.modulate = Color(1 + _flash * 3, 1 + _flash * 3, 1 + _flash * 3, 0.55 if blink else 1.0)
 	queue_redraw()
+
+
+## 잔상·먼지 갱신(베기 중 몸 그림을 찍어 둔다, 내디딜 때 먼지).
+func _trail_fx(delta: float) -> void:
+	var swinging: bool = fighter.state == "slash" or fighter.state == "roll"
+	_ghost_tick += 1
+	if swinging and _ghost_tick % 3 == 0 and _body != null:
+		_ghosts.append({"rect": _body.region_rect, "pos": position, "face": fighter.face, "life": 1.0})
+		if _ghosts.size() > 6:
+			_ghosts.pop_front()
+	for g: Dictionary in _ghosts:
+		g["life"] = float(g["life"]) - delta * 4.5
+	_ghosts = _ghosts.filter(func(g: Dictionary) -> bool: return float(g["life"]) > 0.0)
+	# 베기 시작(내디딤)·찌르기·회전 베기에서 발밑 먼지
+	if fighter.state == "slash" and fighter.on_ground():
+		var sp: Dictionary = fighter.slash_spec()
+		if fighter.state_t != _last_state_t and fighter.state_t == int(sp["from"]):
+			_puff(3 if float(sp["lunge"]) < 1.0 else 6, 1.0)
+	_last_state_t = fighter.state_t
+	for d: Dictionary in _dust:
+		d["p"] = Vector2(d["p"]) + Vector2(d["v"]) * delta * 60.0
+		d["v"] = Vector2(d["v"]) * 0.9 + Vector2(0, -0.02)
+		d["life"] = float(d["life"]) - delta * 2.2
+	_dust = _dust.filter(func(d: Dictionary) -> bool: return float(d["life"]) > 0.0)
+
+
+func _puff(n: int, power: float) -> void:
+	for i: int in n:
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		var k: float = float(i / 2 + 1)
+		_dust.append({"p": Vector2(side * (3.0 + k * 2.0), -1.0), "v": Vector2(side * (0.6 + k * 0.35) * power, -0.25 * k), "life": 1.0, "r": 2.0 + k * 0.6})
 
 
 ## 긴 칼이 땅을 뚫고 내려가지 않게: 날 끝이 땅 위에 오도록 칼을 앞으로 든 각도(도).
@@ -178,9 +218,36 @@ func _slash_tip(tk: float, anim_name: String = "slash") -> Vector2:
 	return p
 
 
+## 베기 tk틱 때 손 자리(검기 안쪽 끝).
+func _slash_hand(tk: float, anim_name: String) -> Vector2:
+	var m: Dictionary = meta()
+	var foot: Vector2 = Vector2(float(m["foot"][0]), float(m["foot"][1]))
+	var info: Dictionary = m["anims"].get(anim_name, m["anims"]["slash"])
+	var n: int = int(info["count"])
+	var pos: float = clampf(tk / maxf(1.0, float(info.get("step", 2))), 0.0, n - 1.0)
+	var i0: int = int(pos)
+	var a: Dictionary = m["frames"][int(info["start"]) + i0]
+	var b: Dictionary = m["frames"][int(info["start"]) + mini(i0 + 1, n - 1)]
+	return Vector2(float(a["hand"][0]), float(a["hand"][1])).lerp(Vector2(float(b["hand"][0]), float(b["hand"][1])), pos - i0) - foot
+
+
 func _draw() -> void:
 	if fighter == null:
 		return
+	# 잔상: 칼 빛 색으로 물든 흐린 몸
+	if not _ghosts.is_empty() and _body != null and _body.texture != null:
+		var gc: Color = SwordPainter.glow_color(fighter.sword.design)
+		var foot0: Array = meta().get("foot", [44, 88])
+		for g: Dictionary in _ghosts:
+			var off: Vector2 = Vector2(g["pos"]) - position
+			draw_set_transform(off, 0.0, Vector2(float(g["face"]), 1.0))
+			var r: Rect2 = g["rect"]
+			draw_texture_rect_region(_body.texture, Rect2(-Vector2(float(foot0[0]), float(foot0[1])), r.size), r, Color(gc.r, gc.g, gc.b, 0.32 * float(g["life"])))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# 발 먼지
+	for d: Dictionary in _dust:
+		var dp: Vector2 = Vector2(d["p"])
+		draw_circle(Vector2(dp.x * fighter.face, dp.y).round(), float(d["r"]) * (1.2 - float(d["life"]) * 0.4), Color(0.75, 0.7, 0.62, 0.45 * float(d["life"])))
 	# 베기 궤적: 칼끝이 실제로 지나간 길(몸 그림의 베기 칸 사이를 이어서)을 빛 색으로
 	if fighter.state == "slash":
 		var sp: Dictionary = fighter.slash_spec()
@@ -193,15 +260,29 @@ func _draw() -> void:
 		if t >= hit_from and t <= hit_to + 4.0 and head - tail > 0.3:
 			var an: String = String(fighter.anim()[0])
 			var col: Color = SwordPainter.glow_color(fighter.sword.design)
-			var pts: PackedVector2Array = []
-			for i: int in 21:
-				var p: Vector2 = _slash_tip(lerpf(tail, head, i / 20.0), an)
-				pts.append(Vector2(p.x * fighter.face, p.y))
+			# 검기: 칼끝 길(바깥)과 칼 중간 길(안쪽) 사이를 채운 초승달. 꼬리는 투명, 머리는 밝게.
+			var outer: PackedVector2Array = []
+			var inner: PackedVector2Array = []
+			var cols: PackedColorArray = []
 			var fade: float = 1.0 - clampf((t - hit_to) / 4.0, 0.0, 1.0)
+			var thrust: bool = fighter.slash_kind == "thrust"
+			for i: int in 21:
+				var u: float = i / 20.0
+				var tk: float = lerpf(tail, head, u)
+				var p: Vector2 = _slash_tip(tk, an)
+				var hd: Vector2 = _slash_hand(tk, an)
+				var q: Vector2 = hd.lerp(p, 0.82 if thrust else 0.42)
+				outer.append(Vector2(p.x * fighter.face, p.y))
+				inner.append(Vector2(q.x * fighter.face, q.y + (2.0 if thrust else 0.0)))
+				cols.append(Color(col.r, col.g, col.b, 0.75 * fade * u * u))
+			var clear: Color = Color(col.r, col.g, col.b, 0.0)
+			for i: int in 20:
+				draw_primitive(PackedVector2Array([outer[i], outer[i + 1], inner[i + 1], inner[i]]),
+					PackedColorArray([cols[i], cols[i + 1], clear, clear]), PackedVector2Array())
 			var wide: float = 7.0 if fighter.slash_kind in ["thrust", "spin"] else 5.0
 			col.a = 0.85 * fade
-			draw_polyline(pts, col, wide)
-			draw_polyline(pts, Color(1, 1, 1, 0.65 * fade), 2.0)
+			draw_polyline(outer, col, wide * 0.6)
+			draw_polyline(outer, Color(1, 1, 1, 0.75 * fade), 2.0)
 	# 막기: 둘레에 얇은 빛 고리
 	if fighter.shield_t > 0:
 		var c: Color = Color(0.6, 0.85, 1.0, 0.35 + 0.15 * sin(Engine.get_process_frames() * 0.2))
