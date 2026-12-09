@@ -3,6 +3,10 @@ extends RefCounted
 ## 길에 있는 졸개(검객이 아니다: 검도 기술도 대가도 없다). 두 가지:
 ##   grunt 검 그림자 졸개: 땅·발판 위를 걷다가 가까우면 칼을 치켜들고(예고) 벤다.
 ##   wisp  떠도는 검: 공중에 떠 있다가 가까우면 빛을 모으고(예고) 내게 날아와 찌른다.
+## 결투장의 졸개 무리(보스 검객 앞에 몰려온다, SOLDIERS):
+##   spear  창병: 긴 창으로 멀리서 한 번 크게 찌른다(예고가 길다).
+##   twin   쌍검: 빠르게 붙어서 두 번 연달아 벤다.
+##   archer 궁수: 거리를 두고 활을 당겼다가(예고) 화살을 쏜다(Battle이 화살을 날린다: fire).
 ## 움직임은 Battle이 고정 틱으로 부르고, 랜덤은 Battle의 rng만 쓴다.
 
 const GRUNT_HP: int = 3
@@ -23,7 +27,15 @@ const WISP_DASH_SPEED: float = 5.0
 const WISP_REST: int = 60
 const DMG: int = 2
 const HURT_TICKS: int = 12
-const COINS: Dictionary = {"grunt": 3, "wisp": 2}
+const COINS: Dictionary = {"grunt": 3, "wisp": 2, "spear": 3, "twin": 3, "archer": 3}
+## 졸개 무리. reach 닿는 거리 · windup 예고 · strike 휘두름 전체 · hits 맞는 구간들 [[from, to], ...]
+## keep 궁수가 두려는 거리 [가깝게, 멀게].
+const SOLDIERS: Dictionary = {
+	"spear": {"name": "창병", "hp": 4, "speed": 1.0, "reach": 66.0, "windup": 32, "strike": 18, "hits": [[4, 10]], "dmg": 2, "knock": 4.5, "rest": 55, "sight": 520.0},
+	"twin": {"name": "쌍검", "hp": 3, "speed": 1.7, "reach": 32.0, "windup": 14, "strike": 24, "hits": [[3, 7], [13, 17]], "dmg": 1, "knock": 2.0, "rest": 40, "sight": 520.0},
+	"archer": {"name": "궁수", "hp": 3, "speed": 1.2, "reach": 0.0, "windup": 44, "strike": 16, "hits": [], "dmg": 2, "knock": 3.0, "rest": 64, "sight": 700.0, "keep": [170.0, 300.0]},
+}
+const ARROW_SPEED: float = 5.5
 
 var id: int = 0
 var kind: String = "grunt"
@@ -41,6 +53,11 @@ var iframe_t: int = 0
 var stun_t: int = 0
 var hit_done: bool = false
 var rest_t: int = 0
+## 궁수: 이번 틱에 화살을 놓았다(Battle이 읽고 끈다).
+var fire: bool = false
+## 결투장 벽(Battle이 넣는다): 궁수가 벽에 몰리면 물러서지 않고 쏜다.
+var wall_l: float = -INF
+var wall_r: float = INF
 
 
 func _init(p_id: int, p_kind: String, p_x: float, p_y: float) -> void:
@@ -50,6 +67,16 @@ func _init(p_id: int, p_kind: String, p_x: float, p_y: float) -> void:
 	y = p_y
 	home_y = p_y
 	hp = WISP_HP if kind == "wisp" else GRUNT_HP
+	if SOLDIERS.has(kind):
+		hp = int(SOLDIERS[kind]["hp"])
+
+
+func soldier() -> bool:
+	return SOLDIERS.has(kind)
+
+
+func spec() -> Dictionary:
+	return SOLDIERS.get(kind, {})
 
 
 func alive() -> bool:
@@ -73,6 +100,13 @@ func striking() -> bool:
 		return false
 	if kind == "grunt":
 		return state == "slash" and state_t >= GRUNT_HIT_FROM and state_t <= GRUNT_HIT_TO
+	if soldier():
+		if state != "slash":
+			return false
+		for w: Array in spec()["hits"]:
+			if state_t >= int(w[0]) and state_t <= int(w[1]):
+				return true
+		return false
 	return state == "dash"
 
 
@@ -105,8 +139,65 @@ func think(me: Fighter, layout: StageLayout, rng: RandomNumberGenerator) -> void
 	var dy: float = me.y - y
 	if kind == "grunt":
 		_grunt(dx, dy, me, layout, rng)
+	elif soldier():
+		_soldier(dx, dy, me, rng)
 	else:
 		_wisp(dx, dy, me)
+
+
+## 졸개 무리: 다가가서(궁수는 거리를 두고) 예고 → 휘두름(궁수는 쏨) → 쉼.
+func _soldier(dx: float, dy: float, me: Fighter, rng: RandomNumberGenerator) -> void:
+	var sp: Dictionary = spec()
+	match state:
+		"windup":
+			if state_t >= int(sp["windup"]):
+				set_state("slash")
+				hit_done = false
+				if kind == "archer":
+					fire = true
+			return
+		"slash":
+			# 쌍검: 두 번째 맞는 구간 앞에서 다시 맞을 수 있게
+			var hits: Array = sp["hits"]
+			if hits.size() > 1 and state_t == int(hits[1][0]):
+				hit_done = false
+			if state_t >= int(sp["strike"]):
+				set_state("rest")
+				rest_t = int(sp["rest"]) + rng.randi_range(0, 24)
+			return
+		"rest":
+			if state_t >= rest_t:
+				set_state("idle")
+			return
+	if not me.alive() or absf(dx) > float(sp["sight"]):
+		if state != "idle":
+			set_state("idle")
+		return
+	face = 1 if dx >= 0.0 else -1
+	var dist: float = absf(dx)
+	var move: float = 0.0
+	if kind == "archer":
+		var keep: Array = sp["keep"]
+		var back_x: float = x - face * 20.0
+		if dist < float(keep[0]) and back_x > wall_l and back_x < wall_r:
+			move = -face
+		elif dist > float(keep[1]):
+			move = face
+		elif absf(dy) < 60.0 or dist < float(keep[0]):
+			set_state("windup")
+			return
+	else:
+		if dist <= float(sp["reach"]) and absf(dy) < 40.0:
+			set_state("windup")
+			return
+		move = face
+	x += move * float(sp["speed"])
+	if move != 0.0:
+		if state != "walk":
+			set_state("walk")
+		# 궁수가 물러설 때도 나를 본다
+	elif state != "idle":
+		set_state("idle")
 
 
 func _grunt(dx: float, dy: float, me: Fighter, layout: StageLayout, rng: RandomNumberGenerator) -> void:

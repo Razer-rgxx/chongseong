@@ -6,6 +6,8 @@ extends RefCounted
 
 ## 길·졸개(StageLayout·Mob·StageTerrain·MobView): 지우지 않고 꺼 둠. true면 예전처럼 길을 지나 문 너머에서 결투.
 const STAGE_ON: bool = false
+## 졸개 무리: 층마다 보스 검객 앞에 창병·쌍검·궁수 무리가 먼저 몰려온다.
+const WAVES_ON: bool = true
 const SHARDS_PER_TICKET: int = 3
 ## 한 판에 마실 수 있는 회복약 수.
 const POTIONS_PER_RUN: int = 3
@@ -39,4 +41,22 @@ static func finish(save: SaveState, won: bool, picked_coins: int) -> Dictionary:
 		save.floor_no += 1
 		save.best_floor = maxi(save.best_floor, save.floor_no - 1)
 	out["floor"] = save.floor_no
+	return out
+
+
+## 이 층의 졸개 무리: [[종류, ...], ...]. 1~2층은 한 무리, 그 위는 두 무리. 층이 오를수록 수가 는다(무리당 최대 4).
+## 궁수는 2층부터. 고르는 것은 판의 시드 rng(같은 시드면 같은 무리).
+static func waves(p_floor: int, rng: RandomNumberGenerator) -> Array:
+	var f: int = maxi(1, p_floor)
+	var pool: Array[String] = ["spear", "twin"]
+	if f >= 2:
+		pool.append("archer")
+	var n_waves: int = 1 if f <= 2 else 2
+	var per: int = clampi(1 + (f + 1) / 2, 2, 4)
+	var out: Array = []
+	for w: int in n_waves:
+		var kinds: Array[String] = []
+		for i: int in per:
+			kinds.append(pool[rng.randi_range(0, pool.size() - 1)])
+		out.append(kinds)
 	return out

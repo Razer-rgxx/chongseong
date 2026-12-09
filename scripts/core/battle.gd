@@ -30,6 +30,10 @@ const FALL_IFRAMES: int = 60
 ## 회복약 마시는 동안(맞으면 쏟는다).
 const DRINK_TICKS: int = 30
 const MOB_IFRAMES: int = 12
+## 졸개 무리(탑 결투장): 보스는 오른쪽 끝에서 기다리다가 무리가 다 쓰러지면 깨어난다.
+const BOSS_WAIT_X: float = 1190.0
+const ARROW_LIFE: int = 300
+const ARROW_KNOCK: float = 3.0
 ## 순간이동(teleport_behind): 적 등 뒤 이만큼 떨어진 곳, 옮긴 뒤 잠깐 맞지 않는다.
 const BLINK_GAP: float = 30.0
 const BLINK_IFRAMES: int = 10
@@ -59,6 +63,13 @@ var foe_awake: bool = true
 var gate_closed: bool = false
 var left_wall: float = EDGE
 var right_wall: float = ARENA_W - EDGE
+## 졸개 무리: 남은 무리들(무리 = 졸개 종류 목록). 지금 무리가 다 쓰러지면 다음 무리, 다 끝나면 보스.
+var waves: Array = []
+var wave_no: int = 0
+var wave_total: int = 0
+## 날아가는 화살 [{id, x, y, vx, dmg, t}]
+var arrows: Array[Dictionary] = []
+var _arrow_id: int = 0
 ## 기술 대본 실행기(물체·판 규칙도 여기에).
 var scripts: ScriptRunner = ScriptRunner.new()
 
@@ -75,6 +86,13 @@ func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p
 		me = Fighter.new("나", p_sword, START_ME, 1, MAX_HP + Growth.hp_bonus(p_sword))
 		foe = Fighter.new(foe_sword.name, foe_sword, START_FOE, -1, Tower.foe_hp(p_floor) if p_floor > 0 else MAX_HP)
 		ai.level = maxi(1, p_floor)
+		if p_floor > 0 and Tower.WAVES_ON:
+			waves = Tower.waves(p_floor, rng)
+			wave_total = waves.size()
+			if not waves.is_empty():
+				foe_awake = false
+				foe.x = BOSS_WAIT_X
+				_next_wave()
 	else:
 		me = Fighter.new("나", p_sword, StageLayout.START_X, 1, MAX_HP + Growth.hp_bonus(p_sword))
 		foe = Fighter.new(foe_sword.name, foe_sword, layout.boss_x, -1, Tower.foe_hp(layout.floor_no))
@@ -180,6 +198,7 @@ func step(input: Dictionary) -> Array[Dictionary]:
 			_physics(foe)
 		if k == 0:
 			_mobs_step()
+			_arrows_step()
 		_separate()
 		if sm:
 			_resolve(me, foe)
@@ -189,6 +208,7 @@ func step(input: Dictionary) -> Array[Dictionary]:
 	scripts.turn_tick(self)
 	_pickups()
 	_gate()
+	_waves_step()
 	_check_end()
 	history.append_array(_events)
 	return _events
@@ -587,7 +607,9 @@ func _apply_cost(f: Fighter, i: int, c: Dictionary) -> void:
 
 
 func _mob_body_y(m: Mob) -> float:
-	return m.y - 14.0 if m.kind == "grunt" else m.y
+	if m.kind == "grunt":
+		return m.y - 14.0
+	return m.y - 22.0 if m.soldier() else m.y
 
 
 func _mob_in_reach(a: Fighter, m: Mob, r: float, h: float, both: bool = false) -> bool:
@@ -624,11 +646,26 @@ func _mobs_step() -> void:
 		if not m.alive():
 			m.state_t += 1
 			continue
+		m.wall_l = left_wall
+		m.wall_r = right_wall
 		m.think(me, layout, rng)
+		if m.soldier():
+			m.x = clampf(m.x, left_wall, right_wall)
+		if m.fire:
+			m.fire = false
+			_shoot(m)
 		if not m.striking() or not me.alive():
 			continue
 		var touch: bool
-		if m.kind == "grunt":
+		var knock: float = 2.6
+		var dmg: int = Mob.DMG
+		if m.soldier():
+			var sp: Dictionary = m.spec()
+			var sdx: float = (me.x - m.x) * m.face
+			touch = sdx >= -Fighter.BODY_HALF and sdx <= float(sp["reach"]) + Fighter.BODY_HALF and absf(me.y - m.y) < 40.0
+			knock = float(sp["knock"])
+			dmg = int(sp["dmg"])
+		elif m.kind == "grunt":
 			var dx: float = (me.x - m.x) * m.face
 			touch = dx >= -Fighter.BODY_HALF and dx <= Mob.GRUNT_REACH + Fighter.BODY_HALF and absf(me.y - m.y) < 36.0
 		else:
@@ -641,7 +678,111 @@ func _mobs_step() -> void:
 		elif me.shield_t > 0:
 			_ev(me, "block", {"by": "mob"})
 		else:
-			_hurt_dir(m.face, me, Mob.DMG, "mob")
+			_hurt_dir(m.face, me, dmg, "mob", knock)
+
+
+	_spread_soldiers()
+
+
+## 졸개끼리 한 자리에 겹치지 않게 조금씩 민다.
+func _spread_soldiers() -> void:
+	for i: int in mobs.size():
+		var a: Mob = mobs[i]
+		if not a.alive() or not a.soldier():
+			continue
+		for j: int in range(i + 1, mobs.size()):
+			var b: Mob = mobs[j]
+			if not b.alive() or not b.soldier():
+				continue
+			var d: float = b.x - a.x
+			if absf(d) < 18.0:
+				var push: float = (18.0 - absf(d)) * 0.25 * (1.0 if d >= 0.0 else -1.0)
+				a.x = clampf(a.x - push, left_wall, right_wall)
+				b.x = clampf(b.x + push, left_wall, right_wall)
+
+
+## 궁수가 화살을 놓는다: 가슴 높이로 곧게 날아간다.
+func _shoot(m: Mob) -> void:
+	_arrow_id += 1
+	var a: Dictionary = {"id": _arrow_id, "x": m.x + m.face * 14.0, "y": m.y - 30.0, "vx": m.face * Mob.ARROW_SPEED, "dmg": int(m.spec()["dmg"]), "t": 0}
+	arrows.append(a)
+	_mev(m, "shoot", {"arrow": _arrow_id, "x": a["x"], "y": a["y"], "vx": a["vx"]})
+
+
+## 화살: 베면 부러지고(베기 맞는 구간에 칼이 닿으면), 막기면 막히고, 구르기 무적이면 지나가고, 뛰면 넘는다.
+func _arrows_step() -> void:
+	var keep: Array[Dictionary] = []
+	for a: Dictionary in arrows:
+		a["x"] = float(a["x"]) + float(a["vx"])
+		a["t"] = int(a["t"]) + 1
+		var gone: String = ""
+		if me.alive() and _cuts_arrow(a):
+			gone = "cut"
+			_ev(me, "arrow_cut", {"arrow": a["id"], "x": a["x"], "y": a["y"]})
+		elif me.alive() and absf(float(a["x"]) - me.x) <= Fighter.BODY_HALF + 3.0 and float(a["y"]) < me.y and float(a["y"]) > me.y - Fighter.BODY_H:
+			if me.invulnerable():
+				pass   # 구르며 피함: 몸을 지나간다
+			elif me.shield_t > 0:
+				gone = "block"
+				_ev(me, "block", {"by": "arrow", "arrow": a["id"]})
+			else:
+				gone = "hit"
+				_hurt_dir(1 if float(a["vx"]) > 0.0 else -1, me, int(a["dmg"]), "arrow", ARROW_KNOCK)
+				_events.back()["arrow"] = a["id"]
+		if gone == "" and (float(a["x"]) < left_wall - 60.0 or float(a["x"]) > right_wall + 60.0 or int(a["t"]) > ARROW_LIFE):
+			gone = "out"
+			_ev(me, "arrow_gone", {"arrow": a["id"]})
+		if gone == "":
+			keep.append(a)
+	arrows = keep
+
+
+func _cuts_arrow(a: Dictionary) -> bool:
+	if me.state != "slash":
+		return false
+	var sp: Dictionary = me.slash_spec()
+	if me.state_t < int(sp["from"]) - 1 or me.state_t > int(sp["to"]):
+		return false
+	var dx: float = (float(a["x"]) - me.x) * me.face
+	if bool(sp.get("both", false)):
+		dx = absf(dx)
+	return dx >= -Fighter.BODY_HALF and dx <= me.reach() + float(sp["reach"]) + 6.0 and absf(float(a["y"]) - (me.y - 30.0)) < float(sp["h"])
+
+
+## 다음 무리를 내보낸다: 보스 쪽(오른쪽)에서 걸어 들어오고, 둘째 무리부터는 하나가 등 뒤(왼쪽)에서.
+func _next_wave() -> void:
+	var kinds: Array = waves.pop_front()
+	wave_no += 1
+	for i: int in kinds.size():
+		var behind: bool = wave_no >= 2 and i == kinds.size() - 1
+		var x0: float = (EDGE + 40.0 + i * 24.0) if behind else (ARENA_W - 150.0 - i * 70.0)
+		var m: Mob = Mob.new(mobs.size(), String(kinds[i]), x0, 0.0)
+		m.face = 1 if behind else -1
+		mobs.append(m)
+	_ev(me, "wave", {"no": wave_no, "total": wave_total, "n": kinds.size()})
+
+
+## 무리가 다 쓰러지면 다음 무리, 없으면 보스가 깨어난다.
+func _waves_step() -> void:
+	if foe_awake or over or wave_total == 0:
+		return
+	for m: Mob in mobs:
+		if m.alive() and m.soldier():
+			return
+	if not waves.is_empty():
+		_next_wave()
+		return
+	foe_awake = true
+	_ev(foe, "boss", {"name": foe.sword.name})
+
+
+## 남은 졸개 수(화면용).
+func soldiers_left() -> int:
+	var n: int = 0
+	for m: Mob in mobs:
+		if m.alive() and m.soldier():
+			n += 1
+	return n
 
 
 func _pickups() -> void:
@@ -684,4 +825,4 @@ func log_text() -> String:
 	var ms: Array = []
 	for m: Mob in mobs:
 		ms.append(m.to_dict())
-	return JSON.stringify({"ev": history, "me": me.to_dict(), "foe": foe.to_dict(), "mobs": ms, "coins": coins, "tick": tick})
+	return JSON.stringify({"ev": history, "me": me.to_dict(), "foe": foe.to_dict(), "mobs": ms, "coins": coins, "tick": tick, "arrows": arrows})

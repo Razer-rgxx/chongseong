@@ -64,6 +64,7 @@ func _init() -> void:
 		test_vault,
 		test_slash_combo,
 		test_growth,
+		test_soldiers,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -588,6 +589,109 @@ func test_growth() -> void:
 	check(vs2.equip(0) and Growth.level(vs2.sword, "reach") == 2, "보관함에 넣었다 다시 들어도 단련 그대로")
 
 
+## 졸개 하나만 세운 결투장(보스는 자고 있다).
+func soldier_duel(kind: String, dist: float) -> Battle:
+	var b: Battle = duel(make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]), SaveState.new(), 3, 0.0)
+	b.foe_awake = false
+	b.foe.x = Battle.BOSS_WAIT_X
+	b.me.x = 400.0
+	var m: Mob = Mob.new(0, kind, b.me.x + dist, 0.0)
+	b.mobs.append(m)
+	return b
+
+
+func test_soldiers() -> void:
+	# 창병: 길게 예고하고 멀리서 2 피해
+	var b: Battle = soldier_duel("spear", 60.0)
+	var evs: Array[Dictionary] = run(b, 80)
+	var hurt: Array = evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "hurt" and e["who"] == "me")
+	check(hurt.size() >= 1 and int(hurt[0]["dmg"]) == 2 and int(hurt[0]["t"]) > Mob.SOLDIERS["spear"]["windup"], "창병: 예고 뒤 멀리서 2 피해")
+	# 예고 중에 베면 끊긴다
+	b = soldier_duel("spear", 40.0)
+	run(b, 10)
+	check(b.mobs[0].state == "windup", "창병 예고 중")
+	evs = run(b, 20, {"slash": true})
+	check(not evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "interrupt" and e["who"] == "mob").is_empty(), "예고 중 베면 끊김")
+	# 쌍검: 붙어서 두 번
+	b = soldier_duel("twin", 26.0)
+	evs = run(b, 50)
+	hurt = evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "hurt" and e["who"] == "me")
+	check(hurt.size() >= 1 and int(hurt[0]["dmg"]) == 1, "쌍검: 빠른 1 피해 %s" % str(hurt))
+	# 궁수: 거리를 두고 쏜다, 맞으면 2
+	b = soldier_duel("archer", 220.0)
+	evs = run(b, 140)
+	var shots: Array = evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "shoot")
+	hurt = evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "hurt" and e["who"] == "me" and e["by"] == "arrow")
+	check(shots.size() >= 1 and hurt.size() >= 1 and int(hurt[0]["dmg"]) == 2, "궁수: 화살 2 피해")
+	check(b.mobs[0].x - b.me.x > 150.0, "궁수는 거리를 둔다")
+	# 다가오면 물러선다
+	b = soldier_duel("archer", 80.0)
+	var x0: float = b.mobs[0].x
+	run(b, 20)
+	check(b.mobs[0].x > x0, "궁수: 가까우면 물러섬")
+	# 화살 베기 / 막기 / 구르기 / 뛰기
+	check(_arrow_case("slash") == "cut", "화살을 베면 부러짐")
+	check(_arrow_case("roll") == "pass", "구르면 화살이 지나감")
+	check(_arrow_case("jump") == "pass", "뛰면 화살을 넘음")
+	check(_arrow_case("none") == "hit", "가만있으면 맞음")
+	# 졸개를 쓰러뜨리면 동전
+	b = soldier_duel("twin", 30.0)
+	b.mobs[0].hp = 1
+	evs = run(b, 30, {"slash": true})
+	check(not b.mobs[0].alive() and b.coins == int(Mob.COINS["twin"]), "졸개를 베면 동전")
+	# 층: 무리 → 다음 무리(하나는 등 뒤) → 보스가 깨어남
+	var fb: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 11, DATE, null, null, 3)
+	check(fb.wave_total == 2 and fb.wave_no == 1 and not fb.foe_awake, "3층: 두 무리")
+	for m: Mob in fb.mobs:
+		m.hp = 0
+		m.set_state("dead")
+	evs = run(fb, 1)
+	check(fb.wave_no == 2 and not evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "wave").is_empty(), "다음 무리")
+	var behind: bool = false
+	for m: Mob in fb.mobs:
+		if m.alive() and m.x < fb.me.x:
+			behind = true
+	check(behind, "둘째 무리는 등 뒤에서도 온다")
+	for m: Mob in fb.mobs:
+		m.hp = 0
+		m.set_state("dead")
+	evs = run(fb, 1)
+	check(fb.foe_awake and not evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "boss").is_empty(), "무리가 끝나면 보스가 깨어남")
+	# 같은 시드 → 같은 판
+	var l1: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 21, DATE, null, null, 4)
+	var l2: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 21, DATE, null, null, 4)
+	for t: int in 900:
+		var inp: Dictionary = {"move": 1.0 if (t / 90) % 2 == 0 else -1.0, "slash": t % 17 == 0, "roll": t % 101 == 0}
+		l1.step(inp)
+		l2.step(inp)
+	check(l1.log_text() == l2.log_text(), "졸개 무리도 같은 시드면 같은 판")
+
+
+## 화살 한 대가 날아올 때 이렇게 하면: cut / hit / pass
+func _arrow_case(how: String) -> String:
+	var b: Battle = soldier_duel("archer", 400.0)
+	b.mobs[0].hp = 0
+	b.mobs[0].set_state("dead")
+	b.arrows.append({"id": 1, "x": b.me.x + 120.0, "y": -30.0, "vx": -Mob.ARROW_SPEED, "dmg": 2, "t": 0})
+	var res: String = "pass"
+	for t: int in 60:
+		var inp: Dictionary = {}
+		var eta: float = (b.arrows[0]["x"] - b.me.x) / Mob.ARROW_SPEED if not b.arrows.is_empty() else 0.0
+		match how:
+			"slash":
+				inp["slash"] = not b.arrows.is_empty() and eta < 14.0 and eta > 8.0 and b.me.state != "slash"
+			"roll":
+				inp["roll"] = not b.arrows.is_empty() and eta < 8.0 and eta > 4.0
+			"jump":
+				inp["jump"] = not b.arrows.is_empty() and eta < 12.0 and eta > 8.0
+		for e: Dictionary in b.step(inp):
+			if e["kind"] == "arrow_cut":
+				return "cut"
+			if e["kind"] == "hurt" and e["who"] == "me":
+				return "hit"
+	return res
+
+
 ## 한 번 내려베기(또는 이미 가르친 검)로 dist 앞의 적에게 준 피해.
 func _slash_hits(s: SwordData, dist: float) -> int:
 	var b: Battle = duel(s, SaveState.new(), 1, dist)
@@ -900,21 +1004,22 @@ func test_tower_duel() -> void:
 		var want: SwordData = EnemySwords.load_file(EnemySwords.FILES[(f - 1) % n])
 		check(EnemySwords.for_floor(f, T).name == want.name, "%d층 적 검 = 목록 %d번째" % [f, (f - 1) % n + 1])
 	check(EnemySwords.for_floor(1, T).name != EnemySwords.for_floor(2, T).name, "층이 바뀌면 적 검도 바뀐다")
-	# 층에 들어가면 바로 결투(길·졸개 없음), 층이 오를수록 세진다
+	# 층에 들어가면 결투장(길 없음): 졸개 무리가 먼저, 보스 검객은 오른쪽 끝에서 기다린다. 층이 오를수록 세진다
 	var b1: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 7, DATE, null, null, 1)
 	var b5: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 7, DATE, null, null, 5)
-	check(b1.layout == null and b1.mobs.is_empty() and b1.pickups.is_empty(), "결투장: 길·졸개·동전 없음")
-	check(b1.foe_awake and b1.arena_w() == Battle.ARENA_W, "들어가자마자 적 검객이 깨어 있음")
+	check(b1.layout == null and b1.pickups.is_empty() and b1.arena_w() == Battle.ARENA_W, "결투장: 길·동전 없음")
+	check(not b1.foe_awake and b1.soldiers_left() >= 2 and b1.wave_total == 1, "1층: 졸개 한 무리, 보스는 기다림")
+	check(b5.wave_total == 2 and b5.soldiers_left() > b1.soldiers_left(), "높은 층은 무리가 많다")
 	check(b1.foe.sword.name == EnemySwords.for_floor(1, T).name and b5.foe.sword.name == EnemySwords.for_floor(5, T).name, "층의 적 검을 쥔다")
 	check(b1.foe.max_hp == Tower.foe_hp(1) and b5.foe.max_hp == Tower.foe_hp(5) and b5.foe.max_hp > b1.foe.max_hp, "높은 층 적이 더 질기다")
 	check(b1.ai.level == 1 and b5.ai.level == 5, "높은 층 적이 더 날래다")
 	check(Tower.foe_hp(1) <= Battle.MAX_HP, "1층 적은 나보다 세지 않다")
-	# 몇 초 싸워도 졸개·문 일이 없다
+	# 몇 초 싸워도 길 일(문·동전 줍기)은 없다
 	var kinds: Dictionary = {}
 	for t: int in 600:
 		for e: Dictionary in b1.step({"move": 1.0, "slash": t % 20 == 0}):
 			kinds[String(e["kind"])] = true
-	check(not kinds.has("gate") and not kinds.has("mob_dead") and not kinds.has("coin"), "결투에 길 일 없음 %s" % str(kinds.keys()))
+	check(not kinds.has("gate") and not kinds.has("coin"), "결투에 길 일 없음 %s" % str(kinds.keys()))
 
 
 func test_shop() -> void:
