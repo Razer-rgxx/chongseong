@@ -492,9 +492,10 @@ func _fire_skill(a: Fighter, b: Fighter) -> void:
 	if a == me:
 		save.note_use(i, date)
 	# 예전 검(효과 낱말)은 같은 일을 하는 대본으로 바꿔 돈다. 새 검은 AI가 쓴 대본.
-	var legacy: bool = not sk.effects.is_empty()
+	var legacy: bool = sk.legacy()
 	var eff: Array[Dictionary] = _effects_of(a, i) if legacy else ([] as Array[Dictionary])
-	var run_steps: Array = SkillScript.from_effects(eff) if legacy else sk.steps
+	# 금 간 예전 기술은 줄어든 효과로 대본을 만든다
+	var run_steps: Array = SkillScript.from_effects(eff) if legacy else sk.run_steps()
 	var crack: int = save.crack[i] if a == me and not legacy else 0
 	var at: int = _events.size()
 	scripts.start(self, a, run_steps, crack)

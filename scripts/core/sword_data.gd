@@ -20,15 +20,49 @@ class Skill:
 	var probe: Dictionary = {}
 
 	func to_dict() -> Dictionary:
-		return {"name": name, "text": text, "effects": effects, "costs": costs, "cost_names": Array(cost_names)}
+		var d: Dictionary = {"name": name, "text": text, "effects": effects, "costs": costs, "cost_names": Array(cost_names)}
+		if effects.is_empty():
+			# 대본 기술(예전 효과 낱말 기술은 effects만 저장하고 돌 때 대본으로 바꾼다)
+			d["steps"] = steps
+			d["changed"] = changed
+			d["probe"] = probe
+		return d
+
+	## 저장된 시험 결과: 숫자만 범위 안으로.
+	static func clean_probe(raw: Dictionary) -> Dictionary:
+		var out: Dictionary = {}
+		if raw.is_empty():
+			return out
+		for k: String in ["score", "dmg", "guard", "bind", "dist"]:
+			var v: Variant = raw.get(k, null)
+			if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT:
+				out[k] = clampf(float(v), -100.0, 2000.0)
+		out["win"] = bool(raw.get("win", false)) if typeof(raw.get("win")) == TYPE_BOOL else false
+		return out
+
+	## 예전 효과 낱말 기술인가(효과 낱말 → 같은 일을 하는 대본으로 돈다).
+	func legacy() -> bool:
+		return not effects.is_empty()
+
+	## 실제로 도는 대본.
+	func run_steps() -> Array:
+		return SkillScript.from_effects(effects) if legacy() else steps
 
 	static func from_dict(d: Dictionary) -> Skill:
 		var s: Skill = Skill.new()
 		s.name = String(d.get("name", ""))
 		s.text = String(d.get("text", ""))
 		for e: Variant in d.get("effects", []):
+			if typeof(e) != TYPE_DICTIONARY or typeof((e as Dictionary).get("w")) != TYPE_STRING:
+				continue
 			var ed: Dictionary = e
-			s.effects.append({"w": String(ed["w"]), "n": int(ed["n"])})
+			s.effects.append({"w": String(ed["w"]), "n": int(ed.get("n", 1))})
+		if s.effects.is_empty():
+			# 저장된 대본도 다시 검사한다(남이 만든 검 JSON일 수 있다)
+			s.steps = SkillScript.parse(d.get("steps", d.get("script", [])))
+			s.changed = String(d.get("changed", "")).substr(0, SkillScript.SAY_MAX * 3) if typeof(d.get("changed")) == TYPE_STRING else ""
+			if typeof(d.get("probe")) == TYPE_DICTIONARY:
+				s.probe = clean_probe(d["probe"])
 		for cand: Variant in d.get("costs", []):
 			var words: Array[Dictionary] = []
 			for c: Variant in cand:

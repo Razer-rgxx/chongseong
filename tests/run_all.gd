@@ -55,6 +55,7 @@ func _init() -> void:
 		test_script_rules,
 		test_script_runtime_limits,
 		test_script_same_seed,
+		test_script_legacy,
 		test_extract_response,
 		test_request_body,
 	]
@@ -1182,6 +1183,51 @@ func test_script_same_seed() -> void:
 			b.step({"skill": 0} if k % 120 == 0 else {"move": 1.0 if (k / 40) % 2 == 0 else -1.0})
 		logs.append(b.log_text() + str(b.foe.hp) + str(b.me.hp))
 	check(logs[0] == logs[1], "대본도 같은 시드면 같은 판")
+
+
+func test_script_legacy() -> void:
+	# 예전 효과 낱말 검(저장·적 검 JSON)은 같은 일을 하는 대본으로 돈다
+	for path: String in EnemySwords.FILES:
+		var s: SwordData = EnemySwords.load_file(path)
+		for i: int in 3:
+			var sk: SwordData.Skill = s.skills[i]
+			check(sk.legacy() and not sk.run_steps().is_empty(), "%s %s: 예전 효과 → 대본" % [s.name, sk.name])
+			var b: Battle = duel(s, SaveState.new(), 3, 40.0)
+			b.me.hp = 20
+			var hp0: int = b.foe.hp
+			var me0: int = b.me.hp
+			var e: Dictionary = cast(b, i)
+			var did: bool = false
+			for ef: Dictionary in e["effects"]:
+				match String(ef["w"]):
+					"enemy_hp", "win_now":
+						did = did or b.foe.hp < hp0
+					"enemy_skip":
+						did = did or b.foe.stun_t > 0
+					"shield":
+						did = did or b.me.shield_t > 0
+					"self_hp":
+						did = did or b.me.hp != me0
+					"teleport_behind":
+						did = true
+			check(did, "%s %s: 효과가 실제로 남 (%s)" % [s.name, sk.name, RuleWords.describe_list(e["effects"], false)])
+	# 저장 왕복: 예전 검은 효과 낱말 그대로, 대본 검은 대본·바꾼 점·시험 결과까지
+	var old: SwordData = DefaultSword.make(T)
+	var back: SwordData = SwordData.from_dict(JSON.parse_string(JSON.stringify(old.to_dict())))
+	check(JSON.stringify(back.to_dict()) == JSON.stringify(old.to_dict()) and back.skills[0].legacy(), "예전 검 저장 왕복")
+	var ns: SwordData = script_sword([{"do": "move", "who": "me", "to": {"rel": "foe", "dx": 30, "side": "back"}, "blink": true},
+		{"do": "repeat", "times": 3, "every": 0.15, "steps": [{"do": "damage", "who": "foe", "n": 2, "near": 60}]}])
+	ns.skills[0].changed = "순간이동 + 3연타"
+	ns.skills[0].probe = SwordData.Skill.clean_probe({"score": 6.0, "dmg": 6.0, "guard": 0.0, "bind": 0.0, "win": false, "dist": 120.0})
+	var nb: SwordData = SwordData.from_dict(JSON.parse_string(JSON.stringify(ns.to_dict())))
+	check(JSON.stringify(nb.to_dict()) == JSON.stringify(ns.to_dict()), "대본 검 저장 왕복")
+	check(not nb.skills[0].legacy() and nb.skills[0].steps == ns.skills[0].steps and nb.skills[0].changed == "순간이동 + 3연타", "대본·바꾼 점 그대로")
+	# 저장 파일에 이상한 대본이 들어 있어도 다시 검사한다
+	var bad: Dictionary = ns.to_dict()
+	bad["skills"][0]["steps"] = [{"do": "os_execute", "cmd": "rm -rf /"}, {"do": "damage", "who": "foe", "n": 1e9}]
+	bad["skills"][0]["probe"] = {"score": "많이", "win": "yes"}
+	var bs: SwordData = SwordData.from_dict(bad)
+	check(bs.skills[0].steps == [{"do": "damage", "who": "foe", "n": SkillScript.HP_MAX}] and bs.skills[0].probe == {"win": false}, "저장된 대본도 다시 검사 %s" % str(bs.skills[0].steps))
 
 
 func test_extract_response() -> void:
