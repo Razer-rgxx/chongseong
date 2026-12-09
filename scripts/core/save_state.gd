@@ -1,17 +1,17 @@
 class_name SaveState
 extends RefCounted
-## user://save.json 에 남는 것: 만든 검(들고 있는 검 + 보관함), 새김 변경권, 판 밖 대가(다음 판 못 움직임, 하루 횟수, 검의 금),
+## user://save.json 에 남는 것: 만든 검(들고 있는 검 + 보관함), 새김 변경권, 판 밖 대가(다음 판 못 움직임, 검의 금),
 ## 탑 진행(층·최고 층), 동전·변경권 조각·회복약.
 
 const PATH: String = "user://save.json"
-const MAX_PENDING_STUN: int = 5
+const MAX_PENDING_STUN: int = 9
 const MAX_CRACK: int = 5
 ## 보관함에 둘 수 있는 검 수.
 const VAULT_MAX: int = 50
 
 var sword: SwordData = null
-## 보관함: 예전에 새긴 검들. 검마다 금·하루 횟수를 같이 둔다(바꿔 들어도 대가가 지워지지 않게).
-## 한 칸 = {sword: SwordData, crack, daily_date, daily_uses, daily_limits}
+## 보관함: 예전에 새긴 검들. 검마다 금을 같이 둔다(바꿔 들어도 대가가 지워지지 않게).
+## 한 칸 = {sword: SwordData, crack}
 var vault: Array[Dictionary] = []
 ## 새김 변경권. 처음 1개(무료)로 시작해 쓰면 0.
 var tickets: int = 1
@@ -19,10 +19,6 @@ var tickets: int = 1
 var pending_stun: int = 0
 ## 기술마다 금 때문에 줄어든 세기.
 var crack: Array[int] = [0, 0, 0]
-## 하루 횟수: 날짜가 바뀌면 지운다. limit -1 = 제한 없음.
-var daily_date: String = ""
-var daily_uses: Array[int] = [0, 0, 0]
-var daily_limits: Array[int] = [-1, -1, -1]
 var battles: int = 0
 var wins: int = 0
 var seed_base: int = 0
@@ -43,36 +39,6 @@ var records: Dictionary = {}
 var achieved: Dictionary = {}
 
 
-func _roll_date(date: String) -> void:
-	if date != daily_date:
-		daily_date = date
-		daily_uses = [0, 0, 0]
-		daily_limits = [-1, -1, -1]
-
-
-func can_use_skill(i: int, date: String) -> bool:
-	_roll_date(date)
-	return daily_limits[i] < 0 or daily_uses[i] < daily_limits[i]
-
-
-func uses_left(i: int, date: String) -> int:
-	_roll_date(date)
-	if daily_limits[i] < 0:
-		return -1
-	return maxi(0, daily_limits[i] - daily_uses[i])
-
-
-func note_use(i: int, date: String) -> void:
-	_roll_date(date)
-	daily_uses[i] += 1
-
-
-## 이 기술은 오늘 n번까지만(이미 쓴 것 포함).
-func add_daily_limit(i: int, n: int, date: String) -> void:
-	_roll_date(date)
-	daily_limits[i] = n if daily_limits[i] < 0 else mini(daily_limits[i], n)
-
-
 func add_next_fight_stun(n: int) -> void:
 	pending_stun = mini(pending_stun + n, MAX_PENDING_STUN)
 
@@ -90,15 +56,13 @@ func add_crack(except_i: int) -> void:
 			crack[j] = mini(crack[j] + 1, MAX_CRACK)
 
 
-## 새 검을 든다: 들던 검(AI가 새긴 것)은 금·하루 횟수와 함께 보관함 맨 앞에 넣고,
-## 새 검은 금·하루 횟수 없이 시작한다(다음 판 못 움직임은 몸에 남는다).
+## 새 검을 든다: 들던 검(AI가 새긴 것)은 금과 함께 보관함 맨 앞에 넣고,
+## 새 검은 금 없이 시작한다(다음 판 못 움직임은 몸에 남는다).
 func set_sword(s: SwordData) -> void:
 	if sword != null and sword.from_ai and sword != s:
 		vault.push_front(_pack())
 	sword = s
 	crack = [0, 0, 0]
-	daily_uses = [0, 0, 0]
-	daily_limits = [-1, -1, -1]
 
 
 ## 보관함이 꽉 차서 새로 새기면 들던 검을 둘 곳이 없다.
@@ -106,7 +70,7 @@ func vault_full() -> bool:
 	return sword != null and sword.from_ai and vault.size() >= VAULT_MAX
 
 
-## 보관함 i번 검을 든다: 들던 검은 그 자리에 들어간다(금·하루 횟수는 검마다 그대로).
+## 보관함 i번 검을 든다: 들던 검은 그 자리에 들어간다(금은 검마다 그대로).
 func equip(i: int) -> bool:
 	if i < 0 or i >= vault.size():
 		return false
@@ -116,15 +80,11 @@ func equip(i: int) -> bool:
 		vault.insert(i, _pack())
 	sword = e["sword"]
 	crack = _ints3(e.get("crack"), 0)
-	daily_date = String(e.get("daily_date", ""))
-	daily_uses = _ints3(e.get("daily_uses"), 0)
-	daily_limits = _ints3(e.get("daily_limits"), -1)
 	return true
 
 
 func _pack() -> Dictionary:
-	return {"sword": sword, "crack": Array(crack), "daily_date": daily_date,
-		"daily_uses": Array(daily_uses), "daily_limits": Array(daily_limits)}
+	return {"sword": sword, "crack": Array(crack)}
 
 
 func to_dict() -> Dictionary:
@@ -135,9 +95,6 @@ func to_dict() -> Dictionary:
 		"tickets": tickets,
 		"pending_stun": pending_stun,
 		"crack": Array(crack),
-		"daily_date": daily_date,
-		"daily_uses": Array(daily_uses),
-		"daily_limits": Array(daily_limits),
 		"battles": battles,
 		"wins": wins,
 		"seed_base": seed_base,
@@ -180,15 +137,10 @@ static func from_dict(d: Dictionary) -> SaveState:
 			if typeof(v) != TYPE_DICTIONARY or typeof(v.get("sword")) != TYPE_DICTIONARY or s.vault.size() >= VAULT_MAX:
 				continue
 			var vd: Dictionary = v
-			s.vault.append({"sword": SwordData.from_dict(vd["sword"]), "crack": Array(_ints3(vd.get("crack"), 0)),
-				"daily_date": String(vd.get("daily_date", "")), "daily_uses": Array(_ints3(vd.get("daily_uses"), 0)),
-				"daily_limits": Array(_ints3(vd.get("daily_limits"), -1))})
+			s.vault.append({"sword": SwordData.from_dict(vd["sword"]), "crack": Array(_ints3(vd.get("crack"), 0))})
 	s.tickets = maxi(0, int(d.get("tickets", 1)))
 	s.pending_stun = clampi(int(d.get("pending_stun", 0)), 0, MAX_PENDING_STUN)
 	s.crack = _ints3(d.get("crack"), 0)
-	s.daily_date = String(d.get("daily_date", ""))
-	s.daily_uses = _ints3(d.get("daily_uses"), 0)
-	s.daily_limits = _ints3(d.get("daily_limits"), -1)
 	s.battles = int(d.get("battles", 0))
 	s.wins = int(d.get("wins", 0))
 	s.seed_base = int(d.get("seed_base", 0))

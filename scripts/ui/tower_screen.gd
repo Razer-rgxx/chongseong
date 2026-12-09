@@ -554,16 +554,11 @@ func _refresh() -> void:
 
 func _notes_list() -> PackedStringArray:
 	var st: SaveState = Game.state
-	var sword: SwordData = Game.current_sword()
 	var notes: PackedStringArray = []
 	if st.pending_stun > 0:
 		notes.append("다음 판 시작 %s초 기절" % String.num(RuleWords.seconds("next_fight_stun", st.pending_stun), 1).trim_suffix(".0"))
 	if st.crack.max() > 0:
 		notes.append("검에 금: 기술 세기 %s" % ", ".join(st.crack.map(func(c: int) -> String: return "-%d" % c)))
-	for i: int in 3:
-		var left: int = st.uses_left(i, Game.today())
-		if left >= 0:
-			notes.append("「%s」 오늘 %d번 남음" % [sword.skills[i].name, left])
 	return notes
 
 

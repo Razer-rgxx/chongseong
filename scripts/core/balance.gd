@@ -66,11 +66,11 @@ static func clean_effects(raw_effects: Array, t: WeightTable) -> Array[Dictionar
 ## 판을 끝내는 효과에 판 안 대가가 오면 판 밖 대가로 바꾼다.
 static func _to_out_of_fight(c: Dictionary, t: WeightTable) -> Dictionary:
 	match String(c["w"]):
-		"no_attack", "stun":
+		"no_attack", "no_move", "stun":
 			var r: Vector2i = t.cost_range("next_fight_stun")
 			return {"w": "next_fight_stun", "n": clampi(int(c["n"]), r.x, r.y)}
 		"self_hp":
-			return {"w": "daily_limit", "n": 1}
+			return {"w": "sword_crack", "n": 1}
 	return c
 
 
@@ -134,16 +134,20 @@ static func fit_candidate(primary: Dictionary, pool: PackedStringArray, target: 
 static func balance_skill(raw_effects: Array, raw_costs: Array, t: WeightTable) -> Dictionary:
 	var effects: Array[Dictionary] = clean_effects(raw_effects, t)
 	var wins: bool = effects.size() == 1 and effects[0]["w"] == "win_now"
-	var out: Dictionary = balance_costs(maxf(effect_score(effects, t), t.min_cost_score), wins, raw_costs, t)
+	var fit: PackedStringArray = CostFit.for_steps(SkillScript.from_effects(effects), wins)
+	var out: Dictionary = balance_costs(maxf(effect_score(effects, t), t.min_cost_score), wins, raw_costs, t, fit)
 	out["effects"] = effects
 	out["effect_score"] = effect_score(effects, t)
 	return out
 
 
-## 대가 후보 3개를 target 점수에 맞춘다(효과 낱말 기술·대본 기술 같이 쓴다). wins면 판 밖 대가만.
-## 돌려주는 것: {"costs": [[...], [...], [...]], "src": [후보마다 AI 대가 번호, 코드가 채운 것은 -1]}
-static func balance_costs(target: float, wins: bool, raw_costs: Array, t: WeightTable) -> Dictionary:
+## 대가 후보(최대 3개)를 target 점수에 맞춘다(효과 낱말 기술·대본 기술 같이 쓴다). wins면 판 밖 대가만.
+## fit: 기술 능력에 어울리는 대가 낱말(CostFit). 주면 AI 대가도 그 안의 것만 받고, 모자라면 그 안에서 채운다.
+## 돌려주는 것: {"costs": [[...], ...], "src": [후보마다 AI 대가 번호, 코드가 채운 것은 -1]}
+static func balance_costs(target: float, wins: bool, raw_costs: Array, t: WeightTable, fit: PackedStringArray = []) -> Dictionary:
 	var pool: PackedStringArray = RuleWords.OUT_OF_FIGHT if wins else RuleWords.COSTS
+	if not fit.is_empty():
+		pool = fit
 	var primaries: Array[Dictionary] = []
 	var src: Array[int] = []
 	for ri: int in raw_costs.size():
@@ -154,6 +158,14 @@ static func balance_costs(target: float, wins: bool, raw_costs: Array, t: Weight
 			continue
 		if wins:
 			c = _to_out_of_fight(c, t)
+		if not pool.has(String(c["w"])):
+			continue
+		var dup: bool = false
+		for p: Dictionary in primaries:
+			if p["w"] == c["w"]:
+				dup = true
+		if dup:
+			continue
 		primaries.append(c)
 		src.append(ri)
 	# 모자라면 아직 안 쓴 낱말로 채운다(정해진 순서).

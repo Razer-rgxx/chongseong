@@ -18,6 +18,7 @@ func _init() -> void:
 		test_balance_matches_score,
 		test_balance_win_now_out_of_fight,
 		test_balance_deterministic,
+		test_cost_fits_ability,
 		test_effect_cap,
 		test_cost_seconds_words,
 		test_cost_stun_and_no_attack,
@@ -25,7 +26,6 @@ func _init() -> void:
 		test_roll_iframes,
 		test_teleport_behind,
 		test_cooldown,
-		test_cost_daily_limit,
 		test_cost_sword_crack,
 		test_out_of_fight_carries_over,
 		test_enemy_swords,
@@ -154,8 +154,9 @@ func test_clamp_words() -> void:
 	check(RuleWords.clamp_effect({"word": "self_hp", "n": 0}, T).is_empty(), "self_hp 0은 버림")
 	check(RuleWords.clamp_effect({"word": "fly_away", "n": 1}, T).is_empty(), "모르는 낱말은 버림")
 	check(RuleWords.clamp_effect("enemy_hp", T).is_empty(), "사전이 아니면 버림")
-	check(RuleWords.clamp_cost({"word": "self_hp", "n": -7}, T) == {"w": "self_hp", "n": 3}, "대가 self_hp -7 → 3")
-	check(RuleWords.clamp_cost({"word": "daily_limit", "n": 0}, T) == {"w": "daily_limit", "n": 1}, "daily_limit 0 → 1")
+	check(RuleWords.clamp_cost({"word": "self_hp", "n": -7}, T) == {"w": "self_hp", "n": 5}, "대가 self_hp -7 → 5")
+	check(RuleWords.clamp_cost({"word": "no_move", "n": 99}, T) == {"w": "no_move", "n": 5}, "no_move 99 → 5")
+	check(RuleWords.clamp_cost({"word": "daily_limit", "n": 1}, T).is_empty(), "하루 몇 번 대가는 없어짐")
 	check(RuleWords.clamp_cost({"word": "win_now", "n": 1}, T).is_empty(), "효과 낱말은 대가가 못 됨")
 
 
@@ -169,7 +170,8 @@ func test_balance_matches_score() -> void:
 		var raw: Dictionary = random_raw_skill(rng)
 		var b: Dictionary = Balance.balance_skill(raw["effects"], raw["costs"], T)
 		var target: float = maxf(float(b["effect_score"]), T.min_cost_score)
-		check(b["costs"].size() == 3, "대가 후보는 3개")
+		var wins: bool = b["effects"].size() == 1 and b["effects"][0]["w"] == "win_now"
+		check(b["costs"].size() == (2 if wins else 3), "대가 후보는 3개(바로 이기면 판 밖 2개)")
 		check(float(b["effect_score"]) <= maxf(T.max_effect_score, T.effect_points("win_now", 1)), "효과 점수 위")
 		for cand: Variant in b["costs"]:
 			var d: float = absf(Balance.cost_score(cand, T) - target)
@@ -205,6 +207,40 @@ func test_balance_deterministic() -> void:
 	var strong: Dictionary = Balance.balance_skill([{"word": "enemy_hp", "n": 10}], [{"word": "no_attack", "n": 1}], T)
 	var sc: float = Balance.cost_score(strong["costs"][0], T)
 	check(absf(sc - 10.0) <= T.tolerance, "센 기술의 no_attack 1 → 무게 10 근처: %s" % str(strong["costs"][0]))
+
+
+## 대가는 기술 능력에 맞게: 이동은 못 걸음, 베기는 베기 금지, 막기는 발이 묶임, 소환은 체력, 바로 이기기는 판 밖.
+func test_cost_fits_ability() -> void:
+	var blink: Array = SkillScript.parse([{"do": "move", "who": "me", "to": {"rel": "foe", "dx": 30, "side": "back"}, "blink": true}])
+	var slash: Array = SkillScript.parse([{"do": "damage", "who": "foe", "n": 3, "near": 60}])
+	var guard: Array = SkillScript.parse([{"do": "set", "who": "me", "field": "shield", "value": 3}])
+	var summon: Array = SkillScript.parse([{"do": "spawn", "look": "불덩이", "at": {"rel": "me", "dx": 40}, "life": 3, "touch": {"who": "foe", "steps": [{"do": "damage", "who": "hit", "n": 1}]}}])
+	check(CostFit.kinds(blink) == PackedStringArray(["move"]), "순간이동 = 이동")
+	check(CostFit.kinds(summon) == PackedStringArray(["summon"]), "물체 안의 공격은 소환으로 봄")
+	check(CostFit.for_steps(blink, false)[0] == "no_move", "이동의 첫 대가 = 못 걸음")
+	check(CostFit.for_steps(slash, false)[0] == "no_attack", "베기의 첫 대가 = 베기 금지")
+	check(CostFit.for_steps(guard, false)[0] == "no_move", "막기의 첫 대가 = 발 묶임")
+	check(CostFit.for_steps(summon, false)[0] == "self_hp", "소환의 첫 대가 = 체력")
+	check(CostFit.for_steps(blink + slash, false).slice(0, 2) == PackedStringArray(["no_move", "no_attack"]), "순간이동+베기 = 못 걸음, 베기 금지")
+	# AI가 어울리지 않는 대가를 줘도 능력에 맞는 것만 남는다
+	var b: Dictionary = Balance.balance_costs(6.0, false, [{"word": "next_fight_stun", "n": 3}, {"word": "self_hp", "n": 1}], T, CostFit.for_steps(blink, false))
+	for cand: Variant in b["costs"]:
+		for c: Variant in cand:
+			check(CostFit.FIT["move"].has(String(c["w"])), "이동 기술 대가는 이동에 맞게: %s" % str(c))
+	var words: PackedStringArray = []
+	for cand: Variant in b["costs"]:
+		words.append(String(cand[0]["w"]))
+	check(words.has("no_move"), "못 걸음 후보가 있음: %s" % str(words))
+	check(not words.has("next_fight_stun"), "어울리지 않는 판 밖 대가는 버림")
+	# 세게 해도 능력에 맞는 낱말만으로 무게를 맞춘다
+	for kind: String in ["strike", "move", "guard", "heal", "control", "summon", "buff"]:
+		var fit: PackedStringArray = PackedStringArray(CostFit.FIT[kind])
+		var bb: Dictionary = Balance.balance_costs(T.max_effect_score, false, [], T, fit)
+		for cand: Variant in bb["costs"]:
+			check(absf(Balance.cost_score(cand, T) - T.max_effect_score) <= T.tolerance, "%s 센 기술 대가 무게 %s" % [kind, str(cand)])
+	var bw: Dictionary = Balance.balance_costs(T.effect_points("win_now", 1), true, [], T, CostFit.for_steps(slash, true))
+	for cand: Variant in bw["costs"]:
+		check(absf(Balance.cost_score(cand, T) - T.effect_points("win_now", 1)) <= T.tolerance, "바로 이기기 대가 무게 %s" % str(cand))
 
 
 func test_effect_cap() -> void:
@@ -381,21 +417,6 @@ func test_cooldown() -> void:
 	check(b2.cooldown_sec(b2.me, 0) > strong, "센 기술일수록 오래 기다림")
 
 
-func test_cost_daily_limit() -> void:
-	var st: SaveState = SaveState.new()
-	var s: SwordData = make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "daily_limit", "n": 2}])
-	var b: Battle = duel(s, st)
-	cast(b, 0)
-	run(b, Battle.secs(b.cooldown_sec(b.me, 0)))
-	check(b.can_use(0), "하루 2번: 1번 썼으면 더 씀")
-	cast(b, 0)
-	run(b, Battle.secs(b.cooldown_sec(b.me, 0)))
-	check(not b.can_use(0), "하루 2번: 2번 쓰면 막힘")
-	check(b.can_use(1), "다른 기술은 그대로")
-	var b2: Battle = duel(s, st, 3, 40.0, "2026-12-09")
-	check(b2.can_use(0), "날짜가 바뀌면 다시 씀")
-
-
 func test_cost_sword_crack() -> void:
 	var st: SaveState = SaveState.new()
 	var b: Battle = duel(make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "sword_crack", "n": 1}]), st)
@@ -412,7 +433,7 @@ func test_cost_sword_crack() -> void:
 
 func test_out_of_fight_carries_over() -> void:
 	var st: SaveState = SaveState.new()
-	var s: SwordData = make_sword([{"w": "win_now", "n": 1}], [{"w": "next_fight_stun", "n": 2}, {"w": "daily_limit", "n": 1}, {"w": "sword_crack", "n": 1}])
+	var s: SwordData = make_sword([{"w": "win_now", "n": 1}], [{"w": "next_fight_stun", "n": 2}, {"w": "sword_crack", "n": 1}])
 	st.set_sword(s)
 	var b: Battle = duel(s, st, 9)
 	cast(b, 0)
@@ -422,7 +443,6 @@ func test_out_of_fight_carries_over() -> void:
 	var st2: SaveState = SaveState.load_from(TEST_SAVE)
 	check(st2.pending_stun == 2, "저장 뒤에도 남음")
 	check(st2.sword != null and st2.sword.skills.size() == 3, "검도 저장됨")
-	check(not st2.can_use_skill(0, DATE), "하루 1번이 저장 뒤에도 걸림")
 	check(st2.crack == [0, 1, 1], "금도 저장됨 %s" % str(st2.crack))
 	check(st2.battles == 1 and st2.wins == 1, "판 수 저장")
 	var b2: Battle = duel(st2.sword, st2, 10)
@@ -433,13 +453,13 @@ func test_out_of_fight_carries_over() -> void:
 	check(b2.me.x == x0, "시작 2초는 못 움직임")
 	run(b2, 20, {"move": 1.0})
 	check(b2.me.x != x0, "2초 뒤 움직임")
-	# 새 검을 들면 금·하루 횟수는 지워지고 몸에 남은 것은 남는다
+	# 새 검을 들면 금은 지워지고 몸에 남은 것은 남는다
 	st2.add_next_fight_stun(1)
 	st2.set_sword(DefaultSword.make(T))
-	check(st2.crack == [0, 0, 0] and st2.can_use_skill(0, DATE) and st2.pending_stun == 1, "새 검: 금·횟수만 지움")
+	check(st2.crack == [0, 0, 0] and st2.pending_stun == 1, "새 검: 금만 지움")
 
 
-## 보관함: 새로 새겨도 들던 검은 없어지지 않고, 바꿔 들어도 검마다 금·하루 횟수가 남는다.
+## 보관함: 새로 새겨도 들던 검은 없어지지 않고, 바꿔 들어도 검마다 금이 남는다.
 func test_vault() -> void:
 	var st: SaveState = SaveState.new()
 	st.set_sword(DefaultSword.make(T))
@@ -452,17 +472,15 @@ func test_vault() -> void:
 	st.set_sword(a)
 	check(st.vault.is_empty(), "기본 검은 보관하지 않음")
 	st.add_crack(0)
-	st.add_daily_limit(0, 1, DATE)
-	st.note_use(0, DATE)
 	st.set_sword(c)
 	check(st.sword == c and st.vault.size() == 1 and st.vault[0]["sword"] == a, "새로 새기면 들던 검은 보관함으로")
-	check(st.crack == [0, 0, 0] and st.can_use_skill(0, DATE), "새 검은 금·횟수 없이")
+	check(st.crack == [0, 0, 0], "새 검은 금 없이")
 	check(st.save_to(TEST_SAVE), "보관함 저장")
 	var st2: SaveState = SaveState.load_from(TEST_SAVE)
 	check(st2.vault.size() == 1 and (st2.vault[0]["sword"] as SwordData).name == "검A" and st2.sword.name == "검B", "보관함 저장 왕복")
 	check(st2.equip(0), "보관함 검 들기")
 	check(st2.sword.name == "검A" and (st2.vault[0]["sword"] as SwordData).name == "검B", "들던 검과 자리 바꿈")
-	check(st2.crack == [0, 1, 1] and not st2.can_use_skill(0, DATE), "바꿔 들어도 그 검의 금·하루 횟수는 그대로")
+	check(st2.crack == [0, 1, 1], "바꿔 들어도 그 검의 금은 그대로")
 	st2.equip(0)
 	check(st2.sword.name == "검B" and st2.crack == [0, 0, 0], "다시 바꿔도 그대로")
 	check(not st2.equip(5) and not st2.equip(-1), "없는 칸은 못 듦")
@@ -1157,10 +1175,7 @@ func test_shop() -> void:
 	st.add_crack(0)
 	st.add_crack(0)
 	check(Shop.buy(st, "whetstone", DATE) and st.crack == [0, 1, 1], "숫돌: 금 1씩 (%s)" % str(st.crack))
-	check(Shop.why_not(st, "elixir", DATE) == "막힌 기술 없음", "막힌 기술 없으면 새벽 물 못 삼")
-	st.add_daily_limit(1, 1, DATE)
-	st.note_use(1, DATE)
-	check(not st.can_use_skill(1, DATE) and Shop.buy(st, "elixir", DATE) and st.can_use_skill(1, DATE), "새벽 물: 오늘 횟수 다시")
+	check(Shop.why_not(st, "elixir", DATE) == "없는 물건", "하루 횟수가 없어져 새벽 물도 없음")
 	var t0: int = st.tickets
 	st.coins = 100
 	check(Shop.buy(st, "ticket", DATE) and st.tickets == t0 + 1 and st.coins == 0, "변경권 100")

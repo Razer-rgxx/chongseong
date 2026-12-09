@@ -71,7 +71,11 @@ class Skill:
 			var words: Array[Dictionary] = []
 			for c: Variant in cand:
 				var cd: Dictionary = c
-				words.append({"w": String(cd["w"]), "n": int(cd["n"])})
+				# 없어진 대가(하루 몇 번)는 검에 금으로 바꿔 읽는다.
+				if String(cd["w"]) == "daily_limit":
+					words.append({"w": "sword_crack", "n": 1})
+				else:
+					words.append({"w": String(cd["w"]), "n": int(cd["n"])})
 			s.costs.append(words)
 		if typeof(d.get("fx")) == TYPE_STRING:
 			s.fx = FxCatalog.find(String(d["fx"]))

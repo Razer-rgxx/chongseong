@@ -4,12 +4,12 @@ extends RefCounted
 ## 낱말 하나 = {"w": 낱말, "n": 숫자}. 숫자 없는 낱말(win_now, sword_crack)은 n = 1.
 
 const EFFECTS: PackedStringArray = ["enemy_hp", "self_hp", "shield", "enemy_skip", "win_now", "teleport_behind"]
-const COSTS: PackedStringArray = ["no_attack", "stun", "self_hp", "next_fight_stun", "daily_limit", "sword_crack"]
+const COSTS: PackedStringArray = ["no_attack", "no_move", "stun", "self_hp", "next_fight_stun", "sword_crack"]
 ## 판 밖에 걸리는 대가. 판을 끝내는 효과(win_now)는 이것만 받는다.
-const OUT_OF_FIGHT: PackedStringArray = ["next_fight_stun", "daily_limit", "sword_crack"]
+const OUT_OF_FIGHT: PackedStringArray = ["next_fight_stun", "sword_crack"]
 const FX_KINDS: PackedStringArray = ["slash", "burst", "beam", "rain", "swirl"]
 ## 실시간 싸움: 숫자 n을 초로 바꾸는 배수(낱말 n × 배수 = 초).
-const SECONDS: Dictionary = {"shield": 2.0, "enemy_skip": 1.5, "no_attack": 2.0, "stun": 1.0, "next_fight_stun": 1.0}
+const SECONDS: Dictionary = {"shield": 2.0, "enemy_skip": 1.5, "no_attack": 2.0, "no_move": 2.0, "stun": 1.0, "next_fight_stun": 1.0}
 
 
 ## 시간 낱말의 초. 시간 낱말이 아니면 0.
@@ -88,14 +88,14 @@ static func describe_cost(c: Dictionary) -> String:
 	match String(c.get("w", "")):
 		"no_attack":
 			return "%s 동안 베기·기술 금지" % _sec("no_attack", n)
+		"no_move":
+			return "%s 동안 못 걸음" % _sec("no_move", n)
 		"stun":
 			return "%s 기절" % _sec("stun", n)
 		"self_hp":
 			return "내 체력 -%d" % n
 		"next_fight_stun":
 			return "다음 판 시작 %s 기절" % _sec("next_fight_stun", n)
-		"daily_limit":
-			return "이 기술 하루 %d번" % n
 		"sword_crack":
 			return "검에 금(다른 기술 -1)"
 	return "?"

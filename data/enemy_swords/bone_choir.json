@@ -61,7 +61,7 @@
 			"cost_names": [
 				"목이 쉼",
 				"박자를 놓침",
-				"대가의 노래"
+				"발이 묶임"
 			],
 			"costs": [
 				[
@@ -70,20 +70,28 @@
 						"w": "stun"
 					},
 					{
-						"n": 5,
-						"w": "daily_limit"
+						"n": 2,
+						"w": "no_move"
 					}
 				],
 				[
 					{
-						"n": 3,
+						"n": 2,
 						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
 					}
 				],
 				[
 					{
-						"n": 3,
-						"w": "self_hp"
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
 					}
 				]
 			],
@@ -119,22 +127,22 @@
 				],
 				[
 					{
-						"n": 2,
+						"n": 1,
 						"w": "self_hp"
 					},
 					{
-						"n": 5,
-						"w": "daily_limit"
+						"n": 2,
+						"w": "stun"
 					}
 				],
 				[
 					{
-						"n": 2,
+						"n": 1,
 						"w": "no_attack"
 					},
 					{
-						"n": 5,
-						"w": "daily_limit"
+						"n": 2,
+						"w": "stun"
 					}
 				]
 			],

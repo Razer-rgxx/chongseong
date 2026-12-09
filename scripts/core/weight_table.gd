@@ -2,7 +2,7 @@ class_name WeightTable
 extends Resource
 ## 규칙 낱말마다 숫자 범위와 무게 점수. 값은 data/weights.tres 에 둔다.
 ## effects[낱말] = {"min", "max", "per", "neg_per"(self_hp 음수일 때), "fixed"(숫자 없는 낱말)}
-## costs[낱말]   = {"min", "max", "per", "fixed", "table"(n별 점수, daily_limit)}
+## costs[낱말]   = {"min", "max", "per", "fixed", "table"(n별 점수)}
 
 @export var effects: Dictionary = {}
 @export var costs: Dictionary = {}

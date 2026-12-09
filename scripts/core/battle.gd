@@ -160,9 +160,7 @@ func cooldown_sec(f: Fighter, i: int) -> float:
 
 
 func _can_skill(f: Fighter, i: int) -> bool:
-	if over or i < 0 or i >= f.sword.skills.size() or not f.can_attack() or f.cd[i] > 0:
-		return false
-	return f != me or save.can_use_skill(i, date)
+	return not (over or i < 0 or i >= f.sword.skills.size() or not f.can_attack() or f.cd[i] > 0)
 
 
 ## 화면 단추용.
@@ -552,8 +550,6 @@ func _fire_skill(a: Fighter, b: Fighter) -> void:
 	if i < 0:
 		return
 	var sk: SwordData.Skill = a.sword.skills[i]
-	if a == me:
-		save.note_use(i, date)
 	# 예전 검(효과 낱말)은 같은 일을 하는 대본으로 바꿔 돈다. 새 검은 AI가 쓴 대본.
 	var legacy: bool = sk.legacy()
 	var eff: Array[Dictionary] = _effects_of(a, i) if legacy else ([] as Array[Dictionary])
@@ -605,6 +601,8 @@ func _apply_cost(f: Fighter, i: int, c: Dictionary) -> void:
 	match w:
 		"no_attack":
 			f.no_attack_t = mini(f.no_attack_t + secs(RuleWords.seconds(w, n)), secs(MAX_NO_ATTACK_SEC))
+		"no_move":
+			f.no_move_t = mini(f.no_move_t + secs(RuleWords.seconds(w, n)), secs(MAX_NO_ATTACK_SEC))
 		"stun":
 			f.stun_t = mini(f.stun_t + secs(RuleWords.seconds(w, n)), secs(MAX_STUN_SEC))
 		"self_hp":
@@ -613,9 +611,6 @@ func _apply_cost(f: Fighter, i: int, c: Dictionary) -> void:
 		"next_fight_stun":
 			if f == me:
 				save.add_next_fight_stun(n)
-		"daily_limit":
-			if f == me:
-				save.add_daily_limit(i, n, date)
 		"sword_crack":
 			if f == me:
 				save.add_crack(i)

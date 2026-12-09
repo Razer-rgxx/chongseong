@@ -86,7 +86,7 @@ static func balance(steps: Array, raw_costs: Array, t: WeightTable) -> Dictionar
 	if wins:
 		p["score"] = t.effect_points("win_now", 1)
 	var target: float = maxf(float(p["score"]), t.min_cost_score)
-	var bal: Dictionary = Balance.balance_costs(target, wins, raw_costs, t)
+	var bal: Dictionary = Balance.balance_costs(target, wins, raw_costs, t, CostFit.for_steps(steps, wins))
 	bal["probe"] = p
 	return bal
 
