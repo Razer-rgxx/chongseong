@@ -1,6 +1,6 @@
 // @ts-check
 // 검객 몸과 동작 프레임(pixelcore): 서기 2, 걷기 6, 뛰기 2, 구르기 6, 베기 4, 기술 준비 2, 기술 1, 맞음 1, 기절 2, 쓰러짐 1.
-// 줄마다 한 사람(LOOKS 차례): 0 = 나(주인공 기사: 은빛 판금 갑옷, 금 테, 겹친 큰 어깨받이, 가시 투구에 붉은 눈빛, 긴 붉은 머리, 큰 진홍 망토),
+// 줄마다 한 사람(LOOKS 차례): 0 = 나(주인공 기사: 두툼한 은백 판금, 금 테, 큰 둥근 어깨받이, 금 테 두른 통 투구, 사슬 허리, 붉은 앞천, 해진 보라 망토),
 // 1 = 잿빛 기사(불탄 검은 갑옷, 불씨 금, 재 망토), 2 = 서리 과부(얼음 왕관, 흰 머리, 긴 푸른 옷, 너울),
 // 3 = 뼈 성가대(해골, 보라 성가복, 흰 깃, 두건).
 // 졸개 무리: 4 = 창병(청동 비늘 갑옷, 청록 깃털 투구, 짧은 청록 겉옷), 5 = 쌍검(검은 몸 싸개, 복면, 긴 붉은 목도리),
@@ -36,9 +36,14 @@ const LEATHER = rampFrom([0x140a06, 0x3e2416, 0x6e4426, 0xa8744a], 7);
 const BRONZE = rampFrom([0x1e1206, 0x6a4418, 0xb88034, 0xf0c070], 8);
 const TEAL = rampFrom([0x061a1c, 0x0e5a5a, 0x22a09a, 0x7ae6d8], 7);
 const FOREST = rampFrom([0x08140a, 0x1e4220, 0x3e7a36, 0x8cc070], 8);
+// 주인공 기사: 그림자로 갈수록 푸른 보라가 되는 은백 강철, 진한 금, 짙은 보라 망토, 붉은 앞천
+const STEEL = rampFrom([0x120f26, 0x2c2a58, 0x56598e, 0x9aa2c8, 0xdfe4f2, 0xffffff], 12);
+const GOLDK = rampFrom([0x2e1606, 0x6e3e0e, 0xb27a16, 0xe8b828, 0xfff08a], 9);
+const CAPE = rampFrom([0x0c0818, 0x1e1840, 0x352c66, 0x5a4e92, 0x9488c0], 9);
+const TABARD = rampFrom([0x2a0410, 0x6e0c1a, 0xb41e26, 0xec4a3c, 0xff9070], 8);
 const INK = 0x0c0c12, KEY = 0xff00ff, EYE_R = 0xff3040, EYE_G = 0xffd040, EYE_C = 0x80f0ff, EYE_V = 0xd080ff;
 registerPalette('man', buildPalette({
-  ramps: [SKIN, PALE, SILVER, GOLD, CRIMSON, HAIR_R, DARK, CHAR, ASH, EMBER, ICE, FROST, HAIR_W, VIOLET, BONE, LEATHER, BRONZE, TEAL, FOREST],
+  ramps: [STEEL, GOLDK, CAPE, TABARD, SKIN, PALE, SILVER, GOLD, CRIMSON, HAIR_R, DARK, CHAR, ASH, EMBER, ICE, FROST, HAIR_W, VIOLET, BONE, LEATHER, BRONZE, TEAL, FOREST],
   colors: [INK, KEY, EYE_R, EYE_G, EYE_C, EYE_V],
 }));
 
@@ -50,8 +55,8 @@ registerPalette('man', buildPalette({
  */
 /** @type {Look[]} */
 const LOOKS = [
-  { name: 'player', cloak: CRIMSON, cape: 1.6, coat: SILVER, legs: SILVER, arm: SILVER, hand: SILVER, boot: SILVER,
-    trim: GOLD, pauldron: 4.2, head: 'helm', hair: HAIR_R, hairLen: 9, eye: EYE_R, robe: null, collar: null, embers: false, veil: null, knight: true },
+  { name: 'player', cloak: CAPE, cape: 1.6, coat: STEEL, legs: STEEL, arm: STEEL, hand: STEEL, boot: STEEL,
+    trim: GOLDK, pauldron: 4.2, head: 'helm', hair: null, hairLen: 0, eye: EYE_R, robe: null, collar: null, embers: false, veil: null, knight: true },
   { name: 'enemy_ash_knight', cloak: ASH, cape: 1.2, coat: CHAR, legs: CHAR, arm: CHAR, hand: CHAR, boot: CHAR,
     trim: null, pauldron: 3.6, head: 'char_helm', hair: null, hairLen: 0, eye: EYE_R, robe: null, collar: null, embers: true, veil: null },
   { name: 'enemy_frost_widow', cloak: null, cape: 0, coat: ICE, legs: ICE, arm: ICE, hand: PALE, boot: ICE,
@@ -292,20 +297,21 @@ function body(pose, look, fi) {
 }
 
 /**
- * 주인공(기사): 은빛 판금 갑옷에 금 테두리, 겹겹이 큰 어깨받이, 위로 솟은 가시 하나 달린 닫힌 투구(눈 틈에 붉은 빛),
- * 투구 뒤로 흩날리는 긴 붉은 머리, 종아리까지 오는 큰 진홍 망토, 판 사이로 보이는 검은 속옷, 금 무릎 장식.
- * 키가 크고 어깨가 넓다. 좌표는 96칸 기준이고 K배로 늘려 그린다(K=2면 192칸: 선·이음매를 한 칸 굵기로 더 자세히).
+ * 주인공 기사: 크고 두툼한 은백 판금(가슴은 통처럼 불룩, 어깨받이는 둥근 큰 판 + 겹판), 허리는 잘록하게 사슬 갑옷과 허리띠,
+ * 앞에 늘어진 붉은 앞천, 금 테두리, 얼굴 가리개에 금 테 두른 닫힌 투구(눈 틈에 붉은 빛 한 점), 끝이 해진 짙은 보라 긴 망토.
+ * 판마다 흰 반짝임 줄과 보라 그늘, 어두운 이음매로 갈라 장난감처럼 보이지 않게.
+ * 좌표는 96칸 기준, K배로 늘려 그린다(K=2: 192칸).
  * @param {Sprite} S @param {any} J @param {Look} look @param {number} sway @param {number} K @param {any} v
  */
 function knight(S, J, look, sway, K, v) {
-  const { fx, fy, fl, bx, by, ux, uy, fx2, fy2, mid, back } = v;
-  const dx = fx / fl, dy = fy / fl;            // 어깨 → 엉덩이
-  const ax = -bx, ay = -by;                    // 몸 앞쪽
-  const T = (/** @type {number} */ t) => ({ x: J.shoulder.x + fx * t, y: J.shoulder.y + fy * t });   // 몸통 위 점(0 어깨 ~ 1 엉덩이)
+  const { fx, fy, fl, bx, by, ux, uy, fx2, fy2 } = v;
+  const dx = fx / fl, dy = fy / fl, ax = -bx, ay = -by;
+  const R = (/** @type {number[]} */ r, /** @type {number} */ k) => r[Math.max(0, Math.min(r.length - 1, Math.round((r.length - 1) * k)))];
+  const ST = (/** @type {number} */ k) => R(STEEL, k), GD = (/** @type {number} */ k) => R(GOLDK, k);
+  const SEAM = R(STEEL, 0.1), SEAM_B = R(STEEL, 0.03);
   const lerp = (/** @type {any} */ p, /** @type {any} */ q, /** @type {number} */ t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
   const blob = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ rx, /** @type {number} */ ry, /** @type {number} */ c, k = 0.85) => S.blob(x * K, y * K, rx * K, ry * K, c, k);
   const cap = (/** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1, /** @type {number} */ r, /** @type {number} */ c, k = 0.8) => S.capsule(x0 * K, y0 * K, x1 * K, y1 * K, r * K, c, k);
-  /** 한 칸 굵기 선: 밑에 있던 면 방향을 그대로 쓴다(이음매·테두리) */
   const line = (/** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1, /** @type {number} */ c, e = 0) => {
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * K * 1.4) + 1;
     for (let i = 0; i <= n; i++) {
@@ -314,58 +320,13 @@ function knight(S, J, look, sway, K, v) {
       S.set(x, y, c, old ? old.nx : 0, old ? old.ny : 0, e);
     }
   };
+  const L = (/** @type {any} */ p, /** @type {any} */ q, /** @type {number} */ c, e = 0) => line(p.x, p.y, q.x, q.y, c, e);
   const dot = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ c, e = 0) => line(x, y, x, y, c, e);
-  /** 마름모(금 무릎 장식·장식 못) */
-  const diamond = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r, /** @type {number} */ c) => {
-    for (let yy = -r; yy <= r; yy += 1 / K) for (let xx = -r; xx <= r; xx += 1 / K) {
-      if (Math.abs(xx) + Math.abs(yy) <= r) S.set((x + xx) * K, (y + yy) * K, c, xx / r * 0.7, yy / r * 0.7);
-    }
-  };
-  const ST = (/** @type {number} */ k) => mid(SILVER, k), GD = (/** @type {number} */ k) => mid(GOLD, k);
-  /** 판 하나: 어두운 테두리 한 칸 + 판(겹친 판끼리 갈라져 보이게) */
-  const plate = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ rx, /** @type {number} */ ry, /** @type {number} */ c) => {
-    blob(x, y, rx + 0.8, ry + 0.8, ST(0.12));
-    blob(x, y, rx, ry, c);
-  };
-  const SEAM = ST(0.18), SEAM_B = ST(0.1);
-  const H = J.head;
-
-  // 1) 망토: 두 어깨에서 종아리까지, 아래로 갈수록 넓고 뒤로 날린다. 세로 주름은 어두운 줄.
-  const kneeMid = lerp(J.kneeF, J.kneeB, 0.5), footMid = lerp(J.footF, J.footB, 0.5);
-  const hem = lerp(kneeMid, footMid, 0.55);
-  const n = 14;
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const cx = J.shoulder.x + (hem.x - J.shoulder.x) * t + bx * (2.5 + t * 5.5) + sway * t * t * 2.2;
-    const cy = J.shoulder.y + 1 + (hem.y - J.shoulder.y - 1) * t + by * (2.5 + t * 5.5);
-    cap(cx, cy, cx - bx * (2 + t * 3), cy - by * (2 + t * 3), 3.4 + t * 2.6, mid(CRIMSON, 0.46 - t * 0.12));
-  }
-  for (const o of [-2.2, 0.6, 3.2]) {   // 주름
-    for (let i = 3; i < n; i++) {
-      const t = i / n, t2 = (i + 1) / n;
-      const p = (/** @type {number} */ q) => ({ x: J.shoulder.x + (hem.x - J.shoulder.x) * q + bx * (2.5 + q * 5.5 + o * q) + sway * q * q * 2.2, y: J.shoulder.y + 1 + (hem.y - J.shoulder.y - 1) * q + by * (2.5 + q * 5.5 + o * q) });
-      const p0 = p(t), p1 = p(t2);
-      line(p0.x, p0.y, p1.x, p1.y, mid(CRIMSON, 0.18));
-    }
-  }
-
-  // 2) 긴 붉은 머리: 투구 뒤통수에서 등을 따라 흘러내리고 끝이 뒤로 날린다(가닥 넷)
-  for (let g = 0; g < 4; g++) {
-    for (let i = 0; i < 12; i++) {
-      const t = i / 11;
-      const x = H.x - fx2 * (2.6 + t * 3.5 + g * 0.7) - ux * (t * 13 - 2.5) + dx * t * 2 + sway * t * t * 2;
-      const y = H.y - fy2 * (2.6 + t * 3.5 + g * 0.7) - uy * (t * 13 - 2.5) + dy * t * 2 + Math.sin(t * 5 + g) * 0.4;
-      blob(x, y, 1.9 - t * 0.9, 1.9 - t * 0.9, mid(HAIR_R, 0.66 - t * 0.22 - g * 0.07));
-    }
-  }
-  // ── 각진 판: 몸 마디마다 축(s, 아래로) · 앞(w) 좌표계를 세우고 판을 다각형으로 채운다. 면마다 방향이 하나라 모서리가 날카롭다.
   const fr = (/** @type {any} */ o, /** @type {number} */ vx, /** @type {number} */ vy) => {
     const l = Math.hypot(vx, vy) || 1, X = vx / l, Y = vy / l, PX = Y, PY = -X;
-    return { p: (/** @type {number} */ q, /** @type {number} */ w) => ({ x: o.x + X * q + PX * w, y: o.y + Y * q + PY * w }),
-      n: (/** @type {number} */ ns, /** @type {number} */ nw) => ({ x: X * ns + PX * nw, y: Y * ns + PY * nw }) };
+    return { p: (/** @type {number} */ q, /** @type {number} */ w) => ({ x: o.x + X * q + PX * w, y: o.y + Y * q + PY * w }), X, Y, PX, PY };
   };
-  /** 다각형 채우기(점은 96칸 좌표), 면 방향 하나 */
-  const poly = (/** @type {{x:number,y:number}[]} */ pts, /** @type {number} */ c, /** @type {{x:number,y:number}} */ nv, e = 0) => {
+  const poly = (/** @type {{x:number,y:number}[]} */ pts, /** @type {number} */ c, nx = 0, ny = 0) => {
     const P = pts.map((q) => ({ x: q.x * K, y: q.y * K }));
     const x0 = Math.floor(Math.min(...P.map((q) => q.x))), x1 = Math.ceil(Math.max(...P.map((q) => q.x)));
     const y0 = Math.floor(Math.min(...P.map((q) => q.y))), y1 = Math.ceil(Math.max(...P.map((q) => q.y)));
@@ -375,110 +336,185 @@ function knight(S, J, look, sway, K, v) {
         const A = P[i], B = P[j];
         if ((A.y > y) !== (B.y > y) && x < (B.x - A.x) * (y - A.y) / (B.y - A.y) + A.x) inside = !inside;
       }
-      if (inside) S.set(x, y, c, nv.x, nv.y, e);
+      if (inside) S.set(x, y, c, nx, ny);
     }
   };
-  const edges = (/** @type {{x:number,y:number}[]} */ pts, /** @type {number} */ c, closed = true) => {
-    for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) { const A = pts[i], B = pts[(i + 1) % pts.length]; line(A.x, A.y, B.x, B.y, c); }
+  /** 둥근 판: 어두운 테 한 칸 → 판 → 빛 쪽(위·앞) 흰 반짝임 호 */
+  const plate = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ rx, /** @type {number} */ ry, tone = 0.62, rim = 0.8) => {
+    blob(x, y, rx + rim, ry + rim, SEAM);
+    blob(x, y, rx, ry, ST(tone));
+    for (let a = -2.4; a < -0.9; a += 0.05) dot(x + Math.cos(a) * rx * 0.62, y + Math.sin(a) * ry * 0.62, ST(0.95), 8);
   };
-  const upish = (/** @type {any} */ F) => (F.n(0, 1).y + F.n(0, 1).x * 0.4 < 0 ? 1 : -1);   // 위(빛 쪽)를 보는 옆
-  /** 판 한 장: s0~s1, 위 가장자리 w0a..w0b, 아래 w1a..w1b. 가운데 능선(mid)에서 두 면으로 갈라 빛 쪽 면은 밝게. */
-  const slab = (/** @type {any} */ F, /** @type {number} */ s0, /** @type {number} */ s1, /** @type {number} */ w0a, /** @type {number} */ w0b, /** @type {number} */ w1a, /** @type {number} */ w1b, /** @type {number} */ tone, opt = {}) => {
-    const md0 = opt.m0 ?? (w0a + w0b) / 2, md1 = opt.m1 ?? (w1a + w1b) / 2, sg = upish(F);
-    const A = [F.p(s0, w0a), F.p(s0, md0), F.p(s1, md1), F.p(s1, w1a)], B = [F.p(s0, md0), F.p(s0, w0b), F.p(s1, w1b), F.p(s1, md1)];
-    // B는 +w 쪽 면
-    poly(A, ST(tone * (sg < 0 ? 1.12 : 0.78)), F.n(0, -0.7));
-    poly(B, ST(tone * (sg > 0 ? 1.12 : 0.78)), F.n(opt.tilt ?? 0, 0.7));
-    line(F.p(s0, md0).x, F.p(s0, md0).y, F.p(s1, md1).x, F.p(s1, md1).y, ST(Math.min(0.98, tone * 1.35)));
-    edges([F.p(s0, w0a), F.p(s0, w0b), F.p(s1, w1b), F.p(s1, w1a)], opt.dark ? SEAM_B : SEAM);
-    if (opt.gold) line(F.p(s1, w1a).x, F.p(s1, w1a).y, F.p(s1, w1b).x, F.p(s1, w1b).y, GD(opt.dark ? 0.4 : 0.68));
+  /** 마디 판(통 모양): 두꺼운 캡슐 + 빛 쪽 줄 + 이음매 둘 */
+  const tube = (/** @type {any} */ p, /** @type {any} */ q, /** @type {number} */ r0, /** @type {number} */ r1, tone = 0.62, dark = false) => {
+    const F = fr(p, q.x - p.x, q.y - p.y), len = Math.hypot(q.x - p.x, q.y - p.y);
+    const r = (r0 + r1) / 2;
+    cap(p.x, p.y, q.x, q.y, r + 0.7, dark ? SEAM_B : SEAM);
+    cap(p.x, p.y, q.x, q.y, r, ST(dark ? tone * 0.72 : tone));
+    for (const t of [0.5]) { const c = F.p(len * t, 0); L({ x: c.x + F.PX * r, y: c.y + F.PY * r }, { x: c.x - F.PX * r, y: c.y - F.PY * r }, dark ? SEAM_B : SEAM); }
+    // 빛 쪽(위를 보는 옆) 반짝임 줄
+    const sg = (F.PY < 0 || (F.PY === 0 && F.PX < 0)) ? 1 : -1;
+    L(F.p(len * 0.12, sg * r0 * 0.55), F.p(len * 0.85, sg * r1 * 0.55), ST(dark ? 0.5 : 0.97), dark ? 0 : 6);
+    return F;
   };
-  const facet = (/** @type {any} */ F, /** @type {number[][]} */ pts, /** @type {number} */ c, /** @type {number} */ ns, /** @type {number} */ nw, seam = SEAM) => {
-    const P = pts.map(([q, w]) => F.p(q, w));
-    poly(P, c, F.n(ns, nw));
-    if (seam) edges(P, seam);
-    return P;
-  };
-  const Ft = fr(J.shoulder, fx, fy);   // 몸통(0 어깨 ~ 18 엉덩이, w 앞)
 
-  // 3) 뒤 어깨받이·뒤 팔(어둡게)
-  const pauldron = (/** @type {any} */ sh, /** @type {any} */ el, /** @type {boolean} */ dark) => {
-    const ux2 = el.x - sh.x, uy2 = el.y - sh.y, ul2 = Math.hypot(ux2, uy2) || 1;
-    const F = fr({ x: sh.x - dx * 1.2, y: sh.y - dy * 1.2 }, dx * 0.6 + ux2 / ul2 * 0.4, dy * 0.6 + uy2 / ul2 * 0.4);
-    const k = dark ? 0.55 : 1;
-    slab(F, 3.0, 5.6, -4.4, 4.8, -4.0, 4.2, 0.6 * k, { gold: true, dark });
-    slab(F, 0.8, 3.4, -5.0, 5.6, -4.6, 5.0, 0.62 * k, { gold: true, dark });
-    // 큰 윗판: 위 면(빛) + 앞 면, 날카로운 꼭짓점
-    facet(F, [[-4.6, -4.8], [-5.8, -0.4], [-5.0, 4.4], [-2.2, 4.8], [-2.4, -4.6]], ST(0.86 * k), -0.75, 0.15, dark ? SEAM_B : SEAM);
-    facet(F, [[-2.4, -4.6], [-2.2, 4.8], [-0.6, 6.2], [1.2, 5.8], [1.2, -5.2]], ST(0.66 * k), 0.1, 0.65, dark ? SEAM_B : SEAM);
-    line(F.p(-2.3, -4.6).x, F.p(-2.3, -4.6).y, F.p(-2.2, 4.8).x, F.p(-2.2, 4.8).y, ST(dark ? 0.5 : 0.97));
-    edges([F.p(1.2, -5.2), F.p(1.2, 5.8), F.p(-0.6, 6.2)], GD(dark ? 0.4 : 0.72), false);
-    if (!dark) diamond(F.p(-1.6, 1.2).x, F.p(-1.6, 1.2).y, 0.9, GD(0.8));
+  const H = J.head, Ft = fr(J.shoulder, fx, fy);   // 몸통 틀: s 0(어깨)~18(엉덩이), w 앞
+  const kneeMid = lerp(J.kneeF, J.kneeB, 0.5), footMid = lerp(J.footF, J.footB, 0.5);
+
+  // 1) 망토: 어깨 뒤에서 발목까지 크게, 뒤로 날리고 끝이 들쭉날쭉 해졌다. 안감은 밝은 보라.
+  const hem = lerp(kneeMid, footMid, 0.8);
+  const CP = (/** @type {number} */ o, /** @type {number} */ t, /** @type {number} */ rag) => ({
+    x: J.shoulder.x + (hem.x - J.shoulder.x) * t + bx * (1.5 + o * (3 + t * 9)) + sway * t * t * 2.6 * (0.5 + o),
+    y: J.shoulder.y + 0.5 + (hem.y - rag * t * t - J.shoulder.y - 0.5) * t + by * (1.5 + o * (3 + t * 9)) - o * t * 1.5 });
+  const panels = 6, rags = [0.4, 2.2, 0.8, 2.8, 1.0, 2.0, 0.6];
+  for (let j = 0; j < panels; j++) {
+    const o0 = j / panels, o1 = (j + 1) / panels, pts = [];
+    for (let i = 0; i <= 10; i++) pts.push(CP(o0, i / 10, rags[j]));
+    // 해진 끝: 가운데가 더 처지거나 덜 처진 톱니
+    const m = CP((o0 + o1) / 2, 1, (rags[j] + rags[j + 1]) / 2 + (j % 2 ? -1.6 : 1.4));
+    pts.push(m);
+    for (let i = 10; i >= 0; i--) pts.push(CP(o1, i / 10, rags[j + 1]));
+    const fold = j % 2 ? 0.55 : -0.25;   // 주름: 판마다 빛 받는 쪽이 번갈아
+    poly(pts, R(CAPE, j === panels - 1 ? 0.72 : 0.46 + (j % 2) * 0.08), bx * fold, -0.3);
+  }
+  for (let j = 1; j < panels; j++) for (let i = 2; i < 10; i++) { const a = CP(j / panels, i / 10, rags[j]), b2 = CP(j / panels, (i + 1) / 10, rags[j]); L(a, b2, R(CAPE, 0.18)); }
+
+  // 2) 뒤 다리·뒤 팔(어둡게)
+  const leg = (/** @type {any} */ knee, /** @type {any} */ foot, /** @type {boolean} */ dark) => {
+    const d = dark ? 0.72 : 1;
+    // 허벅지 판(두툼) · 정강이 판
+    const F = tube(lerp(J.hip, knee, 0.18), knee, 3.5, 3.0, 0.62, dark);
+    const G = tube(knee, lerp(knee, foot, 0.9), 2.7, 2.3, 0.62, dark);
+    // 허벅지 이음매
+    for (const q of [0.45, 0.72]) { const c = lerp(J.hip, knee, q); L({ x: c.x + F.PX * 3.4, y: c.y + F.PY * 3.4 }, { x: c.x - F.PX * 3.4, y: c.y - F.PY * 3.4 }, dark ? SEAM_B : SEAM); }
+    // 무릎 덮개: 둥근 판 + 금 테 + 앞 날개
+    plate(knee.x + F.PX * 0.8, knee.y + F.PY * 0.8, 2.8, 2.6, 0.7 * d);
+    for (let a = 0; a < Math.PI * 2; a += 0.08) dot(knee.x + F.PX * 0.8 + Math.cos(a) * 2.8, knee.y + F.PY * 0.8 + Math.sin(a) * 2.6, GD(dark ? 0.35 : 0.66));
+    const wing = { x: knee.x + F.PX * 3.4, y: knee.y + F.PY * 3.4 };
+    poly([{ x: knee.x + F.PX * 2 - F.X * 1.6, y: knee.y + F.PY * 2 - F.Y * 1.6 }, wing, { x: knee.x + F.PX * 2 + F.X * 1.8, y: knee.y + F.PY * 2 + F.Y * 1.8 }], GD(dark ? 0.35 : 0.72), G.PX * 0.5, -0.5);
+    // 쇠신: 발등 판 + 금 앞코
+    const toe = { x: foot.x + G.PX * 5.6 + G.X * 0.6, y: foot.y + G.PY * 5.6 + G.Y * 0.6 };
+    blob(foot.x + G.PX * 1.6, foot.y + G.PY * 1.6, 4.2, 2.7, SEAM);
+    blob(foot.x + G.PX * 1.6, foot.y + G.PY * 1.6, 3.6, 2.2, ST(0.6 * d));
+    poly([{ x: foot.x + G.PX * 3.2 - G.X * 1.8, y: foot.y + G.PY * 3.2 - G.Y * 1.8 }, toe, { x: foot.x + G.PX * 3.2 + G.X * 1.8, y: foot.y + G.PY * 3.2 + G.Y * 1.8 }], GD(dark ? 0.35 : 0.7), 0.3, -0.5);
+    // 정강이 아래 금 띠
+    const ank = lerp(knee, foot, 0.78);
+    L({ x: ank.x + G.PX * 2.4, y: ank.y + G.PY * 2.4 }, { x: ank.x - G.PX * 2.4, y: ank.y - G.PY * 2.4 }, GD(dark ? 0.35 : 0.68));
   };
   const arm = (/** @type {any} */ sh, /** @type {any} */ el, /** @type {any} */ hd, /** @type {boolean} */ dark) => {
-    const k = dark ? 0.55 : 1, U = fr(sh, el.x - sh.x, el.y - sh.y), V = fr(el, hd.x - el.x, hd.y - el.y);
-    cap(el.x, el.y, hd.x, hd.y, 1.5, mid(DARK, 0.2));
-    slab(U, 0.2, 10.6, -2.3, 2.4, -2.1, 2.1, 0.6 * k, { dark });
-    slab(V, 1.4, 8.6, -2.3, 2.4, -1.9, 2.0, 0.6 * k, { dark });
-    line(V.p(7.4, -1.95).x, V.p(7.4, -1.95).y, V.p(7.4, 2.05).x, V.p(7.4, 2.05).y, GD(dark ? 0.4 : 0.7));
-    facet(V, [[8.6, -2.4], [8.6, 2.5], [10.8, 2.9], [13.0, 1.9], [13.2, -2.3]], ST(0.62 * k), 0, upish(V) * 0.6, dark ? SEAM_B : SEAM);   // 판 장갑
-    line(V.p(11, -2.2).x, V.p(11, -2.2).y, V.p(11, 2.6).x, V.p(11, 2.6).y, dark ? SEAM_B : SEAM);
-    facet(U, [[9.4, 0.2], [12, 3.0], [14.4, 0.2], [12, -2.6]], ST(0.78 * k), 0, upish(U) * 0.6, dark ? SEAM_B : SEAM);   // 팔꿈치 덮개
-    if (!dark) diamond(U.p(12, 0.3).x, U.p(12, 0.3).y, 0.8, GD(0.75));
+    const d = dark ? 0.72 : 1;
+    tube(sh, el, 2.6, 2.4, 0.62, dark);
+    const V = tube(el, lerp(el, hd, 0.82), 2.6, 2.2, 0.62, dark);
+    plate(el.x, el.y, 2.5, 2.5, 0.72 * d, 0.6);   // 팔꿈치 덮개
+    dot(el.x, el.y, GD(dark ? 0.35 : 0.75));
+    // 판 장갑 + 금 손목
+    const cuff = lerp(el, hd, 0.78);
+    L({ x: cuff.x + V.PX * 2.7, y: cuff.y + V.PY * 2.7 }, { x: cuff.x - V.PX * 2.7, y: cuff.y - V.PY * 2.7 }, GD(dark ? 0.35 : 0.72));
+    L({ x: cuff.x + V.PX * 2.7 + V.X * 0.6, y: cuff.y + V.PY * 2.7 + V.Y * 0.6 }, { x: cuff.x - V.PX * 2.7 + V.X * 0.6, y: cuff.y - V.PY * 2.7 + V.Y * 0.6 }, GD(dark ? 0.3 : 0.55));
+    plate(hd.x, hd.y, 2.6, 2.6, 0.6 * d, 0.6);
+    L({ x: hd.x - V.PX * 1.8, y: hd.y - V.PY * 1.8 }, { x: hd.x + V.PX * 1.8, y: hd.y + V.PY * 1.8 }, dark ? SEAM_B : SEAM);
   };
+  const pauldron = (/** @type {any} */ sh, /** @type {any} */ el, /** @type {boolean} */ dark) => {
+    const d = dark ? 0.72 : 1;
+    const ul = Math.hypot(el.x - sh.x, el.y - sh.y) || 1;
+    const vx = (el.x - sh.x) / ul * 0.45 + dx * 0.55, vy = (el.y - sh.y) / ul * 0.45 + dy * 0.55, vl = Math.hypot(vx, vy) || 1;
+    const P = (/** @type {number} */ k) => ({ x: sh.x + vx / vl * k, y: sh.y + vy / vl * k });
+    // 아래로 겹친 판 둘(금 테)
+    for (const [k, rx, ry] of [[4.0, 3.8, 2.2], [2.2, 4.5, 2.6]]) {
+      const c = P(k);
+      blob(c.x, c.y, rx + 0.7, ry + 0.7, SEAM);
+      blob(c.x, c.y, rx, ry, ST(0.6 * d));
+      for (let a = 0.05; a < Math.PI * 0.95; a += 0.05) dot(c.x + Math.cos(a) * rx, c.y + Math.sin(a) * ry, GD(dark ? 0.35 : 0.68));
+    }
+    // 큰 둥근 윗판 + 금 테 + 반짝임
+    const c = { x: P(-1.6).x + bx * 0.8, y: P(-1.6).y + by * 0.8 };
+    plate(c.x, c.y, 5.0, 3.9, 0.7 * d, 0.8);
+    for (let a = -0.2; a < Math.PI + 0.2; a += 0.04) dot(c.x + Math.cos(a) * 5.0, c.y + Math.sin(a) * 3.9, GD(dark ? 0.35 : 0.72));
+  };
+
+  leg(J.kneeB, J.footB, true);
   pauldron(J.shB, J.elbowB, true);
   arm(J.shB, J.elbowB, J.handB, true);
 
-  // 4) 다리 한 짝: 검은 속옷 위에 허벅지 판 셋(겹침), 각진 무릎 덮개(금 마름모), 앞 능선 있는 정강이 판, 끝이 뾰족한 쇠신
-  const leg = (/** @type {any} */ knee, /** @type {any} */ foot, /** @type {boolean} */ dark) => {
-    const k = dark ? 0.55 : 1, F = fr(J.hip, knee.x - J.hip.x, knee.y - J.hip.y), G = fr(knee, foot.x - knee.x, foot.y - knee.y);
-    const kk = F.p(3, 0);
-    cap(kk.x, kk.y, knee.x, knee.y, 2.0, mid(DARK, dark ? 0.15 : 0.3));
-    cap(knee.x, knee.y, foot.x, foot.y, 2.0, mid(DARK, dark ? 0.15 : 0.3));
-    for (let i = 0; i < 3; i++) slab(F, 0.4 + i * 4.6, 5.6 + i * 4.6, -2.9 + i * 0.1, 3.0 - i * 0.1, -2.7 + i * 0.1, 2.8 - i * 0.1, 0.6 * k, { dark, m0: 0.8, m1: 0.7 });
-    slab(G, 1.4, 12.8, -2.5, 3.0, -1.9, 2.3, 0.6 * k, { dark, m0: 1.2, m1: 0.8 });
-    // 쇠신: 정강이 끝에서 앞으로 꺾여 뾰족(앞 = 정강이 축의 앞)
-    facet(G, [[12.6, -2.4], [12.6, 2.6], [14.0, 5.0], [15.2, 6.6], [16.4, 6.4], [16.4, -2.6]], ST(0.62 * k), -0.4, 0.4, dark ? SEAM_B : SEAM);
-    for (const w of [1.4, 3.4]) line(G.p(13.0 + w * 0.3, w).x, G.p(13.0 + w * 0.3, w).y, G.p(16.3, w).x, G.p(16.3, w).y, dark ? SEAM_B : SEAM);
-    // 무릎 덮개
-    facet(F, [[13.2, 0.4], [16, 3.9], [18.8, 0.6], [16.2, -2.6]], ST(0.8 * k), 0, upish(F) * 0.5, dark ? SEAM_B : SEAM);
-    diamond(F.p(16, 1.0).x, F.p(16, 1.0).y, 1.3, dark ? GD(0.35) : GD(0.7));
+  // 3) 몸통: 사슬 허리 → 통 같은 가슴판(반짝임·그늘) → 목 받침(금 테) → 허리띠(금 고리) → 허리 아래 가리개
+  for (let i = 0; i < 6; i++) {   // 사슬 갑옷(허리~엉덩이): 어두운 바탕에 격자 점
+    const p0 = Ft.p(9 + i * 2, 0), p1 = Ft.p(11 + i * 2, 0);
+    cap(p0.x, p0.y, p1.x, p1.y, 4.3 - i * 0.05, R(STEEL, 0.22));
+  }
+  for (let q = 10; q <= 20.5; q += 0.5) for (let w = -4; w <= 4; w += 0.5) {
+    if (((q * 2 + w * 2) | 0) % 2 === 0) { const p = Ft.p(q, w); const o = S.px.get(`${Math.round(p.x * K)},${Math.round(p.y * K)}`); if (o) dot(p.x, p.y, R(STEEL, 0.42)); }
+  }
+  // 가슴판(크고 불룩)
+  const ch = Ft.p(4.6, 1.4);
+  blob(ch.x, ch.y, 8.0, 7.6, SEAM);
+  blob(ch.x, ch.y, 7.2, 6.9, ST(0.64));
+  // 아래쪽 그늘(보라) · 위 앞쪽 반짝임
+  for (let a = 0.3; a < 2.6; a += 0.03) for (const r of [0.88, 0.94]) dot(ch.x + Math.cos(a) * 7.2 * r, ch.y + Math.sin(a) * 6.9 * r, ST(0.4));
+  for (let a = -2.2; a < -0.7; a += 0.03) dot(ch.x + Math.cos(a) * 4.6, ch.y + Math.sin(a) * 4.4, ST(0.98), 10);
+  for (let a = -1.9; a < -1.0; a += 0.03) dot(ch.x + Math.cos(a) * 3.9, ch.y + Math.sin(a) * 3.7, ST(0.98), 10);
+  // 가슴 가운데 능선(앞쪽 세로)
+  L(Ft.p(-0.5, 7.0), Ft.p(9.6, 6.6), ST(0.85));
+  // 가슴판 아래 금 테
+  for (let a = 0.2; a < 2.9; a += 0.03) dot(ch.x + Math.cos(a) * 7.6, ch.y + Math.sin(a) * 7.3, GD(0.66));
+  // 목 받침
+  const nk = Ft.p(-2.0, 0.4);
+  blob(nk.x, nk.y, 4.0, 2.6, SEAM);
+  blob(nk.x, nk.y, 3.4, 2.0, ST(0.6));
+  for (let a = -Math.PI; a < 0; a += 0.05) dot(nk.x + Math.cos(a) * 3.4, nk.y + Math.sin(a) * 2.0, GD(0.72));
+  // 허리띠 + 금 고리
+  const bl = Ft.p(13.2, 0);
+  L(Ft.p(12.6, -4.5), Ft.p(12.6, 4.6), GD(0.3)); L(Ft.p(13.2, -4.5), Ft.p(13.2, 4.7), GD(0.4)); L(Ft.p(13.8, -4.4), Ft.p(13.8, 4.6), GD(0.3));
+  const bk = Ft.p(13.2, 4.4);
+  blob(bk.x, bk.y, 1.3, 1.3, GD(0.78));
+  dot(bk.x, bk.y, GD(0.3));
+  void bl;
+  // 허리 아래 가리개(앞·뒤): 금 테 두른 판
+  const tasset = (/** @type {any} */ knee, /** @type {number} */ side, /** @type {boolean} */ dark) => {
+    const F = fr(J.hip, knee.x - J.hip.x, knee.y - J.hip.y);
+    const pts = [F.p(-2.6, side * 0.2), F.p(-2.6, side * 4.6), F.p(5.8, side * 5.0), F.p(6.6, side * 0.6)];
+    poly(pts.map((q) => ({ x: q.x - F.PX * 0.0, y: q.y })), SEAM, 0, 0);
+    const inner = [F.p(-2.2, side * 0.6), F.p(-2.2, side * 4.2), F.p(5.4, side * 4.5), F.p(6.0, side * 1.0)];
+    poly(inner, ST(dark ? 0.36 : 0.62), F.PX * side * 0.5, F.PY * side * 0.5 - 0.3);
+    L(F.p(5.6, side * 0.8), F.p(5.4, side * 4.5), GD(dark ? 0.35 : 0.7));
+    L(F.p(-1.6, side * 2.6), F.p(4.8, side * 2.8), ST(dark ? 0.5 : 0.95), dark ? 0 : 6);
   };
-  leg(J.kneeB, J.footB, true);
+  tasset(J.kneeB, -1, true);
 
-  // 5) 몸통: 검은 속옷 → 각진 등판·가슴판(두 면, 가운데 능선, 금 테) → 겹친 배 판 셋 → 허리 아래 가리개
-  cap(J.shoulder.x, J.shoulder.y, J.hip.x, J.hip.y, 4.0, mid(DARK, 0.3));
-  facet(Ft, [[-1.0, -4.8], [-1.6, 1.0], [10.6, 1.4], [11.2, -4.4]], ST(0.48), 0, -0.5);          // 등·옆 판
-  facet(Ft, [[-1.6, 1.0], [-1.0, 4.4], [4.6, 6.4], [4.6, 1.2]], ST(0.78), -0.6, 0.5);            // 가슴 윗면
-  facet(Ft, [[4.6, 1.2], [4.6, 6.4], [9.6, 5.0], [11.2, 2.4], [10.6, 1.4]], ST(0.62), 0.25, 0.7); // 가슴 아랫면
-  line(Ft.p(-1.4, 1.0).x, Ft.p(-1.4, 1.0).y, Ft.p(10.6, 1.4).x, Ft.p(10.6, 1.4).y, ST(0.9));      // 옆 능선
-  line(Ft.p(4.6, 1.4).x, Ft.p(4.6, 1.4).y, Ft.p(4.6, 6.2).x, Ft.p(4.6, 6.2).y, ST(0.95));         // 가슴 꺾임
-  edges([Ft.p(11.2, -4.4), Ft.p(10.8, 1.4), Ft.p(11.2, 2.4), Ft.p(9.6, 5.0)], GD(0.68), false);  // 가슴판 아래 금 테
-  for (let i = 0; i < 3; i++) slab(Ft, 11.4 + i * 2.2, 13.8 + i * 2.2, -4.3 + i * 0.1, 4.2 - i * 0.3, -4.1 + i * 0.1, 3.9 - i * 0.3, 0.58, { m0: 1.4, m1: 1.4 });
-  // 목 받침 + 금 목 테
-  facet(Ft, [[-3.6, -2.6], [-3.9, 2.9], [-0.6, 3.6], [-0.4, -3.2]], ST(0.6), -0.3, 0.4);
-  line(Ft.p(-0.9, -4.6).x, Ft.p(-0.9, -4.6).y, Ft.p(-1.2, 4.2).x, Ft.p(-1.2, 4.2).y, GD(0.75));
-  // 허리 아래 가리개: 앞(넓적다리 위로)·뒤
-  const Fth = fr(J.hip, J.kneeF.x - J.hip.x, J.kneeF.y - J.hip.y), Fbh = fr(J.hip, J.kneeB.x - J.hip.x, J.kneeB.y - J.hip.y);
-  slab(Fbh, -1.5, 5.0, -4.2, -0.4, -4.6, -0.8, 0.42, { gold: true });
-  slab(Fth, -1.8, 6.4, 0.6, 4.6, 1.0, 5.0, 0.62, { gold: true });
+  // 4) 투구: 위가 둥근 통 투구, 앞은 평평한 얼굴 가리개 + 금 이마 테 + 가운데 금 세로줄, 눈 틈(붉은 빛 한 점), 숨구멍
+  const Hf = fr(H, -ux, -uy);   // s 아래, w 앞
+  const helm = [Hf.p(-5.4, -3.4), Hf.p(-6.0, 0.2), Hf.p(-5.2, 3.4), Hf.p(-3.8, 4.8), Hf.p(4.0, 4.8), Hf.p(4.6, 2.0), Hf.p(4.4, -3.6), Hf.p(2.0, -4.6), Hf.p(-3.4, -4.6)];
+  poly(helm.map((q) => ({ x: q.x + (q.x - H.x) * 0.16, y: q.y + (q.y - H.y) * 0.16 })), SEAM);
+  poly(helm, ST(0.62), -0.2 * fx2, -0.5);
+  poly([Hf.p(-3.8, 4.8), Hf.p(4.0, 4.8), Hf.p(4.4, 2.6), Hf.p(-3.4, 2.6)], ST(0.5), 0.6 * fx2, 0.1);     // 앞면(평평)
+  poly([Hf.p(-5.4, -3.4), Hf.p(-6.0, 0.2), Hf.p(-5.2, 3.4), Hf.p(-3.6, 2.4), Hf.p(-4.2, -3.0)], ST(0.85), -0.3, -0.7);   // 윗면(빛)
+  for (let a = -2.6; a < -1.0; a += 0.05) dot(H.x + Math.cos(a) * 3.4, H.y + Math.sin(a) * 3.6, ST(0.98), 10);
+  L(Hf.p(-3.4, 2.7), Hf.p(-3.4, 5.0), GD(0.78)); L(Hf.p(-2.8, 2.7), Hf.p(-2.8, 5.0), GD(0.6));   // 금 이마 테
+  L(Hf.p(-3.6, 2.4), Hf.p(-5.0, -2.8), GD(0.66));                                                  // 테가 옆으로 돌아감
+  L(Hf.p(-2.4, 4.9), Hf.p(4.0, 4.9), GD(0.72));                                                    // 가운데 세로 금줄(앞 끝)
+  for (const q of [-1.4, -0.9]) L(Hf.p(q, 0.6), Hf.p(q, 4.6), INK);                               // 눈 틈
+  dot(Hf.p(-1.15, 3.6).x, Hf.p(-1.15, 3.6).y, look.eye, 160);
+  dot(Hf.p(-1.15, 4.1).x, Hf.p(-1.15, 4.1).y, look.eye, 120);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) dot(Hf.p(1.2 + i * 0.9, 3.4 + j * 0.8).x, Hf.p(1.2 + i * 0.9, 3.4 + j * 0.8).y, INK);   // 숨구멍
+  L(Hf.p(4.2, -3.4), Hf.p(4.5, 4.5), GD(0.6));                                                     // 아래 금 테
 
-  // 6) 투구: 각진 닫힌 투구 — 윗면·옆면·앞면 세 면, 앞으로 뾰족한 얼굴 가리개, 눈 틈 붉은 빛, 숨구멍, 위 가시, 아래 금 테
-  const Hf = fr(H, -ux, -uy);   // s 아래, w 앞(얼굴)
-  facet(Hf, [[-5.0, -2.6], [-5.6, 1.0], [-3.4, 4.2], [-1.0, 4.7], [0.6, 5.7], [2.4, 4.5], [4.4, 2.6], [4.6, -1.6], [3.2, -4.3], [-2.6, -4.5]], ST(0.5), 0, -0.4);
-  facet(Hf, [[-5.0, -2.6], [-5.6, 1.0], [-3.4, 4.2], [-2.8, 2.4], [-3.6, -3.0]], ST(0.86), -0.8, 0.1, 0);       // 윗면
-  facet(Hf, [[-3.4, 4.2], [-1.0, 4.7], [0.6, 5.7], [2.4, 4.5], [4.4, 2.6], [3.0, 2.0], [-2.8, 2.4]], ST(0.7), 0.1, 0.75, 0);   // 앞면
-  edges(Hf === null ? [] : [Hf.p(-5.6, 1.0), Hf.p(-3.4, 4.2)], ST(0.97), false);
-  line(Hf.p(-2.8, 2.4).x, Hf.p(-2.8, 2.4).y, Hf.p(3.0, 2.0).x, Hf.p(3.0, 2.0).y, ST(0.95));                  // 앞 모서리
-  line(Hf.p(-3.6, -3.0).x, Hf.p(-3.6, -3.0).y, Hf.p(-2.8, 2.4).x, Hf.p(-2.8, 2.4).y, ST(0.75));
-  for (const q of [-0.9, -0.4]) line(Hf.p(q, 0.6).x, Hf.p(q, 0.6).y, Hf.p(q - 0.1, 5.0).x, Hf.p(q - 0.1, 5.0).y, INK);   // 눈 틈
-  line(Hf.p(-0.65, 2.6).x, Hf.p(-0.65, 2.6).y, Hf.p(-0.7, 4.7).x, Hf.p(-0.7, 4.7).y, look.eye, 160);
-  for (let i = 0; i < 3; i++) dot(Hf.p(1.8 + i * 0.7, 3.4 - i * 0.5).x, Hf.p(1.8 + i * 0.7, 3.4 - i * 0.5).y, INK);   // 숨구멍
-  facet(Hf, [[-5.2, -0.9], [-5.5, 1.1], [-9.6, 0.3]], ST(0.9), -0.6, 0.3);                                         // 위 가시
-  edges([Hf.p(3.2, -4.3), Hf.p(4.6, -1.6), Hf.p(4.4, 2.6)], GD(0.7), false);                                         // 아래 금 테
-
-  // 7) 앞 다리 · 8) 앞 팔 · 9) 앞 어깨받이(팔 위를 덮는다)
+  // 5) 앞 다리 → 앞 가리개 → 붉은 앞천 → 앞 팔 → 앞 어깨받이
   leg(J.kneeF, J.footF, false);
+  tasset(J.kneeF, 1, false);
+  {   // 붉은 앞천: 허리띠 앞에서 무릎 아래까지 늘어지고 걸음에 따라 뒤로 끌린다, 끝은 해짐
+    const top = Ft.p(13.6, 4.4), top2 = Ft.p(13.6, 0.6);
+    const len = 17, sw = sway * 1.2 - 1.0;
+    const hx = dx * 0.5, hy = dy * 0.5 + 0.5, hl = Math.hypot(hx, hy) || 1;   // 몸통 축과 아래 사이로 늘어진다(구르면 몸 따라 돈다)
+    const at = (/** @type {any} */ o, /** @type {number} */ t) => ({ x: o.x + hx / hl * len * t + sw * t * t, y: o.y + hy / hl * len * t });
+    const pts = [];
+    for (let i = 0; i <= 8; i++) pts.push(at(top, i / 8));
+    pts.push({ x: at(top, 1).x - 0.8, y: at(top, 1).y + 0.8 }, { x: (at(top, 1).x + at(top2, 1).x) / 2, y: at(top, 1).y - 0.6 }, { x: at(top2, 1).x + 0.6, y: at(top2, 1).y + 1.0 });
+    for (let i = 8; i >= 0; i--) pts.push(at(top2, i / 8));
+    poly(pts.map((q) => ({ x: q.x, y: q.y })), SEAM_B);
+    poly(pts, R(TABARD, 0.55), 0.2, -0.2);
+    for (let i = 1; i < 8; i++) L(at(lerp(top, top2, 0.55), i / 8), at(lerp(top, top2, 0.55), (i + 1) / 8), R(TABARD, 0.3));   // 가운데 주름
+    for (let i = 0; i < 8; i++) L(at(lerp(top, top2, 0.12), i / 8), at(lerp(top, top2, 0.12), (i + 1) / 8), R(TABARD, 0.85));  // 앞 가장자리 빛
+    L(lerp(top, top2, 0), lerp(top, top2, 1), GD(0.7));   // 위 금 테
+  }
   arm(J.shF, J.elbowF, J.handF, false);
   pauldron(J.shF, J.elbowF, false);
   return S;
@@ -498,7 +534,7 @@ const scene = (/** @type {any} */ app) => ({
     app.renderer.setEnvironment({
       palette: 'man',
       sky: { top: hexToLinear(KEY), bottom: hexToLinear(KEY), gain: 1 },
-      sun: { dir: [0.55, 0.83], intensity: 1.35, wrap: 0.2, face: 0.45, color: [1.0, 0.92, 0.82] },
+      sun: { dir: HI ? [-0.35, 0.94] : [0.55, 0.83], intensity: 1.35, wrap: 0.2, face: 0.45, color: [1.0, 0.92, 0.82] },
       ambient: { near: [0.14, 0.13, 0.16], far: [0.14, 0.13, 0.16] },
       bloom: { halo: 0, enabled: false }, lights: { dither: 0, wobble: 0 }, grade: { dither: 0 },
     });
