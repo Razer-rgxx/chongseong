@@ -61,6 +61,7 @@ func _init() -> void:
 		test_request_body,
 		test_ai_script,
 		test_readme_examples,
+		test_vault,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -430,6 +431,42 @@ func test_out_of_fight_carries_over() -> void:
 	st2.add_next_fight_stun(1)
 	st2.set_sword(DefaultSword.make(T))
 	check(st2.crack == [0, 0, 0] and st2.can_use_skill(0, DATE) and st2.pending_stun == 1, "새 검: 금·횟수만 지움")
+
+
+## 보관함: 새로 새겨도 들던 검은 없어지지 않고, 바꿔 들어도 검마다 금·하루 횟수가 남는다.
+func test_vault() -> void:
+	var st: SaveState = SaveState.new()
+	st.set_sword(DefaultSword.make(T))
+	var a: SwordData = make_sword([{"w": "enemy_hp", "n": 2}], [{"w": "self_hp", "n": 1}])
+	a.name = "검A"
+	a.from_ai = true
+	var c: SwordData = make_sword([{"w": "enemy_hp", "n": 3}], [{"w": "self_hp", "n": 1}])
+	c.name = "검B"
+	c.from_ai = true
+	st.set_sword(a)
+	check(st.vault.is_empty(), "기본 검은 보관하지 않음")
+	st.add_crack(0)
+	st.add_daily_limit(0, 1, DATE)
+	st.note_use(0, DATE)
+	st.set_sword(c)
+	check(st.sword == c and st.vault.size() == 1 and st.vault[0]["sword"] == a, "새로 새기면 들던 검은 보관함으로")
+	check(st.crack == [0, 0, 0] and st.can_use_skill(0, DATE), "새 검은 금·횟수 없이")
+	check(st.save_to(TEST_SAVE), "보관함 저장")
+	var st2: SaveState = SaveState.load_from(TEST_SAVE)
+	check(st2.vault.size() == 1 and (st2.vault[0]["sword"] as SwordData).name == "검A" and st2.sword.name == "검B", "보관함 저장 왕복")
+	check(st2.equip(0), "보관함 검 들기")
+	check(st2.sword.name == "검A" and (st2.vault[0]["sword"] as SwordData).name == "검B", "들던 검과 자리 바꿈")
+	check(st2.crack == [0, 1, 1] and not st2.can_use_skill(0, DATE), "바꿔 들어도 그 검의 금·하루 횟수는 그대로")
+	st2.equip(0)
+	check(st2.sword.name == "검B" and st2.crack == [0, 0, 0], "다시 바꿔도 그대로")
+	check(not st2.equip(5) and not st2.equip(-1), "없는 칸은 못 듦")
+	for i: int in SaveState.VAULT_MAX:
+		st2.vault.append({"sword": a})
+	check(st2.vault_full(), "보관함 한도")
+	var bad: Dictionary = st2.to_dict()
+	bad["vault"] = [null, {"sword": "검"}, 3, {"sword": a.to_dict(), "crack": "x"}]
+	var st3: SaveState = SaveState.from_dict(bad)
+	check(st3.vault.size() == 1 and st3.vault[0]["crack"] == [0, 0, 0], "깨진 보관함 칸은 버림")
 
 
 # ---------- 적 검객 ----------

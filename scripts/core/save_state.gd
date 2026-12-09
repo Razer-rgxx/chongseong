@@ -1,13 +1,18 @@
 class_name SaveState
 extends RefCounted
-## user://save.json 에 남는 것: 만든 검, 새김 변경권, 판 밖 대가(다음 판 못 움직임, 하루 횟수, 검의 금),
+## user://save.json 에 남는 것: 만든 검(들고 있는 검 + 보관함), 새김 변경권, 판 밖 대가(다음 판 못 움직임, 하루 횟수, 검의 금),
 ## 탑 진행(층·최고 층), 동전·변경권 조각·회복약.
 
 const PATH: String = "user://save.json"
 const MAX_PENDING_STUN: int = 5
 const MAX_CRACK: int = 5
+## 보관함에 둘 수 있는 검 수.
+const VAULT_MAX: int = 50
 
 var sword: SwordData = null
+## 보관함: 예전에 새긴 검들. 검마다 금·하루 횟수를 같이 둔다(바꿔 들어도 대가가 지워지지 않게).
+## 한 칸 = {sword: SwordData, crack, daily_date, daily_uses, daily_limits}
+var vault: Array[Dictionary] = []
 ## 새김 변경권. 처음 1개(무료)로 시작해 쓰면 0.
 var tickets: int = 1
 ## 다음 판 시작 기절(낱말 숫자 n, 초는 RuleWords.seconds("next_fight_stun", n)).
@@ -77,18 +82,48 @@ func add_crack(except_i: int) -> void:
 			crack[j] = mini(crack[j] + 1, MAX_CRACK)
 
 
-## 새 검을 들면 그 검에 걸린 금과 하루 횟수는 지운다(다음 판 못 움직임은 몸에 남는다).
+## 새 검을 든다: 들던 검(AI가 새긴 것)은 금·하루 횟수와 함께 보관함 맨 앞에 넣고,
+## 새 검은 금·하루 횟수 없이 시작한다(다음 판 못 움직임은 몸에 남는다).
 func set_sword(s: SwordData) -> void:
+	if sword != null and sword.from_ai and sword != s:
+		vault.push_front(_pack())
 	sword = s
 	crack = [0, 0, 0]
 	daily_uses = [0, 0, 0]
 	daily_limits = [-1, -1, -1]
 
 
+## 보관함이 꽉 차서 새로 새기면 들던 검을 둘 곳이 없다.
+func vault_full() -> bool:
+	return sword != null and sword.from_ai and vault.size() >= VAULT_MAX
+
+
+## 보관함 i번 검을 든다: 들던 검은 그 자리에 들어간다(금·하루 횟수는 검마다 그대로).
+func equip(i: int) -> bool:
+	if i < 0 or i >= vault.size():
+		return false
+	var e: Dictionary = vault[i]
+	vault.remove_at(i)
+	if sword != null and sword.from_ai:
+		vault.insert(i, _pack())
+	sword = e["sword"]
+	crack = _ints3(e.get("crack"), 0)
+	daily_date = String(e.get("daily_date", ""))
+	daily_uses = _ints3(e.get("daily_uses"), 0)
+	daily_limits = _ints3(e.get("daily_limits"), -1)
+	return true
+
+
+func _pack() -> Dictionary:
+	return {"sword": sword, "crack": Array(crack), "daily_date": daily_date,
+		"daily_uses": Array(daily_uses), "daily_limits": Array(daily_limits)}
+
+
 func to_dict() -> Dictionary:
 	return {
 		"version": 1,
 		"sword": sword.to_dict() if sword != null else null,
+		"vault": _vault_dicts(),
 		"tickets": tickets,
 		"pending_stun": pending_stun,
 		"crack": Array(crack),
@@ -106,6 +141,15 @@ func to_dict() -> Dictionary:
 	}
 
 
+func _vault_dicts() -> Array:
+	var out: Array = []
+	for e: Dictionary in vault:
+		var d: Dictionary = e.duplicate()
+		d["sword"] = (e["sword"] as SwordData).to_dict()
+		out.append(d)
+	return out
+
+
 static func _ints3(v: Variant, fallback: int) -> Array[int]:
 	var out: Array[int] = [fallback, fallback, fallback]
 	if typeof(v) == TYPE_ARRAY:
@@ -119,6 +163,14 @@ static func from_dict(d: Dictionary) -> SaveState:
 	var s: SaveState = SaveState.new()
 	if typeof(d.get("sword")) == TYPE_DICTIONARY:
 		s.sword = SwordData.from_dict(d["sword"])
+	if typeof(d.get("vault")) == TYPE_ARRAY:
+		for v: Variant in d["vault"]:
+			if typeof(v) != TYPE_DICTIONARY or typeof(v.get("sword")) != TYPE_DICTIONARY or s.vault.size() >= VAULT_MAX:
+				continue
+			var vd: Dictionary = v
+			s.vault.append({"sword": SwordData.from_dict(vd["sword"]), "crack": Array(_ints3(vd.get("crack"), 0)),
+				"daily_date": String(vd.get("daily_date", "")), "daily_uses": Array(_ints3(vd.get("daily_uses"), 0)),
+				"daily_limits": Array(_ints3(vd.get("daily_limits"), -1))})
 	s.tickets = maxi(0, int(d.get("tickets", 1)))
 	s.pending_stun = clampi(int(d.get("pending_stun", 0)), 0, MAX_PENDING_STUN)
 	s.crack = _ints3(d.get("crack"), 0)

@@ -14,6 +14,8 @@ var _ad_btn: Button
 var _status: Label
 var _tickets: Label
 var _card: VBoxContainer
+var _vault_title: Label
+var _vault: VBoxContainer
 var _client: ClaudeClient
 
 
@@ -68,6 +70,12 @@ func _ready() -> void:
 	_card.add_theme_constant_override("separation", 10)
 	panel.add_child(_card)
 
+	_vault_title = UiTheme.label("", 33, UiTheme.ACCENT)
+	col.add_child(_vault_title)
+	_vault = VBoxContainer.new()
+	_vault.add_theme_constant_override("separation", 10)
+	col.add_child(_vault)
+
 	_client = ClaudeClient.new()
 	add_child(_client)
 	_client.finished.connect(_on_forged)
@@ -94,7 +102,9 @@ func _field(col: VBoxContainer, title: String, hint: String) -> LineEdit:
 func refresh() -> void:
 	var st: SaveState = Game.state
 	_tickets.text = "새김 변경권 %d개%s" % [st.tickets, "  (처음 한 번은 무료)" if st.sword == null and st.tickets > 0 else ""]
-	_forge_btn.disabled = st.tickets <= 0 or _client.busy
+	_forge_btn.disabled = st.tickets <= 0 or _client.busy or st.vault_full()
+	if st.vault_full() and not _client.busy:
+		_status.text = "보관함이 가득 찼습니다 (%d자루)" % SaveState.VAULT_MAX
 	_ad_btn.visible = st.tickets <= 0
 	for c: Node in _card.get_children():
 		c.queue_free()
@@ -129,6 +139,51 @@ func refresh() -> void:
 	box.add_child(pv)
 	for i: int in sw.skills.size():
 		_card.add_child(UiTheme.label(UiTheme.skill_lines(sw.skills[i], Game.state.crack[i]), 22))
+	_refresh_vault()
+
+
+## 보관함: 예전에 새긴 검들. "들기"를 누르면 들던 검과 바꾼다.
+func _refresh_vault() -> void:
+	var st: SaveState = Game.state
+	for c: Node in _vault.get_children():
+		c.queue_free()
+	_vault_title.text = "보관함 (%d/%d)" % [st.vault.size(), SaveState.VAULT_MAX]
+	if st.vault.is_empty():
+		_vault.add_child(UiTheme.label("새로 새기면 들던 검이 여기에 남습니다.", 22, UiTheme.DIM))
+		return
+	for i: int in st.vault.size():
+		var sw: SwordData = st.vault[i]["sword"]
+		var panel: PanelContainer = PanelContainer.new()
+		_vault.add_child(panel)
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		panel.add_child(row)
+		var view: SwordCard = SwordCard.new()
+		view.setup(sw.design, sw.engrave, 1)
+		view.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(view)
+		var info: VBoxContainer = VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		info.add_child(UiTheme.label(sw.name, 26, UiTheme.ACCENT))
+		var names: PackedStringArray = []
+		for sk: SwordData.Skill in sw.skills:
+			names.append(sk.name)
+		info.add_child(UiTheme.label("기술: " + " · ".join(names), 20, UiTheme.DIM))
+		var btn: Button = UiTheme.button("들기", 22)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.disabled = _client.busy
+		btn.pressed.connect(_on_equip.bind(i))
+		row.add_child(btn)
+
+
+func _on_equip(i: int) -> void:
+	if _client.busy or not Game.state.equip(i):
+		return
+	Game.save()
+	_status.text = "들었다: %s" % Game.state.sword.name
+	refresh()
+	sword_changed.emit()
 
 
 func _cells() -> Dictionary:
@@ -139,7 +194,7 @@ func _cells() -> Dictionary:
 
 
 func _on_forge() -> void:
-	if Game.state.tickets <= 0 or _client.busy:
+	if Game.state.tickets <= 0 or _client.busy or Game.state.vault_full():
 		return
 	_status.text = "새기는 중…"
 	_forge_btn.disabled = true
@@ -148,13 +203,15 @@ func _on_forge() -> void:
 
 func _on_forged(r: Dictionary) -> void:
 	var st: SaveState = Game.state
-	st.set_sword(r["sword"])
 	if r["from_ai"]:
+		st.set_sword(r["sword"])
 		st.tickets -= 1
 		_status.text = "새겼다: %s" % (r["sword"] as SwordData).name
 	else:
-		# 기본 검으로 돌아간다. 변경권은 쓰지 않는다.
-		_status.text = "키 없음" if r["note"] == "키 없음" else "새기기 실패(%s) — 기본 검을 씁니다" % r["note"]
+		# 들던 검은 그대로 둔다(없으면 기본 검). 변경권은 쓰지 않는다.
+		if st.sword == null:
+			st.set_sword(r["sword"])
+		_status.text = "키 없음" if r["note"] == "키 없음" else "새기기 실패(%s) — %s" % [r["note"], "들던 검을 그대로 씁니다" if st.sword.from_ai else "기본 검을 씁니다"]
 	Game.save()
 	refresh()
 	sword_changed.emit()
