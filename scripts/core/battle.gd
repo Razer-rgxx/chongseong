@@ -30,6 +30,9 @@ const FALL_IFRAMES: int = 60
 ## 회복약 마시는 동안(맞으면 쏟는다).
 const DRINK_TICKS: int = 30
 const MOB_IFRAMES: int = 12
+## 순간이동(teleport_behind): 적 등 뒤 이만큼 떨어진 곳, 옮긴 뒤 잠깐 맞지 않는다.
+const BLINK_GAP: float = 30.0
+const BLINK_IFRAMES: int = 10
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var save: SaveState
@@ -406,11 +409,17 @@ func _fire_skill(a: Fighter, b: Fighter) -> void:
 	if a == me:
 		save.note_use(i, date)
 	var targeted: bool = false
+	var blink_from: float = NAN
 	for e: Dictionary in eff:
 		if String(e["w"]) in ["enemy_hp", "enemy_skip", "win_now"]:
 			targeted = true
+		elif String(e["w"]) == "teleport_behind" and (b != foe or foe_awake):
+			blink_from = a.x
+			_teleport_behind(a, b)
 	var res: String = _target_result(a, b, SKILL_RANGE, SKILL_HEIGHT) if targeted else "self"
 	var ev: Dictionary = {"skill": i, "name": sk.name, "text": sk.text, "effects": eff, "result": res}
+	if not is_nan(blink_from):
+		ev["blink_from"] = blink_from
 	var dmg: int = 0
 	for e: Dictionary in eff:
 		var n: int = int(e["n"])
@@ -460,6 +469,17 @@ func _fire_skill(a: Fighter, b: Fighter) -> void:
 		_ev(b, res, {"by": "skill"})
 	for c: Dictionary in sk.costs[k]:
 		_apply_cost(a, i, c)
+
+
+## 적 등 뒤(적이 보는 쪽의 반대)로 옮기고 적을 바라본다. 등 뒤가 벽이면 앞쪽으로. 옮기는 순간 잠깐 맞지 않는다.
+func _teleport_behind(a: Fighter, b: Fighter) -> void:
+	var x: float = b.x - b.face * BLINK_GAP
+	if x < left_wall or x > right_wall:
+		x = b.x + b.face * BLINK_GAP
+	a.x = clampf(x, left_wall, right_wall)
+	a.vx = 0.0
+	a.face = 1 if b.x >= a.x else -1
+	a.iframe_t = maxi(a.iframe_t, BLINK_IFRAMES)
 
 
 func _apply_cost(f: Fighter, i: int, c: Dictionary) -> void:

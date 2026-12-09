@@ -332,6 +332,11 @@ func _on_event(e: Dictionary) -> void:
 		"slash":
 			_sfx.play("swing", -6.0, 0.92 + 0.04 * (battle.tick % 5))
 		"skill":
+			if e.has("blink_from"):
+				# 순간이동: 떠난 자리와 닿은 자리에 번쩍
+				var col: Color = SwordPainter.glow_color((v as FighterView).fighter.sword.design)
+				_fx.hit(_world.to_global(Vector2(float(e["blink_from"]), GROUND_Y - 30.0)), Vector2(0, -1), col, 1.2)
+				_fx.hit(_world.to_global(Vector2((v as FighterView).fighter.x, GROUND_Y - 30.0)), Vector2(0, -1), col, 1.2)
 			_play_skill_fx(v as FighterView, e)
 			_sfx.play("cast", -4.0)
 			if e["who"] == "me":

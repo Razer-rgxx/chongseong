@@ -3,7 +3,7 @@ extends RefCounted
 ## 코드가 실행할 수 있는 규칙 낱말. AI가 준 낱말은 여기서 거르고, 숫자는 표의 범위로 자른다.
 ## 낱말 하나 = {"w": 낱말, "n": 숫자}. 숫자 없는 낱말(win_now, sword_crack)은 n = 1.
 
-const EFFECTS: PackedStringArray = ["enemy_hp", "self_hp", "shield", "enemy_skip", "win_now"]
+const EFFECTS: PackedStringArray = ["enemy_hp", "self_hp", "shield", "enemy_skip", "win_now", "teleport_behind"]
 const COSTS: PackedStringArray = ["no_attack", "stun", "self_hp", "next_fight_stun", "daily_limit", "sword_crack"]
 ## 판 밖에 걸리는 대가. 판을 끝내는 효과(win_now)는 이것만 받는다.
 const OUT_OF_FIGHT: PackedStringArray = ["next_fight_stun", "daily_limit", "sword_crack"]
@@ -78,6 +78,8 @@ static func describe_effect(e: Dictionary) -> String:
 			return "적 %s 멈춤" % _sec("enemy_skip", n)
 		"win_now":
 			return "즉시 승리"
+		"teleport_behind":
+			return "적 등 뒤로 순간이동"
 	return "?"
 
 

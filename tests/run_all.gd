@@ -23,6 +23,7 @@ func _init() -> void:
 		test_cost_stun_and_no_attack,
 		test_cost_self_hp,
 		test_roll_iframes,
+		test_teleport_behind,
 		test_cooldown,
 		test_cost_daily_limit,
 		test_cost_sword_crack,
@@ -307,6 +308,25 @@ func test_roll_iframes() -> void:
 			check(kinds(evs, "me").has("dodge") and b.me.hp == Battle.MAX_HP, "구르면 짧게 무적: 피함")
 		else:
 			check(kinds(evs, "me").has("hurt") and b.me.hp == Battle.MAX_HP - 1, "안 구르면 맞음")
+
+
+func test_teleport_behind() -> void:
+	check(RuleWords.clamp_effect({"word": "teleport_behind", "n": 5}, T) == {"w": "teleport_behind", "n": 1}, "순간이동 낱말 받음(n=1)")
+	check(RuleWords.describe_effect({"w": "teleport_behind", "n": 1}) == "적 등 뒤로 순간이동", "순간이동 설명")
+	# 멀리 떨어진 적 등 뒤로 가서, 같은 기술의 피해가 닿는다
+	var b: Battle = duel(make_sword([{"w": "teleport_behind", "n": 1}, {"w": "enemy_hp", "n": 3}], [{"w": "no_attack", "n": 1}]), SaveState.new(), 1, 400.0)
+	b.foe.face = -1
+	var hp0: int = b.foe.hp
+	var e: Dictionary = cast(b, 0)
+	check(e.has("blink_from"), "순간이동 일")
+	check(absf(b.me.x - (b.foe.x + Battle.BLINK_GAP)) < 4.0 and b.me.face == -1, "적 등 뒤에서 적을 봄 (나 %.0f, 적 %.0f)" % [b.me.x, b.foe.x])
+	check(String(e.get("result", "")) == "hit" and b.foe.hp == hp0 - 3, "옮긴 뒤 피해가 닿음 (%s)" % e.get("result", ""))
+	# 적 등 뒤가 벽이면 앞쪽으로
+	b = duel(make_sword([{"w": "teleport_behind", "n": 1}], [{"w": "no_attack", "n": 1}]), SaveState.new(), 1, 300.0)
+	b.foe.x = b.right_wall - 5.0
+	b.foe.face = -1
+	cast(b, 0)
+	check(b.me.x < b.foe.x and b.me.x >= b.left_wall, "등 뒤가 벽이면 앞으로")
 
 
 func test_cooldown() -> void:
