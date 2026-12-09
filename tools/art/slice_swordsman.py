@@ -8,6 +8,8 @@ from pathlib import Path
 from PIL import Image
 
 ROWS = ["player", "enemy_ash_knight", "enemy_frost_widow", "enemy_bone_choir"]
+# 폰 GPU는 4096칸보다 넓은 그림을 못 읽는 일이 많아, 한 사람 그림을 COLS칸씩 여러 줄로 접는다(frames.json의 cols와 같게).
+COLS = 11
 
 root = Path(sys.argv[1])
 parts = [Image.open(p).convert("RGBA") for p in sys.argv[2:]]
@@ -28,7 +30,16 @@ for y in range(im.size[1]):
             px[x, y] = (0, 0, 0, 0)
 out = root / "assets" / "swordsman"
 out.mkdir(parents=True, exist_ok=True)
+def fold(strip):
+    n = strip.size[0] // cell
+    rows = (n + COLS - 1) // COLS
+    g = Image.new("RGBA", (COLS * cell, rows * cell), (0, 0, 0, 0))
+    for i in range(n):
+        g.paste(strip.crop((i * cell, 0, i * cell + cell, cell)), ((i % COLS) * cell, (i // COLS) * cell))
+    return g
+
+
 for row, name in enumerate(ROWS):
-    im.crop((0, row * cell, im.size[0], row * cell + cell)).save(out / f"{name}.png")
-im.crop((0, cell, im.size[0], cell * 2)).save(out / "enemy.png")
+    fold(im.crop((0, row * cell, im.size[0], row * cell + cell))).save(out / f"{name}.png")
+fold(im.crop((0, cell, im.size[0], cell * 2))).save(out / "enemy.png")
 print("rows", len(ROWS), "frames", im.size[0] // cell)

@@ -4,7 +4,8 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { CELL, FOOT, ANIMS, SPEC, ORDER, solve, frames } from './swordsman_pose.js';
 
 const root = process.argv[2] || '.';
-const out = { cell: CELL, foot: [FOOT.x, FOOT.y], anims: {}, frames: [] };
+// cols: 그림판 한 줄 칸 수(slice_swordsman.py의 COLS와 같게)
+const out = { cell: CELL, cols: 11, foot: [FOOT.x, FOOT.y], anims: {}, frames: [] };
 let at = 0;
 for (const a of ORDER) {
   out.anims[a] = { start: at, count: ANIMS[a].length, step: SPEC[a].step, loop: SPEC[a].loop };

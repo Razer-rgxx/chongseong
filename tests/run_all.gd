@@ -490,6 +490,15 @@ func test_enemy_swords() -> void:
 		check(ResourceLoader.exists(sp), "적 검객 그림 있음 %s" % sp)
 		sprites[sp] = true
 	check(sprites.size() == EnemySwords.FILES.size(), "적마다 다른 그림")
+	# 폰 GPU가 읽을 수 있게 그림판은 4096칸 안, 모든 칸이 그림 안에 있다
+	var m: Dictionary = FighterView.meta()
+	var cols: int = int(m.get("cols", 1))
+	var cell: int = int(m["cell"])
+	for sp: String in sprites.keys() + ["res://assets/swordsman/player.png"]:
+		var tex: Texture2D = load(sp)
+		var last: int = (m["frames"] as Array).size() - 1
+		check(tex.get_width() <= 4096 and tex.get_height() <= 4096, "그림판 4096칸 안 %s (%dx%d)" % [sp, tex.get_width(), tex.get_height()])
+		check((last % cols + 1) * cell <= tex.get_width() and (last / cols + 1) * cell <= tex.get_height(), "마지막 칸도 그림 안 %s" % sp)
 
 
 func test_enemy_telegraph() -> void:

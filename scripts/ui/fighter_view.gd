@@ -102,7 +102,8 @@ func refresh(delta: float) -> void:
 	var foot: Array = m.get("foot", [44, 88])
 	var fp: Array = _frame_pos()
 	var idx: int = fp[0]
-	_body.region_rect = Rect2(idx * cell, 0, cell, cell)
+	var cols: int = maxi(1, int(m.get("cols", 1 << 20)))
+	_body.region_rect = Rect2((idx % cols) * cell, (idx / cols) * cell, cell, cell)
 	if fighter.grounded and not _was_grounded:
 		_squash = 1.0
 	elif not fighter.grounded and _was_grounded and fighter.vy < 0.0:
