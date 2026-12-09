@@ -33,6 +33,11 @@ static func sprite_for_floor(p_floor: int) -> String:
 	return "res://assets/swordsman/enemy_%s.png" % path.get_file().get_basename()
 
 
+## pick(p_seed)로 고른 검을 쥔 검객의 그림.
+static func sprite_for_pick(p_seed: int) -> String:
+	return "res://assets/swordsman/enemy_%s.png" % FILES[posmod(p_seed, FILES.size())].get_file().get_basename()
+
+
 ## 시드로 하나 고른다. 파일이 없거나 깨졌으면 기본 검.
 static func pick(p_seed: int, t: WeightTable) -> SwordData:
 	return _load_or_default(FILES[posmod(p_seed, FILES.size())], t)

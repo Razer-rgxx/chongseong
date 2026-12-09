@@ -44,6 +44,8 @@ var _end_box: PanelContainer
 var _end_label: Label
 var _end_detail: Label
 var _again: Button
+## 적 검객 그림(탑은 층, 끝없는 무리는 시드로 고른 검).
+var _foe_tex_path: String = ""
 ## 결투 전 상대 검 소개(보이는 동안 싸움이 멈춘다).
 var _intro: PanelContainer
 var _cam_x: float = 0.0
@@ -103,8 +105,13 @@ func _ready() -> void:
 	_sword = Game.state.sword
 	var seed: int = Game.next_seed()
 	var floor_no: int = Game.state.floor_no
-	var layout: StageLayout = StageLayout.make(floor_no, seed) if Tower.STAGE_ON else null
-	battle = Battle.new(_sword, Game.state, seed, Game.today(), EnemySwords.for_floor(floor_no, Game.table), layout, floor_no)
+	if Game.mode == "endless":
+		battle = Battle.new(_sword, Game.state, seed, Game.today(), EnemySwords.pick(seed, Game.table), null, 0, true)
+		_foe_tex_path = EnemySwords.sprite_for_pick(seed)
+	else:
+		var layout: StageLayout = StageLayout.make(floor_no, seed) if Tower.STAGE_ON else null
+		battle = Battle.new(_sword, Game.state, seed, Game.today(), EnemySwords.for_floor(floor_no, Game.table), layout, floor_no)
+		_foe_tex_path = EnemySwords.sprite_for_floor(floor_no)
 	Game.save()
 	_build()
 	_cam_x = _camera_target(size.x / WORLD_SCALE) if battle.foe_awake else 0.0
@@ -116,7 +123,11 @@ func _ready() -> void:
 
 ## 싸움 시작 알림(층, 지난 판에서 이어진 기절).
 func _begin() -> void:
-	_popup_at(_me_view, "%d층" % Game.state.floor_no, UiTheme.ACCENT, 2.2)
+	if battle.endless:
+		_popup_at(_me_view, "끝없는 무리", UiTheme.ACCENT, 2.2)
+		_banner("무리 %d" % battle.wave_no, 1.6, Color("ffd27a"))
+	else:
+		_popup_at(_me_view, "%d층" % Game.state.floor_no, UiTheme.ACCENT, 2.2)
 	if battle.wave_total > 0 and not battle.foe_awake:
 		_banner("졸개 무리 %d / %d" % [battle.wave_no, battle.wave_total], 1.6, Color("ffd27a"))
 	if battle.start_stun_sec > 0.0:
@@ -136,7 +147,10 @@ func _show_intro() -> void:
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	_intro.add_child(col)
-	col.add_child(UiTheme.label("%d층 — 적 검객 · 체력 %d" % [Game.state.floor_no, battle.foe.max_hp], 22, UiTheme.DIM, false))
+	if battle.endless:
+		col.add_child(UiTheme.label("끝없는 무리 — %d번째 무리마다 나서는 보스 · 체력 %d부터" % [Endless.BOSS_EVERY, battle.foe.max_hp], 22, UiTheme.DIM, false))
+	else:
+		col.add_child(UiTheme.label("%d층 — 적 검객 · 체력 %d" % [Game.state.floor_no, battle.foe.max_hp], 22, UiTheme.DIM, false))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	col.add_child(row)
@@ -152,7 +166,9 @@ func _show_intro() -> void:
 	info.add_child(UiTheme.label("새긴 글: " + ("「%s」" % foe_sw.engrave if foe_sw.engrave != "" else "없음"), 22, UiTheme.ACCENT))
 	for sk: SwordData.Skill in foe_sw.skills:
 		info.add_child(UiTheme.label("· %s — %s" % [sk.name, UiTheme.skill_summary(sk)], 22, UiTheme.TEXT))
-	if battle.wave_total > 0:
+	if battle.endless:
+		col.add_child(UiTheme.label("졸개 무리가 끝없이 몰려오고 갈수록 많아지고 단단해진다. 보스는 쓰러뜨릴 때마다 더 세져서 다시 온다. 쓰러질 때까지 몇 무리를 버티나? (최고 %d)" % Game.state.best_waves, 22, Color("ffd27a")))
+	elif battle.wave_total > 0:
 		var names: PackedStringArray = []
 		for k: String in ["spear", "twin", "archer"]:
 			names.append(String(Mob.SOLDIERS[k]["name"]))
@@ -204,7 +220,7 @@ func _build() -> void:
 	_world.add_child(_mob_layer)
 	_sync_mob_views()
 	_foe_view = FighterView.new()
-	var foe_tex: Texture2D = _tex(EnemySwords.sprite_for_floor(Game.state.floor_no))
+	var foe_tex: Texture2D = _tex(_foe_tex_path)
 	_foe_view.setup(battle.foe, foe_tex if foe_tex != null else _tex(ENEMY_TEX), battle.foe.sword.engrave)
 	_world.add_child(_foe_view)
 	_me_view = FighterView.new()
@@ -404,8 +420,13 @@ func _on_event(e: Dictionary) -> void:
 			_sfx.play("swing", -6.0 if e.get("style", "down") != "thrust" else -3.0, float(pitch.get(String(e.get("style", "down")), 0.95)) + 0.03 * (battle.tick % 3))
 		"wave":
 			_sync_mob_views()
-			_banner("졸개 무리 %d / %d" % [int(e["no"]), int(e["total"])], 1.6, Color("ffd27a"))
+			_banner(("무리 %d" % int(e["no"])) if battle.endless else ("졸개 무리 %d / %d" % [int(e["no"]), int(e["total"])]), 1.6, Color("ffd27a"))
 			_sfx.play("block", -6.0, 0.7)
+		"wave_clear":
+			_popup_at(_me_view, "버틴 무리 %d" % int(e["cleared"]), UiTheme.GOOD, 1.2)
+		"boss_down":
+			_banner("보스 격파! 더 세져서 돌아온다", 2.0, UiTheme.GOOD)
+			_kick(0, 0.3, 4.0)
 		"boss":
 			_banner("보스: %s" % String(e["name"]), 2.2, Color("ff6a5a"))
 			_kick(0, 0.35, 3.0)
@@ -513,6 +534,9 @@ func _on_event(e: Dictionary) -> void:
 
 ## 판이 끝남: 보상을 저장에 넣고 결과 판을 띄운다.
 func _finish() -> void:
+	if battle.endless:
+		_finish_endless()
+		return
 	var floor_before: int = Game.state.floor_no
 	var r: Dictionary = Tower.finish(Game.state, battle.won, battle.coins)
 	var got: Array[Dictionary] = Codex.record(Game.state, battle, floor_before)
@@ -537,6 +561,26 @@ func _finish() -> void:
 		lines.append("업적 「%s」! %s" % [String(ach["name"]), ("동전 +%d" % int(rw["coins"])) if rw.has("coins") else ("새김 변경권 +%d" % int(rw.get("tickets", 0)))])
 	lines.append("가진 동전 %d" % Game.state.coins)
 	_end_detail.text = "\n".join(lines)
+
+
+## 끝없는 무리가 끝남: 버틴 무리 수가 기록, 버틴 무리·보스만큼 동전.
+func _finish_endless() -> void:
+	var r: Dictionary = Endless.finish(Game.state, battle.waves_cleared, battle.bosses_beaten, battle.coins)
+	var got: Array[Dictionary] = Codex.record(Game.state, battle, 0)
+	Game.save()
+	_end_box.visible = true
+	_end_label.text = "무리 %d 버팀!" % battle.waves_cleared
+	_end_label.add_theme_color_override("font_color", UiTheme.GOOD if bool(r["new_best"]) else UiTheme.ACCENT)
+	var lines: PackedStringArray = []
+	lines.append("새 기록!" if bool(r["new_best"]) else "최고 기록 %d" % int(r["best"]))
+	lines.append("쓰러뜨린 보스 %d" % battle.bosses_beaten)
+	lines.append("주운 동전 +%d · 버틴 보상 +%d" % [int(r["coins"]), int(r["bonus"])])
+	for ach: Dictionary in got:
+		var rw: Dictionary = ach["reward"]
+		lines.append("업적 「%s」! %s" % [String(ach["name"]), ("동전 +%d" % int(rw["coins"])) if rw.has("coins") else ("새김 변경권 +%d" % int(rw.get("tickets", 0)))])
+	lines.append("가진 동전 %d" % Game.state.coins)
+	_end_detail.text = "\n".join(lines)
+	_again.text = "다시 도전"
 
 
 const RULE_NAMES: Dictionary = {"turns": "턴제", "time": "시간", "gravity": "무게", "walls": "좁은 결투장", "flip": "좌우 뒤집힘", "dark": "어둠"}
@@ -774,6 +818,7 @@ func _process(delta: float) -> void:
 	if _hitstop > 0 and is_instance_valid(_jitter):
 		_jitter.position.x += 1.0 if (Engine.get_process_frames() / 2) % 2 == 0 else -1.0
 	_me_bar.value = battle.me.hp
+	_foe_bar.max_value = battle.foe.max_hp
 	_foe_bar.value = battle.foe.hp
 	_me_hp.text = "%d / %d" % [battle.me.hp, battle.me.max_hp]
 	_foe_hp.text = "%d / %d" % [battle.foe.hp, battle.foe.max_hp]
@@ -797,7 +842,11 @@ func _process(delta: float) -> void:
 	var wait: String = ""
 	if not battle.foe_awake:
 		wait = " · 졸개 %d 남음 (무리 %d/%d)" % [battle.soldiers_left(), battle.wave_no, battle.wave_total] if battle.wave_total > 0 else " · 문까지 %d" % roundi(left / 10.0)
-	_purse.text = "%d층 · 동전 %d%s" % [Game.state.floor_no, battle.coins, wait]
+	if battle.endless:
+		var now: String = ("보스 「%s」" % battle.foe.sword.name) if battle.foe_awake else ("졸개 %d 남음" % battle.soldiers_left())
+		_purse.text = "무리 %d · 버팀 %d · 동전 %d · %s" % [battle.wave_no, battle.waves_cleared, battle.coins, now]
+	else:
+		_purse.text = "%d층 · 동전 %d%s" % [Game.state.floor_no, battle.coins, wait]
 	for i: int in 3:
 		var cd_total: float = battle.cooldown_sec(me, i)
 		_controls.skill_cd[i] = clampf(battle.cooldown_left(i) / maxf(0.1, cd_total), 0.0, 1.0)

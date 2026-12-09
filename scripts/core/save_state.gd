@@ -29,6 +29,8 @@ var seed_base: int = 0
 ## 탑: 지금 도전할 층(1부터), 깬 가장 높은 층.
 var floor_no: int = 1
 var best_floor: int = 0
+## 끝없는 무리: 쓰러지기 전까지 버틴 가장 많은 무리 수.
+var best_waves: int = 0
 var coins: int = 0
 ## 새김 변경권 조각(Tower.SHARDS_PER_TICKET개면 변경권 1장).
 var shards: int = 0
@@ -141,6 +143,7 @@ func to_dict() -> Dictionary:
 		"seed_base": seed_base,
 		"floor": floor_no,
 		"best_floor": best_floor,
+		"best_waves": best_waves,
 		"coins": coins,
 		"shards": shards,
 		"potions": potions,
@@ -191,6 +194,7 @@ static func from_dict(d: Dictionary) -> SaveState:
 	s.seed_base = int(d.get("seed_base", 0))
 	s.floor_no = maxi(1, int(d.get("floor", 1)))
 	s.best_floor = maxi(0, int(d.get("best_floor", 0)))
+	s.best_waves = maxi(0, int(d.get("best_waves", 0)))
 	s.coins = maxi(0, int(d.get("coins", 0)))
 	s.shards = maxi(0, int(d.get("shards", 0)))
 	s.potions = maxi(0, int(d.get("potions", 0)))

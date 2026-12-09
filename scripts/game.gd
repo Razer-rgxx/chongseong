@@ -5,6 +5,8 @@ const WEIGHTS: WeightTable = preload("res://data/weights.tres")
 
 var table: WeightTable = WEIGHTS
 var state: SaveState = SaveState.new()
+## 탑 화면에서 고른 싸움 방식: "tower"(검의 탑 한 층) 또는 "endless"(끝없는 무리). 저장하지 않는다.
+var mode: String = "tower"
 
 
 func _ready() -> void:

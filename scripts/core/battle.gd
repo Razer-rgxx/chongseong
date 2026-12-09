@@ -67,6 +67,12 @@ var right_wall: float = ARENA_W - EDGE
 var waves: Array = []
 var wave_no: int = 0
 var wave_total: int = 0
+## 끝없는 무리(Endless): 무리가 끝없이 오고 BOSS_EVERY번째마다 보스. 내가 쓰러져야 끝난다.
+var endless: bool = false
+var waves_cleared: int = 0
+var bosses_beaten: int = 0
+var _wave_open: bool = false
+var _rest_t: int = 0
 ## 날아가는 화살 [{id, x, y, vx, dmg, t}]
 var arrows: Array[Dictionary] = []
 var _arrow_id: int = 0
@@ -74,7 +80,7 @@ var _arrow_id: int = 0
 var scripts: ScriptRunner = ScriptRunner.new()
 
 
-func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null, p_layout: StageLayout = null, p_floor: int = 0) -> void:
+func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null, p_layout: StageLayout = null, p_floor: int = 0, p_endless: bool = false) -> void:
 	save = p_save
 	date = p_date
 	rng.seed = p_seed
@@ -86,7 +92,16 @@ func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p
 		me = Fighter.new("나", p_sword, START_ME, 1, MAX_HP + Growth.hp_bonus(p_sword))
 		foe = Fighter.new(foe_sword.name, foe_sword, START_FOE, -1, Tower.foe_hp(p_floor) if p_floor > 0 else MAX_HP)
 		ai.level = maxi(1, p_floor)
-		if p_floor > 0 and Tower.WAVES_ON:
+		if p_endless:
+			# 끝없는 무리: 보스는 화면 밖에서 기다리고, 첫 무리가 바로 몰려온다
+			endless = true
+			foe.hp = Endless.boss_hp(0)
+			foe.max_hp = foe.hp
+			ai.level = Endless.boss_level(0)
+			foe_awake = false
+			foe.x = BOSS_WAIT_X
+			_endless_step()
+		elif p_floor > 0 and Tower.WAVES_ON:
 			waves = Tower.waves(p_floor, rng)
 			wave_total = waves.size()
 			if not waves.is_empty():
@@ -764,6 +779,9 @@ func _next_wave() -> void:
 
 ## 무리가 다 쓰러지면 다음 무리, 없으면 보스가 깨어난다.
 func _waves_step() -> void:
+	if endless:
+		_endless_step()
+		return
 	if foe_awake or over or wave_total == 0:
 		return
 	for m: Mob in mobs:
@@ -774,6 +792,54 @@ func _waves_step() -> void:
 		return
 	foe_awake = true
 	_ev(foe, "boss", {"name": foe.sword.name})
+
+
+## 끝없는 무리: 지금 무리(졸개들 또는 보스)가 다 쓰러지면 세고, 쉬었다가 다음 무리(갈수록 세짐).
+func _endless_step() -> void:
+	if over:
+		return
+	if _wave_open:
+		if foe_awake:
+			if foe.alive():
+				return
+			foe_awake = false
+			foe.set_state("dead")
+			foe.vx = 0.0
+			bosses_beaten += 1
+			_ev(foe, "boss_down", {"name": foe.sword.name, "no": wave_no})
+		else:
+			for m: Mob in mobs:
+				if m.alive() and m.soldier():
+					return
+		_wave_open = false
+		waves_cleared += 1
+		_ev(me, "wave_clear", {"cleared": waves_cleared})
+		_rest_t = Endless.REST
+		return
+	if _rest_t > 0:
+		_rest_t -= 1
+		return
+	var n: int = wave_no + 1
+	_wave_open = true
+	if Endless.is_boss(n):
+		# 보스: 더 세져서 화면 밖에서 다시 걸어 들어온다
+		wave_no = n
+		var k: int = bosses_beaten
+		foe.max_hp = Endless.boss_hp(k)
+		foe.hp = foe.max_hp
+		ai.level = Endless.boss_level(k)
+		foe.stun_t = 0
+		foe.vx = 0.0
+		foe.set_state("idle")
+		foe.x = BOSS_WAIT_X
+		foe_awake = true
+		_ev(foe, "boss", {"name": foe.sword.name, "no": n})
+		return
+	var from: int = mobs.size()
+	waves.append(Endless.wave(n, rng))
+	_next_wave()
+	for i: int in range(from, mobs.size()):
+		mobs[i].hp += Endless.mob_hp_bonus(n)
 
 
 ## 남은 졸개 수(화면용).
@@ -806,10 +872,10 @@ func _gate() -> void:
 func _check_end() -> void:
 	if over:
 		return
-	if me.alive() and foe.alive():
+	if me.alive() and (foe.alive() or endless):
 		return
 	over = true
-	won = foe.hp <= 0 and me.alive()
+	won = foe.hp <= 0 and me.alive() and not endless
 	for f: Fighter in [me, foe]:
 		if not f.alive():
 			f.set_state("dead")
@@ -817,7 +883,7 @@ func _check_end() -> void:
 	save.battles += 1
 	if won:
 		save.wins += 1
-	_ev(me, "end", {"won": won})
+	_ev(me, "end", {"won": won, "waves": waves_cleared})
 
 
 ## 같은 시드 비교용: 한 판의 기록을 글로.

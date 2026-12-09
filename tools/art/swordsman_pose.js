@@ -6,7 +6,8 @@
 
 export const CELL = 96;
 export const FOOT = { x: 44, y: 88 };   // 칸 안에서 땅에 닿는 발 아래 가운데
-export const LEN = { thigh: 14, shin: 14, torso: 20, neck: 3, upper: 11, fore: 10 };
+// 비율: 다리 31(허벅지 16·정강이 15)로 길게, 몸통 18, 팔 23(손이 허벅지 중간께), 머리는 작게(목에서 5.5 위가 머리 가운데) — 6등신 남짓.
+export const LEN = { thigh: 16, shin: 15, torso: 18, neck: 2.5, upper: 12, fore: 11, head: 5.5 };
 
 /** @typedef {{torso:number, head?:number, tF:number, sF:number, tB:number, sB:number, uF:number, fF:number, uB:number, fB:number, sword:number, rot?:number, air?:number, bob?:number}} Pose */
 
@@ -19,7 +20,7 @@ export function solve(/** @type {Pose} */ p) {
   const hip = { x: 0, y: 0 };
   const shoulder = { x: hip.x + Math.sin(rad(p.torso)) * LEN.torso, y: hip.y - Math.cos(rad(p.torso)) * LEN.torso };
   const neck = { x: shoulder.x + Math.sin(rad(p.torso + (p.head ?? 0))) * LEN.neck, y: shoulder.y - Math.cos(rad(p.torso + (p.head ?? 0))) * LEN.neck };
-  const head = { x: neck.x + Math.sin(rad(p.torso + (p.head ?? 0))) * 6, y: neck.y - Math.cos(rad(p.torso + (p.head ?? 0))) * 6 };
+  const head = { x: neck.x + Math.sin(rad(p.torso + (p.head ?? 0))) * LEN.head, y: neck.y - Math.cos(rad(p.torso + (p.head ?? 0))) * LEN.head };
   const kneeF = down(hip, p.tF, LEN.thigh), footF = down(kneeF, p.sF, LEN.shin);
   const kneeB = down(hip, p.tB, LEN.thigh), footB = down(kneeB, p.sB, LEN.shin);
   const shF = { x: shoulder.x + 1, y: shoulder.y + 2 }, shB = { x: shoulder.x - 1, y: shoulder.y + 2 };
@@ -108,7 +109,7 @@ export const SPEC = (() => {
   // 베기 20틱: 끌어올림(예비) → 앞으로(6틱, 맞기 시작) → 아래로 → 따라 흐름 → 제자리
   // 크게: 몸을 뒤로 젖혀 칼을 등 뒤까지 끌어올리고 → 앞발을 깊게 내디디며 몸째 내려치고 → 칼이 땅 가까이까지 따라 흐른 채 잠깐 버틴다.
   const k0 = { torso: -18, head: 8, tF: 16, sF: 4, tB: -30, sB: -16, uF: 172, fF: 212, uB: -45, fB: -25, sword: -55, sway: 3, bob: 0.5, dx: -2 };
-  const k1 = { torso: 20, tF: 46, sF: 14, tB: -42, sB: -26, uF: 98, fF: 92, uB: -60, fB: -35, sword: 92, sway: -2.5, bob: 2.5, dx: -1.7 };
+  const k1 = { torso: 20, tF: 46, sF: 14, tB: -42, sB: -26, uF: 98, fF: 92, uB: -60, fB: -35, sword: 92, sway: -2.5, bob: 2.5, dx: -2.7 };
   const k2 = { torso: 38, head: -8, tF: 56, sF: 20, tB: -48, sB: -38, uF: 48, fF: 28, uB: -70, fB: -45, sword: 168, sway: -4.5, bob: 4, dx: 4 };
   const k3 = { ...k2, torso: 32, head: -4, uF: 42, fF: 24, sword: 174, sway: -3.5, bob: 3.5 };
   A.slash = { step: 2, loop: false, strike: 3, poses: track([[0, mix({ ...idle, sway: 0 }, k0, 0.6)], [4, k0, outQuad], [6, k1, (t) => t], [9, k2, (t) => t], [13, k3], [20, { ...idle, sway: 0 }, smooth]], 2, 10) };

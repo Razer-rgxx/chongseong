@@ -23,6 +23,8 @@ var _floor_label: Label
 var _best_label: Label
 var _notes: Label
 var _go_btn: Button
+var _mode_btns: Dictionary = {}
+var _mode_help: Label
 var _card_box: HBoxContainer
 # 상점
 var _status: Label
@@ -230,11 +232,27 @@ func _battle_page() -> Control:
 	panel.add_child(_card_box)
 	_notes = UiTheme.label("", 22, UiTheme.ACCENT)
 	body.add_child(_notes)
+	# 싸움 방식 고르기: 검의 탑 / 끝없는 무리
+	var modes: HBoxContainer = HBoxContainer.new()
+	modes.add_theme_constant_override("separation", 12)
+	body.add_child(modes)
+	for m: Array in [["tower", "검의 탑"], ["endless", "끝없는 무리"]]:
+		var mb: Button = UiTheme.button(m[1], 26)
+		mb.toggle_mode = true
+		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mb.custom_minimum_size = Vector2(0, 72)
+		var id: String = m[0]
+		mb.pressed.connect(func() -> void:
+			Game.mode = id
+			_refresh_battle())
+		modes.add_child(mb)
+		_mode_btns[id] = mb
 	_go_btn = UiTheme.button("", 33)
 	_go_btn.custom_minimum_size = Vector2(0, 96)
 	_go_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(BATTLE_SCENE))
 	body.add_child(_go_btn)
-	body.add_child(UiTheme.label("층에 들어가면 그 층의 검객과 바로 결투. 층마다 상대 검이 바뀌고 조금씩 세진다. 이기면 다음 층, 동전, 변경권 조각.", 22, UiTheme.DIM))
+	_mode_help = UiTheme.label("", 22, UiTheme.DIM)
+	body.add_child(_mode_help)
 	return parts[0]
 
 
@@ -551,9 +569,19 @@ func _notes_list() -> PackedStringArray:
 func _refresh_battle() -> void:
 	var st: SaveState = Game.state
 	var sword: SwordData = Game.current_sword()
-	_floor_label.text = "%d층" % st.floor_no
-	_best_label.text = "깬 가장 높은 층 %d · 싸움 %d번, %d번 이김" % [st.best_floor, st.battles, st.wins]
-	_go_btn.text = "%d층으로 올라간다" % st.floor_no
+	var endless: bool = Game.mode == "endless"
+	for id: String in _mode_btns:
+		(_mode_btns[id] as Button).button_pressed = id == Game.mode
+	if endless:
+		_floor_label.text = "끝없는 무리"
+		_best_label.text = "가장 많이 버틴 무리 %d · 깬 가장 높은 층 %d" % [st.best_waves, st.best_floor]
+		_go_btn.text = "무리 속으로 들어간다"
+		_mode_help.text = "졸개 무리가 끝없이 몰려오고 갈수록 많아지고 단단해진다. %d번째 무리마다 보스 검객(쓰러뜨릴 때마다 더 세짐). 쓰러질 때까지 버틴 무리 수가 기록이고, 버틴 무리·보스만큼 동전." % Endless.BOSS_EVERY
+	else:
+		_floor_label.text = "%d층" % st.floor_no
+		_best_label.text = "깬 가장 높은 층 %d · 싸움 %d번, %d번 이김" % [st.best_floor, st.battles, st.wins]
+		_go_btn.text = "%d층으로 올라간다" % st.floor_no
+		_mode_help.text = "층에 들어가면 그 층의 검객과 바로 결투. 층마다 상대 검이 바뀌고 조금씩 세진다. 이기면 다음 층, 동전, 변경권 조각."
 	var notes: PackedStringArray = _notes_list()
 	_notes.text = "\n".join(notes)
 	_notes.visible = not notes.is_empty()

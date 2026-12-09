@@ -40,6 +40,7 @@ func _init() -> void:
 		test_stage_same_seed,
 		test_tower_rewards,
 		test_tower_duel,
+		test_endless,
 		test_shop,
 		test_ai_json_ok,
 		test_ai_json_bad,
@@ -1058,6 +1059,64 @@ func test_tower_rewards() -> void:
 	check(Tower.foe_hp(1) < Tower.foe_hp(5), "높은 층 적은 더 질기다")
 	var back: SaveState = SaveState.from_dict(JSON.parse_string(JSON.stringify(st.to_dict())))
 	check(back.floor_no == st.floor_no and back.coins == st.coins and back.best_floor == st.best_floor and back.potions == st.potions, "탑 진행 저장·불러오기")
+
+
+func _kill_soldiers(b: Battle) -> void:
+	for m: Mob in b.mobs:
+		if m.alive():
+			m.hp = 0
+			m.set_state("dead")
+
+
+func test_endless() -> void:
+	# 무리는 갈수록 많아지고(최대 MAX_PER_WAVE) 단단해진다, 5번째마다 보스
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = 3
+	check(Endless.wave(1, r).size() == 2 and Endless.wave(9, r).size() > 2 and Endless.wave(99, r).size() == Endless.MAX_PER_WAVE, "무리 수가 는다")
+	check(not Endless.wave(1, r).has("archer"), "첫 무리에 궁수 없음")
+	check(Endless.is_boss(5) and Endless.is_boss(10) and not Endless.is_boss(4) and not Endless.is_boss(0), "5번째마다 보스")
+	check(Endless.boss_hp(1) > Endless.boss_hp(0) and Endless.boss_level(1) > Endless.boss_level(0), "보스는 갈수록 세진다")
+	check(Endless.mob_hp_bonus(10) > Endless.mob_hp_bonus(1), "졸개도 단단해진다")
+	var sv: SaveState = SaveState.new()
+	var b: Battle = Battle.new(DefaultSword.make(T), sv, 21, DATE, EnemySwords.pick(21, T), null, 0, true)
+	check(b.endless and b.wave_no == 1 and b.soldiers_left() == 2 and not b.foe_awake and b.wave_total == 0, "첫 무리가 바로 온다")
+	# 무리 1~4를 쓰러뜨리면 다음 무리(쉬었다가), 5번째에 보스가 깨어난다
+	for w: int in 4:
+		_kill_soldiers(b)
+		run(b, 1)
+		check(b.waves_cleared == w + 1, "무리 %d 버팀" % (w + 1))
+		run(b, Endless.REST + 1)
+	check(b.wave_no == 5 and b.foe_awake and b.foe.max_hp == Endless.boss_hp(0), "5번째: 보스")
+	var start_n: int = b.mobs.size()
+	# 보스를 쓰러뜨려도 판은 이어지고, 다음 무리는 더 단단하다
+	b.foe.hp = 0
+	var evs: Array[Dictionary] = run(b, 1)
+	check(not b.over and b.bosses_beaten == 1 and b.waves_cleared == 5 and not b.foe_awake, "보스를 쓰러뜨려도 계속")
+	check(not evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "boss_down").is_empty(), "보스 격파 알림")
+	run(b, Endless.REST + 1)
+	check(b.wave_no == 6 and b.mobs.size() > start_n and b.mobs[b.mobs.size() - 1].hp >= int(Mob.SOLDIERS[b.mobs[b.mobs.size() - 1].kind]["hp"]) + Endless.mob_hp_bonus(6), "6번째 무리는 더 단단")
+	for w: int in 4:
+		_kill_soldiers(b)
+		run(b, Endless.REST + 2)
+	check(b.wave_no == 10 and b.foe_awake and b.foe.hp == Endless.boss_hp(1) and b.ai.level == Endless.boss_level(1), "두 번째 보스는 더 세다")
+	# 내가 쓰러지면 끝: 진 판, 버틴 무리 수가 기록
+	b.me.hp = 0
+	evs = run(b, 1)
+	check(b.over and not b.won, "내가 쓰러지면 끝")
+	var end_e: Array[Dictionary] = evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "end")
+	check(not end_e.is_empty() and int(end_e[0]["waves"]) == 9, "끝 알림에 버틴 무리 수")
+	var c0: int = sv.coins
+	var res: Dictionary = Endless.finish(sv, b.waves_cleared, b.bosses_beaten, 4)
+	check(sv.best_waves == 9 and bool(res["new_best"]) and sv.coins == c0 + 4 + Endless.COINS_PER_WAVE * 9 + Endless.COINS_PER_BOSS, "기록·동전")
+	res = Endless.finish(sv, 3, 0, 0)
+	check(sv.best_waves == 9 and not bool(res["new_best"]), "낮은 기록은 덮지 않는다")
+	check(SaveState.from_dict(sv.to_dict()).best_waves == 9, "기록 저장")
+	# 같은 시드 = 같은 판
+	var x1: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 33, DATE, EnemySwords.pick(33, T), null, 0, true)
+	var x2: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 33, DATE, EnemySwords.pick(33, T), null, 0, true)
+	run(x1, 400)
+	run(x2, 400)
+	check(x1.log_text() == x2.log_text(), "끝없는 무리도 결정적")
 
 
 func test_tower_duel() -> void:
