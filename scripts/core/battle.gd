@@ -253,7 +253,7 @@ func _timers(f: Fighter) -> void:
 			if f.state_t >= Fighter.ROLL_TICKS:
 				f.set_state("idle")
 		"slash":
-			if f.state_t >= Fighter.SLASH_TICKS:
+			if f.state_t >= int(f.slash_spec()["ticks"]):
 				f.set_state("idle")
 		"cast":
 			if f.state_t >= Fighter.CAST_RECOVER:
@@ -288,9 +288,24 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 				f.skill = -1
 				f.set_state("idle")
 		return
+	# 콤보: 베는 중에 다시 누르면 기억해 두었다가, 이어지는 틱이 되면 다음 타
+	if f.state == "slash":
+		f.slash_buf = Fighter.SLASH_BUFFER if inp.get("slash", false) else maxi(0, f.slash_buf - 1)
+		var sp: Dictionary = f.slash_spec()
+		if f.slash_buf > 0 and String(sp["next"]) != "" and f.state_t >= int(sp["chain"]) and f.no_attack_t <= 0 and f.on_ground():
+			if inp.has("face"):
+				f.face = 1 if int(inp["face"]) >= 0 else -1
+			elif move != 0.0:
+				f.face = 1 if move > 0.0 else -1
+			f.start_slash(String(sp["next"]))
+			f.vx = 0.0
+			_ev(f, "slash", {"style": f.slash_kind})
+			return
 	if f.busy():
 		if f.state == "roll":
 			f.vx = f.face * Fighter.ROLL_SPEED * f.mul("speed")
+		elif f.state == "slash" and f.on_ground() and f.state_t >= 2 and f.state_t <= int(f.slash_spec()["to"]):
+			f.vx = f.face * float(f.slash_spec()["lunge"]) * f.mul("speed")
 		elif f.on_ground():
 			f.vx = 0.0
 		return
@@ -328,11 +343,10 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 			_ev(f, "no_attack")
 	if inp.get("slash", false):
 		if f.can_attack():
-			f.set_state("slash")
-			f.slash_hit = false
+			f.start_slash("down" if f.on_ground() else "air")
 			if f.on_ground():
 				f.vx = 0.0
-			_ev(f, "slash")
+			_ev(f, "slash", {"style": f.slash_kind})
 			return
 		if f.no_attack_t > 0:
 			_ev(f, "no_attack")
@@ -435,14 +449,23 @@ func _in_reach(a: Fighter, b: Fighter, r: float, h: float = 36.0) -> bool:
 func _resolve(a: Fighter, b: Fighter) -> void:
 	if not a.alive():
 		return
-	if a.state == "slash" and not a.slash_hit and a.state_t >= Fighter.SLASH_HIT_FROM and a.state_t <= Fighter.SLASH_HIT_TO:
+	var sp: Dictionary = a.slash_spec()
+	if a.state == "slash" and not a.slash_hit and a.state_t >= int(sp["from"]) and a.state_t <= int(sp["to"]):
+		var r: float = a.reach() + float(sp["reach"])
+		var h: float = float(sp["h"])
+		var dmg: int = int(sp["dmg"])
 		if a == me:
 			for m: Mob in mobs:
-				if m.alive() and m.iframe_t == 0 and _mob_in_reach(a, m, a.reach() + 6.0, 40.0):
-					_hurt_mob(m, Fighter.SLASH_DMG, a.face, "slash")
-		if (b != foe or foe_awake) and _in_reach(a, b, a.reach()):
+				if m.alive() and m.iframe_t == 0 and _mob_in_reach(a, m, r + 6.0, 40.0):
+					_hurt_mob(m, dmg, a.face, "slash")
+		if (b != foe or foe_awake) and _in_reach(a, b, r, h):
 			a.slash_hit = true
-			_strike(a, b, Fighter.SLASH_DMG, "slash")
+			var res: String = _target_result(a, b, r + 4.0, h)
+			if res != "hit":
+				_ev(b, res, {"by": "slash"})
+			else:
+				_hurt_dir(a.face, b, dmg, "slash", float(sp["knock"]), Fighter.SLASH_HURT_IFRAMES)
+				_events.back()["style"] = a.slash_kind
 		scripts.slash_objects(self, a)
 	if a.state == "windup" and a.state_t >= a.windup_ticks:
 		_fire_skill(a, b)
@@ -460,26 +483,18 @@ func _target_result(a: Fighter, b: Fighter, r: float, h: float) -> String:
 	return "hit"
 
 
-func _strike(a: Fighter, b: Fighter, dmg: int, by: String) -> void:
-	var res: String = _target_result(a, b, a.reach() + 4.0, 36.0)
-	if res != "hit":
-		_ev(b, res, {"by": by})
-		return
-	_hurt(a, b, dmg, by)
-
-
 func _hurt(a: Fighter, b: Fighter, dmg: int, by: String) -> void:
 	_hurt_dir(a.face, b, dmg, by)
 
 
-func _hurt_dir(dir: int, b: Fighter, dmg: int, by: String) -> void:
+func _hurt_dir(dir: int, b: Fighter, dmg: int, by: String, knock: float = 2.6, iframes: int = Fighter.HURT_IFRAMES) -> void:
 	b.hp = maxi(0, b.hp - dmg)
-	b.iframe_t = Fighter.HURT_IFRAMES
+	b.iframe_t = iframes
 	if b.state == "windup":
 		_ev(b, "interrupt", {"skill": b.skill})
 	b.skill = -1
 	b.set_state("hurt")
-	b.vx = dir * 2.6
+	b.vx = dir * knock
 	_ev(b, "hurt", {"dmg": dmg, "by": by, "hp": b.hp})
 
 

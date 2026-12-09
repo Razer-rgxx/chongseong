@@ -54,6 +54,10 @@ var _sfx: Sfx
 var _no_attack_note: int = 0
 ## 그림마다 방금 띄운 글 수(겹치지 않게 위로 쌓는다).
 var _pop_stack: Dictionary = {}
+var _combo: int = 0
+var _combo_tick: int = -999
+var _combo_lb: Label
+var _combo_left: float = 0.0
 var _obj_views: Dictionary = {}   # 대본 물체 id → FxSheet
 var _rules: Label
 var _dark: ColorRect
@@ -257,6 +261,13 @@ func _build() -> void:
 	_tele.offset_left = -400
 	_tele.offset_right = 400
 	_hud.add_child(_tele)
+	_combo_lb = UiTheme.label("", 44, UiTheme.ACCENT, false)
+	_combo_lb.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	_combo_lb.offset_left = 40
+	_combo_lb.offset_top = -120
+	_combo_lb.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))
+	_combo_lb.add_theme_constant_override("outline_size", 8)
+	_hud.add_child(_combo_lb)
 	_rules = UiTheme.label("", 22, Color("b9a8ff"), false)
 	_rules.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rules.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -362,7 +373,8 @@ func _on_event(e: Dictionary) -> void:
 			_tele_left = float(Battle.TELEGRAPH) / Battle.TICK_HZ + 0.3
 			_popup_at(v, String(e["name"]), Color("ff8a5a"), 0.9)
 		"slash":
-			_sfx.play("swing", -6.0, 0.92 + 0.04 * (battle.tick % 5))
+			var pitch: Dictionary = {"down": 0.95, "side": 1.08, "thrust": 0.8, "air": 1.18}
+			_sfx.play("swing", -6.0 if e.get("style", "down") != "thrust" else -3.0, float(pitch.get(String(e.get("style", "down")), 0.95)) + 0.03 * (battle.tick % 3))
 		"blink":
 			# 순간이동: 떠난 자리와 닿은 자리에 번쩍
 			var col: Color = SwordPainter.glow_color((v as FighterView).fighter.sword.design)
@@ -399,7 +411,13 @@ func _on_event(e: Dictionary) -> void:
 		"hurt":
 			var mine: bool = e["who"] == "me"
 			var by: String = String(e.get("by", ""))
-			var heavy: bool = by == "skill"
+			var heavy: bool = by == "skill" or String(e.get("style", "")) == "thrust"
+			# 내가 적을 이어 때리면 콤보 수(1초 안에 다음 타)
+			if not mine and by == "slash" and v == _foe_view:
+				_combo = _combo + 1 if battle.tick - _combo_tick <= 60 else 1
+				_combo_tick = battle.tick
+				if _combo >= 2:
+					_show_combo()
 			_popup_at(v, "-%d" % int(e["dmg"]), UiTheme.BAD if mine else Color.WHITE, 0.7, 0.0, 34 if heavy else 28)
 			_impact(v, _hit_color(e, v), 1.8 if heavy else 1.0)
 			if mine:
@@ -475,6 +493,17 @@ func _finish() -> void:
 
 
 const RULE_NAMES: Dictionary = {"turns": "턴제", "time": "시간", "gravity": "무게", "walls": "좁은 결투장", "flip": "좌우 뒤집힘", "dark": "어둠"}
+
+
+## 콤보 수: 왼쪽에 크게 튀어나왔다 사라진다.
+func _show_combo() -> void:
+	_combo_lb.text = "%d 콤보!" % _combo
+	_combo_left = 1.1
+	_combo_lb.modulate.a = 1.0
+	_combo_lb.pivot_offset = Vector2(0, 30)
+	_combo_lb.scale = Vector2(1.6, 1.6)
+	var tw: Tween = _combo_lb.create_tween()
+	tw.tween_property(_combo_lb, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## 대본 fx: 이펙트 하나를 세계 (x, 땅 기준 y)에 한 번 튼다.
@@ -726,6 +755,9 @@ func _process(delta: float) -> void:
 	_controls.attack_ok = me.no_attack_t <= 0 and me.stun_t <= 0
 	_controls.potion_count = mini(Game.state.potions, Tower.POTIONS_PER_RUN - battle.potions_used)
 	_controls.potion_ok = battle.can_drink()
+	if _combo_left > 0.0:
+		_combo_left -= delta
+		_combo_lb.modulate.a = clampf(_combo_left / 0.3, 0.0, 1.0)
 	if _tele_left > 0.0:
 		_tele_left -= delta
 		if _tele_left <= 0.0:

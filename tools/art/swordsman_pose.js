@@ -46,11 +46,14 @@ export function solve(/** @type {Pose} */ p) {
   return { J, sword };
 }
 
-/** 두 자세 사이(t 0~1). 없는 값은 0. */
+/** 두 자세 사이(t 0~1). 없는 값은 0(slen은 1). */
 function mix(/** @type {any} */ a, /** @type {any} */ b, /** @type {number} */ t) {
   /** @type {any} */
   const o = {};
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) o[k] = (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * t;
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const d = k === 'slen' ? 1 : 0;   // 칼 보이는 길이는 없으면 1
+    o[k] = (a[k] ?? d) + ((b[k] ?? d) - (a[k] ?? d)) * t;
+  }
   return o;
 }
 const smooth = (/** @type {number} */ t) => t * t * (3 - 2 * t);
@@ -107,6 +110,24 @@ export const SPEC = (() => {
   const k2 = { torso: 28, head: -6, tF: 40, sF: 12, tB: -38, sB: -30, uF: 55, fF: 35, uB: -45, fB: -25, sword: 150, sway: -3 };
   const k3 = { torso: 12, tF: 20, sF: 5, tB: -20, sB: -10, uF: 25, fF: 70, uB: -15, fB: 5, sword: 75, sway: -1.5 };
   A.slash = { step: 2, loop: false, strike: 3, poses: track([[0, mix({ ...idle, sway: 0 }, k0, 0.55)], [4, k0, outQuad], [6, k1, (t) => t], [9, k2, (t) => t], [14, k3, outQuad], [20, { ...idle, sway: 0 }]], 2, 10) };
+  // 가로베기 18틱(콤보 2타): 칼을 몸 뒤로 눕혔다가(칼이 안쪽을 보아 짧게 보임) 앞으로 크게 휘둘러 펼친 뒤 몸 앞을 감싸며 돈다.
+  // slen = 칼이 보이는 길이(1 = 다 보임). 옆에서 본 가로 휘두름을 칼 길이로 낸다.
+  const g0 = { torso: -10, head: 4, tF: 26, sF: 6, tB: -28, sB: -14, uF: -35, fF: 20, uB: 30, fB: 60, sword: 100, slen: 0.3, sway: 1.5 };
+  const g1 = { torso: 8, tF: 30, sF: 8, tB: -30, sB: -16, uF: 55, fF: 75, uB: -20, fB: 10, sword: 96, slen: 0.75, sway: 0 };
+  const g2 = { torso: 20, head: -4, tF: 36, sF: 10, tB: -34, sB: -22, uF: 92, fF: 92, uB: -40, fB: -20, sword: 92, slen: 1, sway: -2.5 };
+  const g3 = { torso: 16, tF: 30, sF: 8, tB: -30, sB: -18, uF: 70, fF: 115, uB: -35, fB: -10, sword: 78, slen: 0.5, sway: -2 };
+  A.slash_side = { step: 2, loop: false, strike: 4, poses: track([[0, mix(idle, g0, 0.6)], [3, g0, outQuad], [6, g1, (t) => t], [8, g2, (t) => t], [12, g3, outQuad], [18, { ...idle, sway: 0 }]], 2, 9) };
+  // 찌르기 26틱(콤보 끝): 칼을 허리로 당겨 몸을 낮췄다가 크게 내디디며 곧게 찌르고, 잠깐 버틴 뒤 돌아온다.
+  const p0 = { torso: -6, head: 4, tF: 24, sF: 6, tB: -32, sB: -12, uF: 8, fF: 95, uB: -10, fB: 20, sword: 90, sway: 1.5, bob: 1.5 };
+  const p1 = { torso: 34, head: -10, tF: 62, sF: 24, tB: -44, sB: -26, uF: 86, fF: 90, uB: -60, fB: -40, sword: 90, sway: -3.5 };
+  const p2 = { ...p1, torso: 30, uF: 84, fF: 88, sword: 92, sway: -2.5 };
+  A.slash_thrust = { step: 2, loop: false, strike: 4, poses: track([[0, mix(idle, p0, 0.5)], [5, p0, outQuad], [8, p1, (t) => 1 - (1 - t) ** 3], [13, p2], [20, mix(p2, idle, 0.6), outQuad], [26, { ...idle, sway: 0 }]], 2, 13) };
+  // 공중 베기 16틱: 다리를 접고 머리 위에서 앞아래로 크게 돌려 벤다.
+  const a0 = { torso: -12, head: 6, tF: 70, sF: -30, tB: 40, sB: -55, uF: 168, fF: 195, uB: -20, fB: 10, sword: -40, air: 6, sway: 2 };
+  const a1 = { torso: 12, tF: 75, sF: -35, tB: 45, sB: -60, uF: 110, fF: 100, uB: -40, fB: -10, sword: 70, air: 6, sway: 0 };
+  const a2 = { torso: 26, head: -6, tF: 70, sF: -30, tB: 40, sB: -55, uF: 45, fF: 25, uB: -50, fB: -25, sword: 150, air: 6, sway: -2.5 };
+  const a3 = { torso: 18, tF: 55, sF: -20, tB: 30, sB: -45, uF: 20, fF: 15, uB: -35, fB: -10, sword: 172, air: 5, sway: -1.5 };
+  A.slash_air = { step: 2, loop: false, strike: 3, poses: track([[0, mix(up, a0, 0.6)], [3, a0, outQuad], [6, a1, (t) => t], [9, a2, (t) => t], [12, a3, outQuad], [16, mix(a3, down, 0.6)]], 2, 8) };
   // 기술 준비: 칼을 머리 위로 들고 떨림(4칸)
   const w0 = { torso: -6, head: 4, tF: 16, sF: 4, tB: -18, sB: -8, uF: 172, fF: 178, uB: 150, fB: 175, sword: 0, sway: 1 };
   A.windup = { step: 5, loop: true, poses: [w0, { ...w0, torso: -7, uF: 174, fF: 179, sword: 2, bob: 0.6, sway: 1.6 }, { ...w0, torso: -7.5, uF: 175, sword: 3, bob: 1, sway: 1.2 }, { ...w0, torso: -6.5, uF: 173, sword: 1, bob: 0.4, sway: 0.7 }] };
@@ -131,7 +152,7 @@ export const SPEC = (() => {
 
 export const ANIMS = Object.fromEntries(Object.entries(SPEC).map(([k, v]) => [k, v.poses]));
 
-export const ORDER = ['idle', 'walk', 'jump', 'roll', 'slash', 'windup', 'cast', 'hurt', 'stun', 'dead'];
+export const ORDER = ['idle', 'walk', 'jump', 'roll', 'slash', 'windup', 'cast', 'hurt', 'stun', 'dead', 'slash_side', 'slash_thrust', 'slash_air'];
 
 /** 칸 순서대로 [{anim, i, pose}] */
 export function frames() {

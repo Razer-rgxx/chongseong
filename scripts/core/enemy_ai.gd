@@ -12,6 +12,9 @@ const SLASH_CHANCE: float = 0.25
 const LEVEL_SKILL: float = 0.02
 const LEVEL_SLASH: float = 0.02
 const MAX_LEVEL: int = 10
+## 베기가 맞았을 때 다음 타로 잇는 확률(층마다 조금씩 더).
+const COMBO_CHANCE: float = 0.35
+const LEVEL_COMBO: float = 0.05
 
 ## 층(1부터). Battle이 정한다.
 var level: int = 1
@@ -50,6 +53,10 @@ func think(b: Battle, rng: RandomNumberGenerator) -> Dictionary:
 					ready.append(i)
 			if not ready.is_empty() and rng.randf() < SKILL_CHANCE + LEVEL_SKILL * _lv():
 				return {"face": dir, "skill": ready[rng.randi_range(0, ready.size() - 1)]}
+	# 콤보: 베기가 맞았으면 이어지는 틱 바로 전에 한 번 정한다
+	if f.state == "slash" and f.slash_hit and String(f.slash_spec()["next"]) != "" and f.state_t == int(f.slash_spec()["chain"]) - 2:
+		if rng.randf() < COMBO_CHANCE + LEVEL_COMBO * _lv():
+			return {"face": f.face, "slash": true}
 	if f.busy() or f.locked():
 		return {}
 	var inp: Dictionary = {"face": dir, "move": 0.0}

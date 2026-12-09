@@ -17,8 +17,21 @@ const SLASH_TICKS: int = 20
 const SLASH_HIT_FROM: int = 5
 const SLASH_HIT_TO: int = 10
 const SLASH_DMG: int = 1
+## 베기 종류. 땅에서 베기를 이어 누르면 내려베기 → 가로베기 → 찌르기(콤보 끝), 공중이면 공중 베기.
+## ticks 전체 · from~to 맞는 구간 · chain 이 틱부터 다음 타로 이어짐 · reach 더 닿는 칸 · h 위아래 판정
+## lunge 앞으로 내딛는 빠르기(맞는 구간 끝까지) · knock 맞은 쪽 밀림 · next 다음 타("" = 끝).
+const SLASHES: Dictionary = {
+	"down": {"ticks": 20, "from": 5, "to": 10, "dmg": 1, "chain": 10, "reach": 0.0, "h": 36.0, "lunge": 0.0, "knock": 2.6, "next": "side"},
+	"side": {"ticks": 18, "from": 4, "to": 9, "dmg": 1, "chain": 9, "reach": 6.0, "h": 40.0, "lunge": 1.6, "knock": 2.6, "next": "thrust"},
+	"thrust": {"ticks": 26, "from": 6, "to": 11, "dmg": 2, "chain": 99, "reach": 14.0, "h": 30.0, "lunge": 3.4, "knock": 5.0, "next": ""},
+	"air": {"ticks": 16, "from": 3, "to": 10, "dmg": 1, "chain": 99, "reach": 0.0, "h": 56.0, "lunge": 0.0, "knock": 2.6, "next": ""},
+}
+## 베기를 미리 눌러 두면 이만큼(틱) 기억했다가 이어 준다.
+const SLASH_BUFFER: int = 12
 const HURT_TICKS: int = 14
 const HURT_IFRAMES: int = 22
+## 베기에 맞았을 때 무적은 짧게(콤보 다음 타가 들어가게).
+const SLASH_HURT_IFRAMES: int = 6
 const CAST_RECOVER: int = 16
 ## 베기가 맞는 순간 손(쥐는 점)이 몸 가운데서 앞으로 나간 거리(몸 그림 frames.json 베기 2번째 칸과 맞춤).
 const HAND_REACH: float = 27.0
@@ -50,6 +63,9 @@ var cd: Array[int] = [0, 0, 0]
 var skill: int = -1
 var windup_ticks: int = 0
 var slash_hit: bool = false
+## 지금 베기 종류(SLASHES 열쇠)와 미리 눌러 둔 베기(남은 틱).
+var slash_kind: String = "down"
+var slash_buf: int = 0
 var skill_hit: bool = false
 ## 그려진 날 길이(손→날 끝, 칸). 화면이 검 그림에서 재어 넣는다. 없으면(-1) 길이 단계로 어림.
 var blade: float = -1.0
@@ -182,10 +198,25 @@ func set_state(s: String) -> void:
 		state_t = 0
 
 
+func slash_spec() -> Dictionary:
+	return SLASHES.get(slash_kind, SLASHES["down"])
+
+
+## 베기 시작(같은 베기 중이어도 처음부터: 콤보 다음 타).
+func start_slash(kind: String) -> void:
+	state = "slash"
+	state_t = 0
+	slash_kind = kind
+	slash_hit = false
+	slash_buf = 0
+
+
 ## 그림용: 지금 동작 이름과 그 동작 안의 틱.
 func anim() -> Array:
 	if state == "idle" and stun_t > 0:
 		return ["stun", state_t]
+	if state == "slash" and slash_kind != "down":
+		return ["slash_" + slash_kind, state_t]
 	return [state, state_t]
 
 

@@ -62,6 +62,7 @@ func _init() -> void:
 		test_ai_script,
 		test_readme_examples,
 		test_vault,
+		test_slash_combo,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -467,6 +468,53 @@ func test_vault() -> void:
 	bad["vault"] = [null, {"sword": "검"}, 3, {"sword": a.to_dict(), "crack": "x"}]
 	var st3: SaveState = SaveState.from_dict(bad)
 	check(st3.vault.size() == 1 and st3.vault[0]["crack"] == [0, 0, 0], "깨진 보관함 칸은 버림")
+
+
+## 베기 콤보: 이어 누르면 내려베기 → 가로베기 → 찌르기(끝), 공중이면 공중 베기.
+func test_slash_combo() -> void:
+	var styles: PackedStringArray = []
+	var b: Battle = duel(make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]), SaveState.new(), 1, 50.0)
+	b.foe.face = -1
+	var hp0: int = b.foe.hp
+	var hits: Array[int] = []
+	for i: int in 70:
+		for e: Dictionary in b.step({"slash": true} if i % 6 == 0 else {}):
+			if e["kind"] == "slash" and e["who"] == "me":
+				styles.append(String(e["style"]))
+			if e["kind"] == "hurt" and e["who"] == "foe":
+				hits.append(int(e["dmg"]))
+	check(styles.slice(0, 3) == PackedStringArray(["down", "side", "thrust"]), "이어 누르면 3타 콤보 %s" % str(styles))
+	check(hits.slice(0, 3) == [1, 1, 2], "콤보가 다 맞음, 찌르기는 2 (%s)" % str(hits))
+	check(hp0 - b.foe.hp >= 4, "콤보 피해 4 이상")
+	# 한 번만 누르면 내려베기 하나로 끝
+	b = duel(make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]), SaveState.new(), 1, 50.0)
+	styles.clear()
+	for i: int in 40:
+		for e: Dictionary in b.step({"slash": i == 0}):
+			if e["kind"] == "slash":
+				styles.append(String(e["style"]))
+	check(styles == PackedStringArray(["down"]), "한 번 누르면 한 타")
+	# 일찍(맞는 구간에) 눌러도 기억했다가 이어짐, 너무 일찍(버퍼 밖)은 안 이어짐
+	b = duel(make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]), SaveState.new(), 1, 50.0)
+	styles.clear()
+	for i: int in 30:
+		for e: Dictionary in b.step({"slash": i == 0 or i == 3}):
+			if e["kind"] == "slash":
+				styles.append(String(e["style"]))
+	check(styles == PackedStringArray(["down", "side"]), "미리 누른 베기가 이어짐 %s" % str(styles))
+	# 찌르기는 크게 밀어낸다
+	check(int(Fighter.SLASHES["thrust"]["dmg"]) == 2 and float(Fighter.SLASHES["thrust"]["knock"]) > float(Fighter.SLASHES["down"]["knock"]), "찌르기: 피해 2, 크게 밀침")
+	# 공중 베기
+	b = duel(make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]), SaveState.new(), 1, 50.0)
+	b.step({"jump": true})
+	run(b, 4)
+	var evs: Array[Dictionary] = b.step({"slash": true})
+	check(not evs.is_empty() and String(evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "slash")[0]["style"]) == "air", "공중에서 베면 공중 베기")
+	check(String(b.me.anim()[0]) == "slash_air", "공중 베기 그림")
+	# 그림: 콤보 동작마다 칸이 있다
+	var m: Dictionary = FighterView.meta()
+	for an: String in ["slash_side", "slash_thrust", "slash_air"]:
+		check((m["anims"] as Dictionary).has(an), "그림 칸 있음: " + an)
 
 
 # ---------- 적 검객 ----------

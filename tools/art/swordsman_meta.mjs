@@ -14,7 +14,10 @@ for (const a of ORDER) {
 }
 for (const f of frames()) {
   const { J, sword } = solve(f.pose);
-  out.frames.push({ anim: f.anim, i: f.i, hand: [Math.round(J.handF.x * 10) / 10, Math.round(J.handF.y * 10) / 10], sword: Math.round(sword * 10) / 10 });
+  const fr = { anim: f.anim, i: f.i, hand: [Math.round(J.handF.x * 10) / 10, Math.round(J.handF.y * 10) / 10], sword: Math.round(sword * 10) / 10 };
+  // slen: 칼이 보이는 길이(가로베기에서 칼이 안쪽을 볼 때 짧게)
+  if (f.pose.slen !== undefined && Math.abs(f.pose.slen - 1) > 0.01) fr.slen = Math.round(f.pose.slen * 100) / 100;
+  out.frames.push(fr);
 }
 mkdirSync(`${root}/assets/swordsman`, { recursive: true });
 writeFileSync(`${root}/assets/swordsman/frames.json`, JSON.stringify(out, null, 1) + '\n');
