@@ -50,6 +50,11 @@ func _init() -> void:
 		test_fx_catalog,
 		test_script_clean,
 		test_script_limits,
+		test_script_ops,
+		test_script_objects,
+		test_script_rules,
+		test_script_runtime_limits,
+		test_script_same_seed,
 		test_extract_response,
 		test_request_body,
 	]
@@ -215,6 +220,20 @@ class ScriptAi:
 		return inputs.pop_front() if not inputs.is_empty() else {}
 
 
+## 대본 기술을 가진 검: 기술 0 = 대본(검사 거침), 1·2 = 빈 대본. 대가 없음.
+func script_sword(steps: Variant) -> SwordData:
+	var s: SwordData = SwordData.new()
+	s.name = "대본 검"
+	for i: int in 3:
+		var sk: SwordData.Skill = SwordData.Skill.new()
+		sk.name = "대본%d" % i
+		sk.steps = SkillScript.parse(steps) if i == 0 else []
+		sk.costs = [[]]
+		sk.cost_names = [""]
+		s.skills.append(sk)
+	return s
+
+
 ## 적은 가만히, 내 바로 앞(dist칸)에 세운 판.
 func duel(s: SwordData, st: SaveState, seed: int = 1, dist: float = 40.0, date: String = DATE) -> Battle:
 	var b: Battle = Battle.new(s, st, seed, date, make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]))
@@ -319,8 +338,13 @@ func test_teleport_behind() -> void:
 	var b: Battle = duel(make_sword([{"w": "teleport_behind", "n": 1}, {"w": "enemy_hp", "n": 3}], [{"w": "no_attack", "n": 1}]), SaveState.new(), 1, 400.0)
 	b.foe.face = -1
 	var hp0: int = b.foe.hp
-	var e: Dictionary = cast(b, 0)
-	check(e.has("blink_from"), "순간이동 일")
+	var evs0: Array[Dictionary] = b.step({"skill": 0})
+	evs0.append_array(run(b, Battle.PLAYER_CAST))
+	var e: Dictionary = {}
+	for x: Dictionary in evs0:
+		if x["kind"] == "skill" and x["who"] == "me":
+			e = x
+	check(kinds(evs0, "me").has("blink"), "순간이동 일")
 	check(absf(b.me.x - (b.foe.x + Battle.BLINK_GAP)) < 4.0 and b.me.face == -1, "적 등 뒤에서 적을 봄 (나 %.0f, 적 %.0f)" % [b.me.x, b.foe.x])
 	check(String(e.get("result", "")) == "hit" and b.foe.hp == hp0 - 3, "옮긴 뒤 피해가 닿음 (%s)" % e.get("result", ""))
 	# 적 등 뒤가 벽이면 앞쪽으로
@@ -938,6 +962,226 @@ func test_script_limits() -> void:
 	var nc: Array = SkillScript.parse(nested)
 	check(SkillScript.count(nc) <= SkillScript.MAX_STEPS, "겹친 것까지 세어 40개 (%d)" % SkillScript.count(nc))
 	check(nc[0]["steps"][0]["every"]["sec"] == SkillScript.MIN_EVERY, "물체 every도 0.1초 이상")
+
+
+# ---------- 기술 대본: 실행 ----------
+
+func test_script_ops() -> void:
+	# damage: near 안이면 맞고 밖이면 빗나감
+	var b: Battle = duel(script_sword([{"do": "damage", "who": "foe", "n": 3, "near": 60}]), SaveState.new(), 1, 40.0)
+	var e: Dictionary = cast(b, 0)
+	check(e["result"] == "hit" and b.foe.hp == Battle.MAX_HP - 3, "damage: 가까우면 맞음 (%s, %d)" % [e["result"], b.foe.hp])
+	b = duel(script_sword([{"do": "damage", "who": "foe", "n": 3, "near": 60}]), SaveState.new(), 1, 300.0)
+	e = cast(b, 0)
+	check(e["result"] == "miss" and b.foe.hp == Battle.MAX_HP, "damage: near 밖이면 빗나감")
+	# 구르는 중(무적)이면 피하고, 막기 중이면 막힌다
+	b = duel(script_sword([{"do": "damage", "who": "foe", "n": 3}]), SaveState.new(), 1, 200.0)
+	b.foe.iframe_t = 60
+	e = cast(b, 0)
+	check(e["result"] == "dodge" and b.foe.hp == Battle.MAX_HP, "damage: 무적이면 피함")
+	b = duel(script_sword([{"do": "damage", "who": "foe", "n": 3}, {"do": "add", "who": "foe", "field": "stun", "value": 2}]), SaveState.new(), 1, 200.0)
+	b.foe.shield_t = 60
+	e = cast(b, 0)
+	check(e["result"] == "block" and b.foe.hp == Battle.MAX_HP and b.foe.stun_t == 0, "막기 중이면 같은 기술의 효과가 다 막힘")
+	# heal·내 몸 피해
+	b = duel(script_sword([{"do": "damage", "who": "me", "n": 5}, {"do": "heal", "who": "me", "n": 2}]), SaveState.new())
+	cast(b, 0)
+	check(b.me.hp == Battle.MAX_HP - 3, "내 몸 피해 5, 회복 2 (%d)" % b.me.hp)
+	# set·add: 시간(초) 값, 배수(sec 뒤 원래대로), 밀어내기
+	b = duel(script_sword([{"do": "add", "who": "foe", "field": "stun", "value": 1.5}, {"do": "set", "who": "me", "field": "shield", "value": 2},
+		{"do": "set", "who": "me", "field": "speed", "value": 2, "sec": 1}, {"do": "add", "who": "foe", "field": "vx", "value": 6}]), SaveState.new(), 1, 60.0)
+	var fx0: float = b.foe.x
+	cast(b, 0)
+	check(b.foe.stun_t > 0 and b.me.shield_t > 60, "stun·shield 값")
+	run(b, 10)
+	check(b.foe.x > fx0 + 10.0, "vx: 적을 밀어냄 (%.0f → %.0f)" % [fx0, b.foe.x])
+	check(b.me.mul("speed") == 2.0, "speed 2배")
+	run(b, Fighter.CAST_RECOVER)
+	var x0: float = b.me.x
+	run(b, 10, {"move": -1.0})
+	check(absf(b.me.x - x0) > 30.0, "빨라진 걸음 (%.0f)" % absf(b.me.x - x0))
+	run(b, 60)
+	check(b.me.mul("speed") == 1.0, "sec가 지나면 원래대로")
+	# no_move: 걷지 못하지만 벨 수는 있다
+	b = duel(script_sword([{"do": "set", "who": "me", "field": "no_move", "value": 2}]), SaveState.new())
+	cast(b, 0)
+	run(b, Fighter.CAST_RECOVER)
+	x0 = b.me.x
+	run(b, 20, {"move": -1.0})
+	check(b.me.x == x0, "no_move: 못 걸음")
+	# wait: 기다린 뒤에 나간다
+	b = duel(script_sword([{"do": "wait", "sec": 0.5}, {"do": "damage", "who": "foe", "n": 2}]), SaveState.new())
+	cast(b, 0)
+	check(b.foe.hp == Battle.MAX_HP, "wait: 아직")
+	run(b, 31)
+	check(b.foe.hp == Battle.MAX_HP - 2, "wait: 0.5초 뒤 피해 (%d)" % b.foe.hp)
+	# if: 거리 조건
+	b = duel(script_sword([{"do": "if", "cond": {"what": "dist", "lt": 100}, "then": [{"do": "heal", "who": "me", "n": 1}], "else": [{"do": "damage", "who": "me", "n": 1}]}]), SaveState.new(), 1, 50.0)
+	b.me.hp = 20
+	cast(b, 0)
+	check(b.me.hp == 21, "if: 가까우면 then")
+	b = duel(script_sword([{"do": "if", "cond": {"what": "dist", "lt": 100}, "then": [{"do": "heal", "who": "me", "n": 1}], "else": [{"do": "damage", "who": "me", "n": 1}]}]), SaveState.new(), 1, 300.0)
+	b.me.hp = 20
+	cast(b, 0)
+	check(b.me.hp == 19, "if: 멀면 else")
+	# move: 달려가기(순간 아님)
+	b = duel(script_sword([{"do": "move", "who": "me", "to": {"rel": "foe", "dx": 20}, "speed": 8}]), SaveState.new(), 1, 400.0)
+	b.foe.face = -1
+	cast(b, 0)
+	run(b, 80)
+	check(absf(b.me.x - (b.foe.x - 20.0)) < 2.0, "move: 적 앞까지 달려감 (나 %.0f, 적 %.0f)" % [b.me.x, b.foe.x])
+	# fx·say는 보이기만
+	b = duel(script_sword([{"do": "fx", "look": "불덩이"}, {"do": "say", "text": "타올라라"}]), SaveState.new())
+	var evs: Array[Dictionary] = b.step({"skill": 0})
+	evs.append_array(run(b, Battle.PLAYER_CAST))
+	check(kinds(evs, "me").has("fx") and kinds(evs, "me").has("say") and b.foe.hp == Battle.MAX_HP, "fx·say: 일만 남김")
+	# 금 간 검: 대본 피해도 줄어든다
+	var st: SaveState = SaveState.new()
+	st.crack = [1, 0, 0]
+	b = duel(script_sword([{"do": "damage", "who": "foe", "n": 3}]), st)
+	cast(b, 0)
+	check(b.foe.hp == Battle.MAX_HP - 2, "금 1: 피해 3 → 2 (%d)" % b.foe.hp)
+
+
+func test_script_objects() -> void:
+	# 날아가는 것: 적에게 날아가 닿으면 피해, 한 번 닿으면 사라짐
+	var b: Battle = duel(script_sword([{"do": "spawn", "look": "불덩이", "at": {"rel": "me", "dx": 20}, "toward": "foe", "speed": 5, "life": 3,
+		"touch": {"who": "foe", "steps": [{"do": "damage", "who": "hit", "n": 2}]}}]), SaveState.new(), 1, 300.0)
+	var e: Dictionary = cast(b, 0)
+	check(b.scripts.objects.size() == 1, "spawn: 물체 하나")
+	run(b, 90)
+	check(b.foe.hp == Battle.MAX_HP - 2 and b.scripts.objects.is_empty(), "날아가 닿으면 피해, 사라짐 (%d, %d)" % [b.foe.hp, b.scripts.objects.size()])
+	# 구르면 지나간다
+	b = duel(script_sword([{"do": "spawn", "look": "불덩이", "toward": "foe", "speed": 6, "life": 3, "touch": {"who": "foe", "steps": [{"do": "damage", "who": "hit", "n": 2}]}}]), SaveState.new(), 1, 200.0)
+	cast(b, 0)
+	b.foe.iframe_t = 400
+	run(b, 90)
+	check(b.foe.hp == Battle.MAX_HP, "무적이면 닿지 않음")
+	# every: 포탑이 1초마다 쏜다(물체 안 물체)
+	b = duel(script_sword([{"do": "spawn", "look": "마법진 기둥", "life": 4, "every": {"sec": 1, "steps": [
+		{"do": "spawn", "look": "불덩이", "at": {"rel": "it"}, "toward": "foe", "speed": 6, "life": 2, "touch": {"who": "foe", "steps": [{"do": "damage", "who": "hit", "n": 1}]}}]}}]), SaveState.new(), 1, 200.0)
+	cast(b, 0)
+	run(b, 300)
+	check(b.foe.hp <= Battle.MAX_HP - 3, "포탑: 여러 번 맞힘 (%d)" % b.foe.hp)
+	# 수명이 끝나면 사라진다
+	run(b, 200)
+	check(b.scripts.objects.is_empty(), "수명 끝")
+	# 체력 있는 물체는 베면 부서진다
+	b = duel(script_sword([{"do": "spawn", "look": "얼음 벽", "at": {"rel": "me", "dx": 30}, "hp": 2, "life": 9}]), SaveState.new(), 1, 300.0)
+	cast(b, 0)
+	var o: ScriptRunner.Obj = b.scripts.objects[0]
+	b.foe.x = o.x + 30.0
+	b.foe.face = -1
+	var sa: ScriptAi = ScriptAi.new()
+	sa.inputs = [{"face": -1, "slash": true}]
+	for k: int in 30:
+		sa.inputs.append({})
+	sa.inputs.append({"face": -1, "slash": true})
+	b.ai = sa
+	run(b, 60)
+	check(b.scripts.objects.is_empty(), "베면 부서짐 (체력 2 → 두 번)")
+
+
+func test_script_rules() -> void:
+	# 턴제: 한 쪽씩 움직인다
+	var b: Battle = duel(script_sword([{"do": "rule", "name": "turns", "sec": 4}]), SaveState.new(), 1, 200.0)
+	cast(b, 0)
+	var frozen_both: bool = false
+	var me_frozen: int = 0
+	var foe_frozen: int = 0
+	for k: int in 180:
+		b.step({"move": -1.0})
+		if b.me.frozen and b.foe.frozen:
+			frozen_both = true
+		me_frozen += 1 if b.me.frozen else 0
+		foe_frozen += 1 if b.foe.frozen else 0
+	check(not frozen_both and me_frozen > 30 and foe_frozen > 30, "턴제: 번갈아 멈춤 (나 %d, 적 %d)" % [me_frozen, foe_frozen])
+	run(b, 120)
+	check(not b.scripts.rule_on("turns") and not b.me.frozen and not b.foe.frozen, "턴제 끝나면 원래대로")
+	# 판 시간 0: 둘 다 멈춤
+	b = duel(script_sword([{"do": "rule", "name": "time", "value": 0, "sec": 1}]), SaveState.new(), 1, 200.0)
+	cast(b, 0)
+	var x0: float = b.me.x
+	run(b, 20, {"move": -1.0})
+	check(b.me.x == x0 and b.me.frozen and b.foe.frozen, "판 시간 0: 다 멈춤")
+	run(b, 60, {"move": -1.0})
+	check(b.me.x < x0, "시간이 다시 흐름")
+	# 무게 뒤집기: 떠올랐다가 끝나면 내려온다
+	b = duel(script_sword([{"do": "rule", "name": "gravity", "value": -1, "sec": 1}]), SaveState.new(), 1, 200.0)
+	cast(b, 0)
+	run(b, 40)
+	check(b.me.y < -20.0 and b.foe.y < -20.0, "무게 뒤집힘: 떠오름 (%.0f)" % b.me.y)
+	run(b, 200)
+	check(b.me.y == 0.0 and b.me.grounded, "끝나면 내려옴")
+	# 결투장 좁히기, 끝나면 원래대로
+	b = duel(script_sword([{"do": "rule", "name": "walls", "value": 200, "sec": 1}]), SaveState.new(), 1, 100.0)
+	cast(b, 0)
+	check(absf((b.right_wall - b.left_wall) - 200.0) < 0.5, "벽 좁힘 (%.0f)" % (b.right_wall - b.left_wall))
+	run(b, 80)
+	check(b.left_wall == Battle.EDGE and b.right_wall == Battle.ARENA_W - Battle.EDGE, "벽 원래대로")
+	# 조작 뒤집기: 적이 걸면 내 조작이 뒤집힌다
+	b = duel(make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]), SaveState.new(), 1, 300.0)
+	b.foe.sword = script_sword([{"do": "rule", "name": "flip", "sec": 2}])
+	var sa: ScriptAi = ScriptAi.new()
+	sa.inputs = [{"face": -1, "skill": 0}]
+	b.ai = sa
+	run(b, Battle.TELEGRAPH + 2)
+	x0 = b.me.x
+	run(b, 10, {"move": -1.0})
+	check(b.me.x > x0, "조작 뒤집힘: 왼쪽을 눌렀는데 오른쪽")
+	# 어둠·투명: 적이 나를 못 본다
+	b = duel(script_sword([{"do": "rule", "name": "dark", "sec": 2}]), SaveState.new(), 1, 300.0)
+	cast(b, 0)
+	check(not b.foe_sees_me(), "어둠: 멀면 못 봄")
+	b = duel(script_sword([{"do": "set", "who": "me", "field": "visible", "value": false, "sec": 1}]), SaveState.new(), 1, 300.0)
+	cast(b, 0)
+	check(not b.foe_sees_me(), "투명: 못 봄")
+	run(b, 70)
+	check(b.foe_sees_me(), "투명 끝")
+
+
+func test_script_runtime_limits() -> void:
+	# 겹친 반복(20^4)도 10초에 끊기고, 물체는 1인당 12개까지, 한 틱 동작 수 상한
+	var deep: Variant = [{"do": "spawn", "look": "불덩이", "life": 10}, {"do": "say", "text": "!"}]
+	for i: int in 3:
+		deep = [{"do": "repeat", "times": 20, "every": 0.1, "steps": deep}]
+	var b: Battle = duel(script_sword(deep), SaveState.new(), 1, 300.0)
+	b.me.hp = 999
+	b.me.max_hp = 999
+	cast(b, 0)
+	var most: int = 0
+	var most_ev: int = 0
+	for k: int in 700:
+		most_ev = maxi(most_ev, b.step({}).size())
+		most = maxi(most, b.scripts.objects_of(b.me))
+	check(most == SkillScript.MAX_OBJECTS, "물체 1인당 12개 (%d)" % most)
+	check(most_ev <= ScriptRunner.OPS_PER_TICK + 20, "한 틱 일 수 상한 (%d)" % most_ev)
+	check(b.scripts.runs.is_empty(), "10초 지나면 대본 끝")
+	# 한 틱 예산을 넘는 대본은 다음 틱에 이어진다(빠지지 않음)
+	var many: Array = []
+	for i: int in 40:
+		many.append({"do": "heal", "who": "me", "n": 1})
+	b = duel(script_sword(many), SaveState.new())
+	b.me.max_hp = 999
+	b.me.hp = 1
+	b.scripts._budget_tick = b.tick + 1
+	b.scripts._budget = 0
+	cast(b, 0)
+	run(b, 5)
+	check(b.me.hp == 41, "예산이 모자라면 다음 틱에 마저 (%d)" % b.me.hp)
+
+
+func test_script_same_seed() -> void:
+	var steps: Array = [{"do": "repeat", "times": 10, "every": 0.2, "steps": [
+		{"do": "if", "cond": {"what": "rand", "lt": 0.5}, "then": [{"do": "spawn", "look": "불덩이", "toward": "foe", "speed": 5, "touch": {"who": "foe", "steps": [{"do": "damage", "who": "hit", "n": 1}]}}],
+			"else": [{"do": "move", "who": "me", "to": {"rel": "foe", "dx": 40, "side": "back"}, "blink": true}]}]}]
+	var logs: Array = []
+	for i: int in 2:
+		var b: Battle = Battle.new(script_sword(steps), SaveState.new(), 77, DATE)
+		for k: int in 600:
+			b.step({"skill": 0} if k % 120 == 0 else {"move": 1.0 if (k / 40) % 2 == 0 else -1.0})
+		logs.append(b.log_text() + str(b.foe.hp) + str(b.me.hp))
+	check(logs[0] == logs[1], "대본도 같은 시드면 같은 판")
 
 
 func test_extract_response() -> void:

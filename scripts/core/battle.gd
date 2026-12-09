@@ -59,6 +59,8 @@ var foe_awake: bool = true
 var gate_closed: bool = false
 var left_wall: float = EDGE
 var right_wall: float = ARENA_W - EDGE
+## 기술 대본 실행기(물체·판 규칙도 여기에).
+var scripts: ScriptRunner = ScriptRunner.new()
 
 
 func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null, p_layout: StageLayout = null, p_floor: int = 0) -> void:
@@ -118,6 +120,9 @@ func _effects_of(f: Fighter, i: int) -> Array[Dictionary]:
 
 ## 기술 재사용 대기(초): 센 기술일수록 길다.
 func cooldown_sec(f: Fighter, i: int) -> float:
+	var sk: SwordData.Skill = f.sword.skills[i]
+	if sk.effects.is_empty():
+		return 3.0 + float(sk.probe.get("score", 0.0)) * 0.45
 	return 3.0 + Balance.effect_score(_effects_of(f, i), TABLE) * 0.45
 
 
@@ -152,25 +157,75 @@ func step(input: Dictionary) -> Array[Dictionary]:
 		return []
 	_events = []
 	tick += 1
-	_timers(me)
-	_timers(foe)
-	var foe_in: Dictionary = ai.think(self, rng) if foe_awake else {}
-	_control(me, input)
-	if foe_awake:
-		_control(foe, foe_in)
-	_physics(me)
-	if foe_awake:
-		_physics(foe)
-	_mobs_step()
-	_separate()
-	_resolve(me, foe)
-	if foe_awake:
-		_resolve(foe, me)
+	# 시간 흐름(대본의 time·턴제): 한 틱에 0~2걸음. 보통은 1걸음이라 예전과 똑같이 돈다.
+	var n_me: int = _substeps(me)
+	var n_foe: int = _substeps(foe)
+	me.frozen = n_me == 0
+	foe.frozen = n_foe == 0
+	for k: int in maxi(n_me, n_foe):
+		var sm: bool = k < n_me
+		var sf: bool = k < n_foe
+		if sm:
+			_timers(me)
+		if sf:
+			_timers(foe)
+		var foe_in: Dictionary = ai.think(self, rng) if foe_awake and sf else {}
+		if sm:
+			_control(me, _flip_input(me, input if k == 0 else _held(input)))
+		if foe_awake and sf:
+			_control(foe, _flip_input(foe, foe_in))
+		if sm:
+			_physics(me)
+		if foe_awake and sf:
+			_physics(foe)
+		if k == 0:
+			_mobs_step()
+		_separate()
+		if sm:
+			_resolve(me, foe)
+		if foe_awake and sf:
+			_resolve(foe, me)
+	scripts.tick(self)
+	scripts.turn_tick(self)
 	_pickups()
 	_gate()
 	_check_end()
 	history.append_array(_events)
 	return _events
+
+
+## 이번 틱에 몇 걸음 가나: 내 시간 배수 × 판 시간 × (턴제면 내 차례만).
+func _substeps(f: Fighter) -> int:
+	var tf: float = f.mul("time") * scripts.world_time()
+	var owner: Fighter = scripts.turn_owner()
+	if owner != null and owner != f:
+		tf = 0.0
+	if tf == 1.0 and f.time_acc == 0.0:
+		return 1
+	f.time_acc += tf
+	var n: int = mini(2, int(f.time_acc))
+	f.time_acc -= n
+	return n
+
+
+## 한 틱에 두 걸음 가면 두 번째 걸음에는 한 번 누르는 입력(베기·뛰기 …)을 빼고 이어서 누르는 것만.
+static func _held(input: Dictionary) -> Dictionary:
+	return {"move": input.get("move", 0.0)}
+
+
+func _flip_input(f: Fighter, inp: Dictionary) -> Dictionary:
+	if not scripts.flipped(self, f) or not inp.has("move"):
+		return inp
+	var out: Dictionary = inp.duplicate()
+	out["move"] = -float(inp["move"])
+	return out
+
+
+## 적이 나를 볼 수 있나(대본의 visible·어둠).
+func foe_sees_me() -> bool:
+	if not me.visible():
+		return false
+	return scripts.dark_by() != me or absf(me.x - foe.x) < 80.0
 
 
 func _ev(f: Fighter, kind: String, extra: Dictionary = {}) -> void:
@@ -185,6 +240,11 @@ func _timers(f: Fighter) -> void:
 	f.roll_cd = maxi(0, f.roll_cd - 1)
 	f.stun_t = maxi(0, f.stun_t - 1)
 	f.no_attack_t = maxi(0, f.no_attack_t - 1)
+	f.no_move_t = maxi(0, f.no_move_t - 1)
+	if f.dashing():
+		f.dash_t -= 1
+		if f.dash_t <= 0:
+			f.dash_x = NAN
 	f.shield_t = maxi(0, f.shield_t - 1)
 	for k: int in f.cd.size():
 		f.cd[k] = maxi(0, f.cd[k] - 1)
@@ -213,6 +273,14 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 	if not f.alive():
 		return
 	var move: float = clampf(float(inp.get("move", 0.0)), -1.0, 1.0)
+	if f.dashing() and not f.locked():
+		return
+	if f.no_move_t > 0:
+		move = 0.0
+		inp = inp.duplicate()
+		inp.erase("jump")
+		inp.erase("roll")
+	var walk: float = Fighter.WALK * f.mul("speed")
 	if f.locked():
 		if f.state != "hurt":
 			f.vx = 0.0
@@ -222,7 +290,7 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 		return
 	if f.busy():
 		if f.state == "roll":
-			f.vx = f.face * Fighter.ROLL_SPEED
+			f.vx = f.face * Fighter.ROLL_SPEED * f.mul("speed")
 		elif f.on_ground():
 			f.vx = 0.0
 		return
@@ -236,7 +304,7 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 		f.set_state("roll")
 		f.iframe_t = maxi(f.iframe_t, Fighter.ROLL_IFRAMES)
 		f.roll_cd = Fighter.ROLL_TICKS + Fighter.ROLL_COOLDOWN
-		f.vx = f.face * Fighter.ROLL_SPEED
+		f.vx = f.face * Fighter.ROLL_SPEED * f.mul("speed")
 		_ev(f, "roll")
 		return
 	if f == me and inp.get("potion", false) and can_drink():
@@ -269,7 +337,7 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 		if f.no_attack_t > 0:
 			_ev(f, "no_attack")
 	if f.on_ground():
-		f.vx = move * Fighter.WALK
+		f.vx = move * walk
 		if inp.get("jump", false):
 			f.vy = Fighter.JUMP_V
 			f.y -= 0.01
@@ -281,13 +349,25 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 		else:
 			f.set_state("idle")
 	else:
-		f.vx = move * Fighter.WALK
+		f.vx = move * walk
 
 
 func _physics(f: Fighter) -> void:
 	if f.state == "hurt":
 		f.vx *= 0.85
-	f.x = clampf(f.x + f.vx, left_wall, right_wall)
+	var dx: float = f.vx
+	if f.dashing():
+		dx = clampf(f.dash_x - f.x, -f.dash_speed, f.dash_speed)
+		if absf(f.dash_x - f.x) <= f.dash_speed:
+			f.dash_x = NAN
+	f.x = clampf(f.x + dx + f.push_vx, left_wall, right_wall)
+	if f.push_vx != 0.0:
+		f.push_vx *= 0.88
+		if absf(f.push_vx) < 0.05:
+			f.push_vx = 0.0
+	var g: float = Fighter.GRAVITY * f.mul("gravity") * scripts.world_gravity()
+	if f.grounded and g < 0.0:
+		f.grounded = false   # 무게가 뒤집히면 떠오른다
 	if f.grounded and layout != null:
 		if is_nan(layout.support_at(f.x, f.y)):
 			f.grounded = false   # 발판 끝이나 구덩이로 걸어 나감
@@ -296,9 +376,12 @@ func _physics(f: Fighter) -> void:
 			f.safe_y = f.y
 	if not f.grounded:
 		var prev: float = f.y
-		f.vy += Fighter.GRAVITY
+		f.vy += g
 		f.y += f.vy
-		if f.vy >= 0.0:
+		if f.y < -ScriptRunner.CEIL:
+			f.y = -ScriptRunner.CEIL
+			f.vy = 0.0
+		if f.vy >= 0.0 and g >= 0.0:
 			var land: float = NAN
 			if layout != null:
 				var p: Dictionary = layout.platform_at(f.x, prev, f.y)
@@ -360,6 +443,7 @@ func _resolve(a: Fighter, b: Fighter) -> void:
 		if (b != foe or foe_awake) and _in_reach(a, b, a.reach()):
 			a.slash_hit = true
 			_strike(a, b, Fighter.SLASH_DMG, "slash")
+		scripts.slash_objects(self, a)
 	if a.state == "windup" and a.state_t >= a.windup_ticks:
 		_fire_skill(a, b)
 		a.set_state("cast")
@@ -405,45 +489,29 @@ func _fire_skill(a: Fighter, b: Fighter) -> void:
 	if i < 0:
 		return
 	var sk: SwordData.Skill = a.sword.skills[i]
-	var eff: Array[Dictionary] = _effects_of(a, i)
 	if a == me:
 		save.note_use(i, date)
-	var targeted: bool = false
-	var blink_from: float = NAN
-	for e: Dictionary in eff:
-		if String(e["w"]) in ["enemy_hp", "enemy_skip", "win_now"]:
-			targeted = true
-		elif String(e["w"]) == "teleport_behind" and (b != foe or foe_awake):
-			blink_from = a.x
-			_teleport_behind(a, b)
-	var res: String = _target_result(a, b, SKILL_RANGE, SKILL_HEIGHT) if targeted else "self"
-	var ev: Dictionary = {"skill": i, "name": sk.name, "text": sk.text, "effects": eff, "result": res}
-	if not is_nan(blink_from):
-		ev["blink_from"] = blink_from
-	var dmg: int = 0
-	for e: Dictionary in eff:
-		var n: int = int(e["n"])
-		match String(e["w"]):
-			"enemy_hp":
-				if res == "hit":
-					dmg += n
-			"enemy_skip":
-				if res == "hit":
-					b.stun_t = mini(b.stun_t + secs(RuleWords.seconds("enemy_skip", n)), secs(MAX_STUN_SEC))
-			"win_now":
-				if res == "hit":
-					dmg += b.hp
-			"self_hp":
-				a.hp = clampi(a.hp + n, 0, a.max_hp)
-			"shield":
-				a.shield_t = maxi(a.shield_t, secs(RuleWords.seconds("shield", n)))
+	# 예전 검(효과 낱말)은 같은 일을 하는 대본으로 바꿔 돈다. 새 검은 AI가 쓴 대본.
+	var legacy: bool = not sk.effects.is_empty()
+	var eff: Array[Dictionary] = _effects_of(a, i) if legacy else ([] as Array[Dictionary])
+	var run_steps: Array = SkillScript.from_effects(eff) if legacy else sk.steps
+	var crack: int = save.crack[i] if a == me and not legacy else 0
+	var at: int = _events.size()
+	scripts.start(self, a, run_steps, crack)
+	var res: String = scripts.first_result(self, a)
+	var ev: Dictionary = {"t": tick, "who": "me" if a == me else "foe", "kind": "skill",
+		"skill": i, "name": sk.name, "text": sk.text, "effects": eff, "result": res}
 	a.cd[i] = secs(cooldown_sec(a, i))
 	# 대가 3개 중 하나를 랜덤으로 붙인다.
 	var k: int = rng.randi_range(0, sk.costs.size() - 1)
 	ev["cost_index"] = k
 	ev["cost"] = sk.costs[k]
 	ev["cost_name"] = sk.cost_names[k] if k < sk.cost_names.size() else ""
-	# 내 기술은 닿는 졸개 모두에게도
+	# 내 기술은 닿는 졸개 모두에게도(길·졸개를 켰을 때, 예전 효과 낱말만)
+	var targeted: bool = false
+	for e: Dictionary in eff:
+		if String(e["w"]) in ["enemy_hp", "enemy_skip", "win_now"]:
+			targeted = true
 	if a == me and targeted:
 		var hit_mobs: int = 0
 		for m: Mob in mobs:
@@ -462,24 +530,9 @@ func _fire_skill(a: Fighter, b: Fighter) -> void:
 			if mdmg > 0:
 				_hurt_mob(m, mdmg, a.face, "skill")
 		ev["mob_hits"] = hit_mobs
-	_ev(a, "skill", ev)
-	if dmg > 0:
-		_hurt(a, b, dmg, "skill")
-	elif res in ["dodge", "block"]:
-		_ev(b, res, {"by": "skill"})
+	_events.insert(at, ev)
 	for c: Dictionary in sk.costs[k]:
 		_apply_cost(a, i, c)
-
-
-## 적 등 뒤(적이 보는 쪽의 반대)로 옮기고 적을 바라본다. 등 뒤가 벽이면 앞쪽으로. 옮기는 순간 잠깐 맞지 않는다.
-func _teleport_behind(a: Fighter, b: Fighter) -> void:
-	var x: float = b.x - b.face * BLINK_GAP
-	if x < left_wall or x > right_wall:
-		x = b.x + b.face * BLINK_GAP
-	a.x = clampf(x, left_wall, right_wall)
-	a.vx = 0.0
-	a.face = 1 if b.x >= a.x else -1
-	a.iframe_t = maxi(a.iframe_t, BLINK_IFRAMES)
 
 
 func _apply_cost(f: Fighter, i: int, c: Dictionary) -> void:

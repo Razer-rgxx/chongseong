@@ -26,6 +26,9 @@ func think(b: Battle, rng: RandomNumberGenerator) -> Dictionary:
 	var p: Fighter = b.me
 	if b.over or not f.alive():
 		return {}
+	# 투명·어둠(대본): 나를 못 보면 제자리에서 두리번거린다
+	if not b.foe_sees_me():
+		return {} if f.busy() or f.locked() else {"face": f.face, "move": 0.0}
 	var d: float = p.x - f.x
 	var dist: float = absf(d)
 	var dir: int = 1 if d >= 0.0 else -1

@@ -12,6 +12,12 @@ class Skill:
 	var costs: Array = []
 	## 후보마다 AI가 붙인 짧은 이름(없으면 "").
 	var cost_names: PackedStringArray = []
+	## 기술 대본(README 2-2, SkillScript가 검사한 것). 예전 검(effects가 있으면)은 effects로 만든 대본을 쓴다.
+	var steps: Array = []
+	## AI가 표현 못 한 부분을 어떻게 바꿨는지.
+	var changed: String = ""
+	## 세기 시험 결과(SkillProbe): score, dmg, guard, bind, win, dist.
+	var probe: Dictionary = {}
 
 	func to_dict() -> Dictionary:
 		return {"name": name, "text": text, "effects": effects, "costs": costs, "cost_names": Array(cost_names)}

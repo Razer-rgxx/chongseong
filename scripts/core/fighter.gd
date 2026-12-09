@@ -54,6 +54,21 @@ var skill_hit: bool = false
 ## 그려진 날 길이(손→날 끝, 칸). 화면이 검 그림에서 재어 넣는다. 없으면(-1) 길이 단계로 어림.
 var blade: float = -1.0
 
+# ---------- 기술 대본(ScriptRunner)이 바꾸는 것 ----------
+## 배수·보임: 이름 → [[값, 끝나는 틱], ...]. 끝나면 앞의 값(없으면 기본 1)으로 돌아간다.
+var mods: Dictionary = {}
+var no_move_t: int = 0
+## 밀려남(줄어든다).
+var push_vx: float = 0.0
+## 대본의 move(순간이 아닌 것): 이 x로 달려간다(NAN = 없음).
+var dash_x: float = NAN
+var dash_speed: float = 6.0
+var dash_t: int = 0
+## 시간 흐름(쌓인 몫이 1을 넘을 때마다 한 걸음).
+var time_acc: float = 0.0
+## 이번 틱에 한 걸음도 못 갔나(시간 멈춤·턴제).
+var frozen: bool = false
+
 
 func _init(p_name: String, p_sword: SwordData, p_x: float, p_face: int, p_hp: int) -> void:
 	name = p_name
@@ -68,9 +83,9 @@ func _init(p_name: String, p_sword: SwordData, p_x: float, p_face: int, p_hp: in
 ## 칼이 닿는 거리: 몸 가운데 → 베는 순간의 날 끝. 화면에 보이는 칼끝과 같은 자리.
 func reach() -> float:
 	if blade > 0.0:
-		return HAND_REACH + blade
+		return (HAND_REACH + blade) * mul("size")
 	var l: int = int(sword.design.get("length", 3)) if sword else 3
-	return HAND_REACH + default_blade(l)
+	return (HAND_REACH + default_blade(l)) * mul("size")
 
 
 ## 길이 단계(1~5)로 어림한 날 길이(검 그림이 없을 때, 시험용).
@@ -102,6 +117,63 @@ func can_attack() -> bool:
 
 func invulnerable() -> bool:
 	return iframe_t > 0
+
+
+## 배수 값(speed·gravity·time·size·visible). 대본이 안 바꿨으면 1.
+func mul(field: String) -> float:
+	var list: Array = mods.get(field, [])
+	return float(list.back()[0]) if not list.is_empty() else 1.0
+
+
+func push_mod(field: String, value: float, until: int) -> void:
+	if not mods.has(field):
+		mods[field] = []
+	(mods[field] as Array).append([value, until])
+
+
+func prune_mods(now: int) -> void:
+	for k: String in mods.keys():
+		mods[k] = (mods[k] as Array).filter(func(m: Array) -> bool: return int(m[1]) > now)
+		if (mods[k] as Array).is_empty():
+			mods.erase(k)
+
+
+func visible() -> bool:
+	return mul("visible") >= 0.5
+
+
+func dashing() -> bool:
+	return not is_nan(dash_x)
+
+
+## 시간 값(틱): stun·shield·invuln·no_move·no_attack.
+func timer(field: String) -> int:
+	match field:
+		"stun":
+			return stun_t
+		"shield":
+			return shield_t
+		"invuln":
+			return iframe_t
+		"no_move":
+			return no_move_t
+		"no_attack":
+			return no_attack_t
+	return 0
+
+
+func set_timer(field: String, ticks: int) -> void:
+	match field:
+		"stun":
+			stun_t = ticks
+		"shield":
+			shield_t = ticks
+		"invuln":
+			iframe_t = ticks
+		"no_move":
+			no_move_t = ticks
+		"no_attack":
+			no_attack_t = ticks
 
 
 func set_state(s: String) -> void:
