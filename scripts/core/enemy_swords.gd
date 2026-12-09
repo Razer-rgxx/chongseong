@@ -23,13 +23,21 @@ static func load_file(path: String) -> SwordData:
 
 
 ## 이 층의 적 검: 목록 차례로(1층 = 첫 검), 끝나면 처음부터 다시(세기는 Tower.foe_hp·EnemyAi.level이 올린다).
+## 바이옴 마지막 층(5의 배수)에는 그 바이옴의 검(Biome.boss_file).
 static func for_floor(p_floor: int, t: WeightTable) -> SwordData:
-	return _load_or_default(FILES[posmod(maxi(1, p_floor) - 1, FILES.size())], t)
+	return _load_or_default(file_for_floor(p_floor), t)
+
+
+static func file_for_floor(p_floor: int) -> String:
+	var b: String = Biome.boss_file(p_floor)
+	if b != "":
+		return b
+	return FILES[posmod(maxi(1, p_floor) - 1, FILES.size())]
 
 
 ## 이 층 적 검객의 그림(검 파일마다 다른 사람): assets/swordsman/enemy_<파일 이름>.png
 static func sprite_for_floor(p_floor: int) -> String:
-	var path: String = FILES[posmod(maxi(1, p_floor) - 1, FILES.size())]
+	var path: String = file_for_floor(p_floor)
 	return "res://assets/swordsman/enemy_%s.png" % path.get_file().get_basename()
 
 

@@ -68,6 +68,7 @@ func _init() -> void:
 		test_growth,
 		test_soldiers,
 		test_codex,
+		test_biomes,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -619,6 +620,79 @@ func soldier_duel(kind: String, dist: float) -> Battle:
 	var m: Mob = Mob.new(0, kind, b.me.x + dist, 0.0)
 	b.mobs.append(m)
 	return b
+
+
+func _kinds_of(evs: Array[Dictionary], kind: String) -> Array:
+	return evs.filter(func(e: Dictionary) -> bool: return e["kind"] == kind)
+
+
+func test_biomes() -> void:
+	# 5층마다 바이옴, 넷이 돌고 다시 처음
+	var want: Dictionary = {1: "castle", 5: "castle", 6: "ice", 10: "ice", 11: "ash", 16: "bone", 20: "bone", 21: "castle", 26: "ice"}
+	for f: int in want:
+		check(Biome.for_floor(f) == want[f], "%d층 = %s (%s)" % [f, want[f], Biome.for_floor(f)])
+	check(Biome.name_of("ice") == "얼어붙은 회랑", "이름")
+	# 시계탑은 예전 무리 그대로(1층 궁수 없음), 다른 바이옴은 그 섞임에서만
+	check(not Biome.pool(1).has("archer") and Biome.pool(2).has("archer"), "시계탑: 궁수는 2층부터")
+	for f: int in [6, 12, 17]:
+		var r: RandomNumberGenerator = RandomNumberGenerator.new()
+		r.seed = f
+		for w: Variant in Tower.waves(f, r):
+			for k: Variant in w:
+				check(Biome.POOLS[Biome.for_floor(f)].has(k), "%d층 무리는 바이옴 섞임에서 (%s)" % [f, k])
+	# 바이옴 마지막 층 보스는 그 바이옴의 검
+	check(EnemySwords.for_floor(10, T).name == EnemySwords.load_file(Biome.BOSS_FILES["ice"]).name, "10층 보스: 얼음 검")
+	check(EnemySwords.for_floor(15, T).name == EnemySwords.load_file(Biome.BOSS_FILES["ash"]).name, "15층 보스: 불 검")
+	check(EnemySwords.for_floor(20, T).name == EnemySwords.load_file(Biome.BOSS_FILES["bone"]).name, "20층 보스: 뼈 검")
+	check(EnemySwords.sprite_for_floor(10).ends_with("enemy_frost_widow.png"), "10층 보스 그림")
+	var b6: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 7, DATE, null, null, 6)
+	check(b6.biome == "ice", "6층 싸움은 얼음")
+	check(Battle.new(DefaultSword.make(T), SaveState.new(), 7, DATE, null, null, 3).biome == "castle", "3층은 시계탑")
+	# 얼음: 맞으면 잠깐 느려진다
+	var b: Battle = soldier_duel("spear", 60.0)
+	b.biome = "ice"
+	var evs: Array[Dictionary] = run(b, 80)
+	check(not _kinds_of(evs, "chill").is_empty() and b.me.mul("speed") < 1.0, "얼음: 맞으면 느려짐")
+	run(b, Battle.secs(Biome.CHILL_SEC) + 70, {"roll": false, "move": -1.0})
+	b.mobs[0].hp = 0
+	b.mobs[0].set_state("dead")
+	run(b, Battle.secs(Biome.CHILL_SEC) + 2)
+	check(b.me.mul("speed") == 1.0, "얼음: 잠시 뒤 풀림")
+	b = soldier_duel("spear", 60.0)
+	evs = run(b, 80)
+	check(_kinds_of(evs, "chill").is_empty() and b.me.mul("speed") == 1.0, "시계탑은 안 느려짐")
+	# 불: 쓰러진 졸개가 잠시 뒤 터진다, 터지기 전에는 무리가 안 끝난다
+	b = soldier_duel("twin", 30.0)
+	b.biome = "ash"
+	b.wave_total = 2
+	b.waves = [["spear"]]
+	b._hurt_mob(b.mobs[0], 99, 1, "me")
+	check(b.mobs[0].fuse_t == Biome.FUSE_TICKS and b.coins > 0, "불: 쓰러지면 동전 + 불씨")
+	evs = run(b, 2)
+	check(b.mobs.size() == 1, "터지기 전엔 다음 무리 안 옴")
+	b.me.iframe_t = 0
+	evs = run(b, Biome.FUSE_TICKS)
+	var hurt: Array = evs.filter(func(e: Dictionary) -> bool: return e["kind"] == "hurt" and e["who"] == "me" and e["by"] == "burst")
+	check(not _kinds_of(evs, "mob_burst").is_empty() and hurt.size() == 1 and int(hurt[0]["dmg"]) == Biome.BURST_DMG, "불: 가까이 있으면 터져서 맞음")
+	check(b.mobs.size() == 2, "터진 뒤 다음 무리")
+	# 뼈: 처음 쓰러지면 동전 없이 누웠다가 한 번 다시 일어난다
+	b = soldier_duel("spear", 200.0)
+	b.biome = "bone"
+	b.wave_total = 1
+	b._hurt_mob(b.mobs[0], 99, 1, "me")
+	check(b.coins == 0 and b.mobs[0].revive_t == Biome.REVIVE_TICKS and b.soldiers_left() == 1, "뼈: 처음엔 동전 없이 누움")
+	evs = run(b, Biome.REVIVE_TICKS)
+	check(not _kinds_of(evs, "mob_revive").is_empty() and b.mobs[0].alive() and b.mobs[0].hp == Biome.REVIVE_HP and not b.foe_awake, "뼈: 다시 일어남")
+	b._hurt_mob(b.mobs[0], 99, 1, "me")
+	check(b.coins > 0 and b.mobs[0].revive_t < 0, "뼈: 두 번째엔 진짜 쓰러짐")
+	evs = run(b, 2)
+	check(b.foe_awake, "다 쓰러지면 보스")
+	# 같은 시드면 같은 판
+	var x1: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 9, DATE, null, null, 16)
+	var x2: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 9, DATE, null, null, 16)
+	run(x1, 600, {"move": 1.0, "slash": true})
+	run(x2, 600, {"move": 1.0, "slash": true})
+	check(x1.log_text() == x2.log_text(), "바이옴 판도 결정적")
 
 
 func test_soldiers() -> void:

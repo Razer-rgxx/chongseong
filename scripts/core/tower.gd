@@ -45,12 +45,10 @@ static func finish(save: SaveState, won: bool, picked_coins: int) -> Dictionary:
 
 
 ## 이 층의 졸개 무리: [[종류, ...], ...]. 1~2층은 한 무리, 그 위는 두 무리. 층이 오를수록 수가 는다(무리당 최대 4).
-## 궁수는 2층부터. 고르는 것은 판의 시드 rng(같은 시드면 같은 무리).
+## 섞임은 바이옴마다(Biome.pool, 시계탑은 궁수가 2층부터). 고르는 것은 판의 시드 rng(같은 시드면 같은 무리).
 static func waves(p_floor: int, rng: RandomNumberGenerator) -> Array:
 	var f: int = maxi(1, p_floor)
-	var pool: Array[String] = ["spear", "twin"]
-	if f >= 2:
-		pool.append("archer")
+	var pool: Array[String] = Biome.pool(f)
 	var n_waves: int = 1 if f <= 2 else 2
 	var per: int = clampi(1 + (f + 1) / 2, 2, 4)
 	var out: Array = []

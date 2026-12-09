@@ -78,6 +78,8 @@ var arrows: Array[Dictionary] = []
 var _arrow_id: int = 0
 ## 기술 대본 실행기(물체·판 규칙도 여기에).
 var scripts: ScriptRunner = ScriptRunner.new()
+## 탑 바이옴(Biome): 층에 따라 무리 섞임·졸개 버릇·배경이 바뀐다. 결투장·끝없는 무리는 castle.
+var biome: String = "castle"
 
 
 func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null, p_layout: StageLayout = null, p_floor: int = 0, p_endless: bool = false) -> void:
@@ -102,6 +104,7 @@ func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p
 			foe.x = BOSS_WAIT_X
 			_endless_step()
 		elif p_floor > 0 and Tower.WAVES_ON:
+			biome = Biome.for_floor(p_floor)
 			waves = Tower.waves(p_floor, rng)
 			wave_total = waves.size()
 			if not waves.is_empty():
@@ -646,6 +649,16 @@ func _hurt_mob(m: Mob, dmg: int, dir: int, by: String) -> void:
 		_mev(m, "hurt", {"dmg": dmg, "by": by})
 		return
 	m.set_state("dead")
+	var tr: String = Biome.trait_of(biome)
+	if tr == "revive" and m.soldier() and not m.revived:
+		# 뼈: 처음 쓰러지면 동전 없이 누웠다가 다시 일어난다
+		m.revived = true
+		m.revive_t = Biome.REVIVE_TICKS
+		_mev(m, "mob_down", {"x": m.x, "y": _mob_body_y(m)})
+		return
+	if tr == "burst" and m.soldier():
+		m.fuse_t = Biome.FUSE_TICKS
+		_mev(m, "mob_fuse", {"x": m.x, "y": _mob_body_y(m)})
 	var c: int = int(Mob.COINS.get(m.kind, 1))
 	coins += c
 	_mev(m, "mob_dead", {"coins": c, "x": m.x, "y": _mob_body_y(m)})
@@ -655,6 +668,7 @@ func _mobs_step() -> void:
 	for m: Mob in mobs:
 		if not m.alive():
 			m.state_t += 1
+			_mob_after_death(m)
 			continue
 		m.wall_l = left_wall
 		m.wall_r = right_wall
@@ -689,6 +703,7 @@ func _mobs_step() -> void:
 			_ev(me, "block", {"by": "mob"})
 		else:
 			_hurt_dir(m.face, me, dmg, "mob", knock)
+			_chill()
 
 
 	_spread_soldiers()
@@ -719,6 +734,46 @@ func _shoot(m: Mob) -> void:
 	_mev(m, "shoot", {"arrow": _arrow_id, "x": a["x"], "y": a["y"], "vx": a["vx"]})
 
 
+## 쓰러진 졸개의 바이옴 버릇: 터지기(burst)·다시 일어나기(revive).
+func _mob_after_death(m: Mob) -> void:
+	if m.fuse_t > 0:
+		m.fuse_t -= 1
+		if m.fuse_t == 0:
+			m.fuse_t = -1
+			_burst(m)
+	if m.revive_t > 0:
+		m.revive_t -= 1
+		if m.revive_t == 0:
+			m.revive_t = -1
+			m.hp = Biome.REVIVE_HP
+			m.hit_done = false
+			m.iframe_t = MOB_IFRAMES
+			m.set_state("idle")
+			_mev(m, "mob_revive", {"x": m.x, "y": _mob_body_y(m)})
+
+
+## 불: 쓰러진 졸개가 터진다. 가까우면 맞는다(구르기 무적·막기는 통한다).
+func _burst(m: Mob) -> void:
+	var by: float = _mob_body_y(m)
+	_mev(m, "mob_burst", {"x": m.x, "y": by, "r": Biome.BURST_R})
+	if not me.alive() or Vector2(me.x - m.x, (me.y - 22.0) - by).length() > Biome.BURST_R:
+		return
+	if me.invulnerable():
+		_ev(me, "dodge", {"by": "burst"})
+	elif me.shield_t > 0:
+		_ev(me, "block", {"by": "burst"})
+	else:
+		_hurt_dir(1 if me.x >= m.x else -1, me, Biome.BURST_DMG, "burst", 3.0)
+
+
+## 얼음: 졸개·화살에 맞으면 잠깐 느려진다.
+func _chill() -> void:
+	if Biome.trait_of(biome) != "chill" or not me.alive():
+		return
+	me.push_mod("speed", Biome.CHILL_MUL, tick + secs(Biome.CHILL_SEC))
+	_ev(me, "chill", {"sec": Biome.CHILL_SEC})
+
+
 ## 화살: 베면 부러지고(베기 맞는 구간에 칼이 닿으면), 막기면 막히고, 구르기 무적이면 지나가고, 뛰면 넘는다.
 func _arrows_step() -> void:
 	var keep: Array[Dictionary] = []
@@ -739,6 +794,7 @@ func _arrows_step() -> void:
 				gone = "hit"
 				_hurt_dir(1 if float(a["vx"]) > 0.0 else -1, me, int(a["dmg"]), "arrow", ARROW_KNOCK)
 				_events.back()["arrow"] = a["id"]
+				_chill()
 		if gone == "" and (float(a["x"]) < left_wall - 60.0 or float(a["x"]) > right_wall + 60.0 or int(a["t"]) > ARROW_LIFE):
 			gone = "out"
 			_ev(me, "arrow_gone", {"arrow": a["id"]})
@@ -780,7 +836,7 @@ func _waves_step() -> void:
 	if foe_awake or over or wave_total == 0:
 		return
 	for m: Mob in mobs:
-		if m.alive() and m.soldier():
+		if (m.alive() or m.pending()) and m.soldier():
 			return
 	if not waves.is_empty():
 		_next_wave()
@@ -804,7 +860,7 @@ func _endless_step() -> void:
 			_ev(foe, "boss_down", {"name": foe.sword.name, "no": wave_no})
 		else:
 			for m: Mob in mobs:
-				if m.alive() and m.soldier():
+				if (m.alive() or m.pending()) and m.soldier():
 					return
 		_wave_open = false
 		waves_cleared += 1
@@ -841,7 +897,7 @@ func _endless_step() -> void:
 func soldiers_left() -> int:
 	var n: int = 0
 	for m: Mob in mobs:
-		if m.alive() and m.soldier():
+		if (m.alive() or m.revive_t > 0) and m.soldier():
 			n += 1
 	return n
 

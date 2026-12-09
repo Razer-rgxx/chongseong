@@ -58,6 +58,10 @@ var fire: bool = false
 ## 결투장 벽(Battle이 넣는다): 궁수가 벽에 몰리면 물러서지 않고 쏜다.
 var wall_l: float = -INF
 var wall_r: float = INF
+## 바이옴 버릇(Biome): 터지기까지 남은 틱(burst)·다시 일어나기까지 남은 틱(revive). 없으면 -1.
+var fuse_t: int = -1
+var revive_t: int = -1
+var revived: bool = false
 
 
 func _init(p_id: int, p_kind: String, p_x: float, p_y: float) -> void:
@@ -81,6 +85,11 @@ func spec() -> Dictionary:
 
 func alive() -> bool:
 	return hp > 0
+
+
+## 쓰러졌지만 아직 끝나지 않았다(터지기 전·다시 일어나기 전): 무리가 끝난 걸로 치지 않는다.
+func pending() -> bool:
+	return fuse_t > 0 or revive_t > 0
 
 
 func set_state(s: String) -> void:
