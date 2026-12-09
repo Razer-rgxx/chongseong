@@ -27,6 +27,12 @@ static func for_floor(p_floor: int, t: WeightTable) -> SwordData:
 	return _load_or_default(FILES[posmod(maxi(1, p_floor) - 1, FILES.size())], t)
 
 
+## 이 층 적 검객의 그림(검 파일마다 다른 사람): assets/swordsman/enemy_<파일 이름>.png
+static func sprite_for_floor(p_floor: int) -> String:
+	var path: String = FILES[posmod(maxi(1, p_floor) - 1, FILES.size())]
+	return "res://assets/swordsman/enemy_%s.png" % path.get_file().get_basename()
+
+
 ## 시드로 하나 고른다. 파일이 없거나 깨졌으면 기본 검.
 static func pick(p_seed: int, t: WeightTable) -> SwordData:
 	return _load_or_default(FILES[posmod(p_seed, FILES.size())], t)

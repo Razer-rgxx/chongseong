@@ -484,6 +484,12 @@ func test_enemy_swords() -> void:
 			var target: float = maxf(Balance.effect_score(sk.effects, T), T.min_cost_score)
 			for cand: Variant in sk.costs:
 				check(absf(Balance.cost_score(cand, T) - target) <= T.tolerance, "적 검도 무게가 맞음")
+	var sprites: Dictionary = {}
+	for fl: int in range(1, EnemySwords.FILES.size() + 1):
+		var sp: String = EnemySwords.sprite_for_floor(fl)
+		check(ResourceLoader.exists(sp), "적 검객 그림 있음 %s" % sp)
+		sprites[sp] = true
+	check(sprites.size() == EnemySwords.FILES.size(), "적마다 다른 그림")
 
 
 func test_enemy_telegraph() -> void:
