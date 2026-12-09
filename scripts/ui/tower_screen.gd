@@ -293,7 +293,8 @@ func _portrait(path: String) -> Texture2D:
 		return null
 	var a: AtlasTexture = AtlasTexture.new()
 	a.atlas = load(path)
-	a.region = Rect2(18, 6, 58, 86)
+	var k: float = FighterView.sheet_scale(a.atlas)
+	a.region = Rect2(Vector2(18, 6) * k, Vector2(58, 86) * k)
 	return a
 
 

@@ -24,6 +24,8 @@ var _ghost_tick: int = 0
 ## 발 먼지 [{p, v, life, r}]
 var _dust: Array[Dictionary] = []
 var _last_state_t: int = -1
+## 그림판 배율: 주인공 그림은 두 배(192칸)로 더 자세히 구워서 반으로 줄여 그린다. 그림 너비로 알아낸다.
+var _k: float = 1.0
 
 
 static func meta() -> Dictionary:
@@ -46,13 +48,24 @@ func setup(f: Fighter, sheet: Texture2D, engrave: String) -> void:
 	var m: Dictionary = meta()
 	var cell: int = int(m.get("cell", 96))
 	var foot: Array = m.get("foot", [44, 88])
-	_body.offset = -Vector2(float(foot[0]), float(foot[1]))
-	_body.region_rect = Rect2(0, 0, cell, cell)
+	_k = sheet_scale(sheet)
+	_body.scale = Vector2.ONE / _k
+	_body.offset = -Vector2(float(foot[0]), float(foot[1])) * _k
+	_body.region_rect = Rect2(0, 0, cell * _k, cell * _k)
 	_rig.add_child(_body)
 	sword_view = SwordSprite.new()
 	sword_view.set_sword(f.sword.design, engrave)
 	_rig.add_child(sword_view)
 	refresh(0.0)
+
+
+## 그림판이 frames.json 칸보다 몇 배 큰가(1 또는 2).
+static func sheet_scale(sheet: Texture2D) -> float:
+	var m: Dictionary = meta()
+	var base: float = float(int(m.get("cell", 96)) * maxi(1, int(m.get("cols", 11))))
+	if sheet == null or base <= 0.0:
+		return 1.0
+	return maxf(1.0, roundf(float(sheet.get_width()) / base))
 
 
 ## 지금 동작에 맞는 프레임 번호.
@@ -109,7 +122,7 @@ func refresh(delta: float) -> void:
 	var fp: Array = _frame_pos()
 	var idx: int = fp[0]
 	var cols: int = maxi(1, int(m.get("cols", 1 << 20)))
-	_body.region_rect = Rect2((idx % cols) * cell, (idx / cols) * cell, cell, cell)
+	_body.region_rect = Rect2((idx % cols) * cell * _k, (idx / cols) * cell * _k, cell * _k, cell * _k)
 	if fighter.grounded and not _was_grounded:
 		_squash = 1.0
 	elif not fighter.grounded and _was_grounded and fighter.vy < 0.0:
@@ -242,7 +255,7 @@ func _draw() -> void:
 			var off: Vector2 = Vector2(g["pos"]) - position
 			draw_set_transform(off, 0.0, Vector2(float(g["face"]), 1.0))
 			var r: Rect2 = g["rect"]
-			draw_texture_rect_region(_body.texture, Rect2(-Vector2(float(foot0[0]), float(foot0[1])), r.size), r, Color(gc.r, gc.g, gc.b, 0.32 * float(g["life"])))
+			draw_texture_rect_region(_body.texture, Rect2(-Vector2(float(foot0[0]), float(foot0[1])), r.size / _k), r, Color(gc.r, gc.g, gc.b, 0.32 * float(g["life"])))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# 발 먼지
 	for d: Dictionary in _dust:

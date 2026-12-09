@@ -1,7 +1,8 @@
 # pixelcore로 구운 검객 판(tools/art/swordsman.js ?part=0..N-1, 칸 96, 줄마다 한 사람)을 옆으로 이어 붙이고
 # 줄마다 한 장으로 잘라 assets/swordsman/<이름>.png 로 넣는다. 바탕 열쇠색(#ff00ff)은 투명으로.
 # 줄 이름은 swordsman.js의 LOOKS 차례와 같다. enemy.png(예전 이름)는 첫 적 검객 그림을 그대로 둔다.
-# python3 tools/art/slice_swordsman.py <저장소 뿌리> <검객 판0.png> ... -- <졸개 판0.png> ...
+# python3 tools/art/slice_swordsman.py <저장소 뿌리> <검객 판0.png> ... -- <졸개 판0.png> ... [-- <주인공 두 배 판0.png> ...]
+# 셋째 묶음(swordsman.js ?set=2)이 있으면 player.png를 두 배(192칸) 그림으로 바꾼다(게임이 반으로 줄여 그린다).
 import sys
 import json
 from pathlib import Path
@@ -20,6 +21,7 @@ for a in sys.argv[2:]:
     else:
         groups[-1].append(a)
 groups = [[Image.open(p).convert("RGBA") for p in g] for g in groups if g]
+hi = groups.pop(2) if len(groups) > 2 else None
 count = len(json.loads((root / "assets" / "swordsman" / "frames.json").read_text())["frames"])
 cell = 96
 im = Image.new("RGBA", (count * cell, cell * len(ROWS)), (255, 0, 255, 255))
@@ -53,4 +55,23 @@ def fold(strip):
 for row, name in enumerate(ROWS):
     fold(im.crop((0, row * cell, im.size[0], row * cell + cell))).save(out / f"{name}.png")
 fold(im.crop((0, cell, im.size[0], cell * 2))).save(out / "enemy.png")
-print("rows", len(ROWS), "frames", im.size[0] // cell)
+if hi:
+    # 주인공 두 배 그림: 192칸으로 이어 붙여 같은 차례로 접는다
+    hc = cell * 2
+    strip = Image.new("RGBA", (count * hc, hc), (255, 0, 255, 255))
+    x = 0
+    for p in hi:
+        w = min(p.size[0], count * hc - x)
+        if w <= 0:
+            break
+        strip.paste(p.crop((0, 0, w, hc)), (x, 0))
+        x += w
+    sp = strip.load()
+    for y in range(strip.size[1]):
+        for x in range(strip.size[0]):
+            if sp[x, y][:3] == (255, 0, 255):
+                sp[x, y] = (0, 0, 0, 0)
+    cell = hc
+    fold(strip).save(out / "player.png")
+    cell = hc // 2
+print("rows", len(ROWS), "frames", im.size[0] // cell, "hi" if hi else "")

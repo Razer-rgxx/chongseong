@@ -1,6 +1,6 @@
 // @ts-check
 // 검객 몸과 동작 프레임(pixelcore): 서기 2, 걷기 6, 뛰기 2, 구르기 6, 베기 4, 기술 준비 2, 기술 1, 맞음 1, 기절 2, 쓰러짐 1.
-// 줄마다 한 사람(LOOKS 차례): 0 = 나(주인공: 돌아온 용사 — 맨얼굴, 헝클어진 검은 머리, 긴 검은 코트, 붉은 목도리, 호리호리한 몸),
+// 줄마다 한 사람(LOOKS 차례): 0 = 나(주인공 기사: 은빛 판금 갑옷, 금 테, 겹친 큰 어깨받이, 가시 투구에 붉은 눈빛, 긴 붉은 머리, 큰 진홍 망토),
 // 1 = 잿빛 기사(불탄 검은 갑옷, 불씨 금, 재 망토), 2 = 서리 과부(얼음 왕관, 흰 머리, 긴 푸른 옷, 너울),
 // 3 = 뼈 성가대(해골, 보라 성가복, 흰 깃, 두건).
 // 졸개 무리: 4 = 창병(청동 비늘 갑옷, 청록 깃털 투구, 짧은 청록 겉옷), 5 = 쌍검(검은 몸 싸개, 복면, 긴 붉은 목도리),
@@ -36,24 +36,22 @@ const LEATHER = rampFrom([0x140a06, 0x3e2416, 0x6e4426, 0xa8744a], 7);
 const BRONZE = rampFrom([0x1e1206, 0x6a4418, 0xb88034, 0xf0c070], 8);
 const TEAL = rampFrom([0x061a1c, 0x0e5a5a, 0x22a09a, 0x7ae6d8], 7);
 const FOREST = rampFrom([0x08140a, 0x1e4220, 0x3e7a36, 0x8cc070], 8);
-const COAT = rampFrom([0x0a0b12, 0x1c1e2c, 0x343a52, 0x5c6684, 0x98a2c0], 9);
-const HAIR_K = rampFrom([0x06060c, 0x161a28, 0x2e3650, 0x56648c], 7);
 const INK = 0x0c0c12, KEY = 0xff00ff, EYE_R = 0xff3040, EYE_G = 0xffd040, EYE_C = 0x80f0ff, EYE_V = 0xd080ff;
 registerPalette('man', buildPalette({
-  ramps: [COAT, HAIR_K, SKIN, PALE, SILVER, GOLD, CRIMSON, HAIR_R, DARK, CHAR, ASH, EMBER, ICE, FROST, HAIR_W, VIOLET, BONE, LEATHER, BRONZE, TEAL, FOREST],
+  ramps: [SKIN, PALE, SILVER, GOLD, CRIMSON, HAIR_R, DARK, CHAR, ASH, EMBER, ICE, FROST, HAIR_W, VIOLET, BONE, LEATHER, BRONZE, TEAL, FOREST],
   colors: [INK, KEY, EYE_R, EYE_G, EYE_C, EYE_V],
 }));
 
 /**
  * 사람마다 다른 것.
  * @typedef {{ name:string, cloak:number[]|null, cape:number, coat:number[], legs:number[], arm:number[], hand:number[], boot:number[],
- *   trim:number[]|null, pauldron:number, head:'hero'|'helm'|'char_helm'|'crown'|'skull'|'plume'|'mask'|'hood', hair:number[]|null, hairLen:number,
- *   eye:number, robe:number[]|null, collar:number[]|null, embers:boolean, veil:number[]|null, quiver?:boolean, scales?:boolean, hero?:boolean }} Look
+ *   trim:number[]|null, pauldron:number, head:'helm'|'char_helm'|'crown'|'skull'|'plume'|'mask'|'hood', hair:number[]|null, hairLen:number,
+ *   eye:number, robe:number[]|null, collar:number[]|null, embers:boolean, veil:number[]|null, quiver?:boolean, scales?:boolean, knight?:boolean }} Look
  */
 /** @type {Look[]} */
 const LOOKS = [
-  { name: 'player', cloak: null, cape: 0, coat: COAT, legs: CHAR, arm: COAT, hand: CHAR, boot: COAT,
-    trim: null, pauldron: 0, head: 'hero', hair: HAIR_K, hairLen: 0, eye: EYE_C, robe: null, collar: null, embers: false, veil: null, hero: true },
+  { name: 'player', cloak: CRIMSON, cape: 1.6, coat: SILVER, legs: SILVER, arm: SILVER, hand: SILVER, boot: SILVER,
+    trim: GOLD, pauldron: 4.2, head: 'helm', hair: HAIR_R, hairLen: 9, eye: EYE_R, robe: null, collar: null, embers: false, veil: null, knight: true },
   { name: 'enemy_ash_knight', cloak: ASH, cape: 1.2, coat: CHAR, legs: CHAR, arm: CHAR, hand: CHAR, boot: CHAR,
     trim: null, pauldron: 3.6, head: 'char_helm', hair: null, hairLen: 0, eye: EYE_R, robe: null, collar: null, embers: true, veil: null },
   { name: 'enemy_frost_widow', cloak: null, cape: 0, coat: ICE, legs: ICE, arm: ICE, hand: PALE, boot: ICE,
@@ -68,9 +66,12 @@ const LOOKS = [
     trim: null, pauldron: 0, head: 'hood', hair: null, hairLen: 0, eye: EYE_G, robe: null, collar: null, embers: false, veil: null, quiver: true },
 ];
 // 한 번에 7줄을 그리면 소프트웨어 GL이 멈춰서 ?set=0(검객 4줄) / ?set=1(졸개 3줄)로 나눠 굽는다.
+// ?set=2: 주인공만 두 배 크기(192칸)로 더 자세히(게임은 반으로 줄여 같은 크기로 그린다).
 const SET = Number(new URLSearchParams(globalThis.location?.search ?? '').get('set') ?? 0);
-LOOKS.splice(0, LOOKS.length, ...(SET === 1 ? LOOKS.slice(4) : LOOKS.slice(0, 4)));
-const W = PER * CELL, H = CELL * LOOKS.length;
+const HI = SET === 2;
+LOOKS.splice(0, LOOKS.length, ...(SET === 1 ? LOOKS.slice(4) : HI ? LOOKS.slice(0, 1) : LOOKS.slice(0, 4)));
+const OUT = HI ? CELL * 2 : CELL;
+const W = PER * OUT, H = OUT * LOOKS.length;
 setFrame(W, H);
 
 /** @param {any} pose @param {Look} look @param {number} fi */
@@ -85,7 +86,7 @@ function body(pose, look, fi) {
   const ux = hx / hl, uy = hy / hl;   // 머리 위쪽
   const fx2 = -uy, fy2 = ux;          // 얼굴 앞쪽(오른쪽)
   const sway = pose.sway ?? 0;
-  if (look.hero) return hero(s, J, look, sway, fi, { fx, fy, fl, bx, by, ux, uy, fx2, fy2, mid, back });
+  if (look.knight) return knight(s, J, look, sway, HI ? 2 : 1, { fx, fy, fl, bx, by, ux, uy, fx2, fy2, mid, back });
 
   // 망토: 어깨 뒤에서 아래로 길게, 끝으로 갈수록 넓고 뒤로 날림
   if (look.cloak) {
@@ -291,100 +292,173 @@ function body(pose, look, fi) {
 }
 
 /**
- * 주인공(돌아온 용사): 호리호리하고 다리가 긴 몸, 맨얼굴에 날카로운 눈, 헝클어진 검은 머리,
- * 무릎까지 오는 긴 검은 코트(뒷자락이 날림), 목에 감아 뒤로 흩날리는 붉은 목도리, 검은 장갑·장화.
- * @param {Sprite} s @param {any} J @param {Look} look @param {number} sway @param {number} fi @param {any} v
+ * 주인공(기사): 은빛 판금 갑옷에 금 테두리, 겹겹이 큰 어깨받이, 위로 솟은 가시 하나 달린 닫힌 투구(눈 틈에 붉은 빛),
+ * 투구 뒤로 흩날리는 긴 붉은 머리, 종아리까지 오는 큰 진홍 망토, 판 사이로 보이는 검은 속옷, 금 무릎 장식.
+ * 키가 크고 어깨가 넓다. 좌표는 96칸 기준이고 K배로 늘려 그린다(K=2면 192칸: 선·이음매를 한 칸 굵기로 더 자세히).
+ * @param {Sprite} S @param {any} J @param {Look} look @param {number} sway @param {number} K @param {any} v
  */
-function hero(s, J, look, sway, fi, v) {
+function knight(S, J, look, sway, K, v) {
   const { fx, fy, fl, bx, by, ux, uy, fx2, fy2, mid, back } = v;
-  const dx = fx / fl, dy = fy / fl;                       // 어깨 → 엉덩이 방향
-  const H = J.head, N = J.neck;
-  const wave = (/** @type {number} */ i) => Math.sin(i * 1.2 + fi * 1.7) * 0.7;
-  // 붉은 목도리 꼬리: 목 뒤에서 뒤로 흩날린다(몸 뒤)
-  for (let i = 0; i <= 7; i++) {
-    const t = i / 7;
-    const x = J.shoulder.x - fx2 * (1.5 + i * 0.9) + dx * i * 1.3 + bx * sway * t * 1.2 + fx2 * wave(i) * t * 0, y = J.shoulder.y - fy2 * (1.5 + i * 0.9) + dy * i * 1.3 + by * sway * t * 1.2 + wave(i) * t * 0.6;
-    s.capsule(x, y, x - fx2 * 0.8, y - fy2 * 0.8, 1.6 - t * 0.5, mid(CRIMSON, 0.6 - t * 0.15));
+  const dx = fx / fl, dy = fy / fl;            // 어깨 → 엉덩이
+  const ax = -bx, ay = -by;                    // 몸 앞쪽
+  const T = (/** @type {number} */ t) => ({ x: J.shoulder.x + fx * t, y: J.shoulder.y + fy * t });   // 몸통 위 점(0 어깨 ~ 1 엉덩이)
+  const lerp = (/** @type {any} */ p, /** @type {any} */ q, /** @type {number} */ t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+  const blob = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ rx, /** @type {number} */ ry, /** @type {number} */ c, k = 0.85) => S.blob(x * K, y * K, rx * K, ry * K, c, k);
+  const cap = (/** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1, /** @type {number} */ r, /** @type {number} */ c, k = 0.8) => S.capsule(x0 * K, y0 * K, x1 * K, y1 * K, r * K, c, k);
+  /** 한 칸 굵기 선: 밑에 있던 면 방향을 그대로 쓴다(이음매·테두리) */
+  const line = (/** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1, /** @type {number} */ c, e = 0) => {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * K * 1.4) + 1;
+    for (let i = 0; i <= n; i++) {
+      const x = (x0 + (x1 - x0) * i / n) * K, y = (y0 + (y1 - y0) * i / n) * K;
+      const old = S.px.get(`${Math.round(x)},${Math.round(y)}`);
+      S.set(x, y, c, old ? old.nx : 0, old ? old.ny : 0, e);
+    }
+  };
+  const dot = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ c, e = 0) => line(x, y, x, y, c, e);
+  /** 마름모(금 무릎 장식·장식 못) */
+  const diamond = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r, /** @type {number} */ c) => {
+    for (let yy = -r; yy <= r; yy += 1 / K) for (let xx = -r; xx <= r; xx += 1 / K) {
+      if (Math.abs(xx) + Math.abs(yy) <= r) S.set((x + xx) * K, (y + yy) * K, c, xx / r * 0.7, yy / r * 0.7);
+    }
+  };
+  const ST = (/** @type {number} */ k) => mid(SILVER, k), GD = (/** @type {number} */ k) => mid(GOLD, k);
+  /** 판 하나: 어두운 테두리 한 칸 + 판(겹친 판끼리 갈라져 보이게) */
+  const plate = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ rx, /** @type {number} */ ry, /** @type {number} */ c) => {
+    blob(x, y, rx + 0.8, ry + 0.8, ST(0.12));
+    blob(x, y, rx, ry, c);
+  };
+  const SEAM = ST(0.18), SEAM_B = ST(0.1);
+  const H = J.head;
+
+  // 1) 망토: 두 어깨에서 종아리까지, 아래로 갈수록 넓고 뒤로 날린다. 세로 주름은 어두운 줄.
+  const kneeMid = lerp(J.kneeF, J.kneeB, 0.5), footMid = lerp(J.footF, J.footB, 0.5);
+  const hem = lerp(kneeMid, footMid, 0.55);
+  const n = 14;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const cx = J.shoulder.x + (hem.x - J.shoulder.x) * t + bx * (2.5 + t * 5.5) + sway * t * t * 2.2;
+    const cy = J.shoulder.y + 1 + (hem.y - J.shoulder.y - 1) * t + by * (2.5 + t * 5.5);
+    cap(cx, cy, cx - bx * (2 + t * 3), cy - by * (2 + t * 3), 3.4 + t * 2.6, mid(CRIMSON, 0.46 - t * 0.12));
   }
-  // 코트 뒷자락: 허리 뒤에서 무릎 아래까지, 끝이 뒤로 날린다
-  const kneeMid = { x: (J.kneeF.x + J.kneeB.x) / 2, y: (J.kneeF.y + J.kneeB.y) / 2 };
-  const tail = { x: kneeMid.x + bx * (4 + Math.abs(sway) * 1.3) + dx * 3, y: kneeMid.y + by * (4 + Math.abs(sway) * 1.3) + dy * 3 };
-  for (let i = 0; i <= 8; i++) {
-    const t = i / 8;
-    const ax = J.hip.x + bx * 2.6 - dx * 3 + (tail.x - J.hip.x - bx * 2.6 + dx * 3) * t, ay = J.hip.y + by * 2.6 - dy * 3 + (tail.y - J.hip.y - by * 2.6 + dy * 3) * t;
-    s.capsule(ax, ay, ax - bx * (2.5 + t * 1.5), ay - by * (2.5 + t * 1.5), 2.2 + t * 1.2, mid(COAT, 0.42 - t * 0.08));
+  for (const o of [-2.2, 0.6, 3.2]) {   // 주름
+    for (let i = 3; i < n; i++) {
+      const t = i / n, t2 = (i + 1) / n;
+      const p = (/** @type {number} */ q) => ({ x: J.shoulder.x + (hem.x - J.shoulder.x) * q + bx * (2.5 + q * 5.5 + o * q) + sway * q * q * 2.2, y: J.shoulder.y + 1 + (hem.y - J.shoulder.y - 1) * q + by * (2.5 + q * 5.5 + o * q) });
+      const p0 = p(t), p1 = p(t2);
+      line(p0.x, p0.y, p1.x, p1.y, mid(CRIMSON, 0.18));
+    }
   }
-  // 뒤 팔·뒤 다리(어둡게)
-  s.capsule(J.shB.x, J.shB.y, J.elbowB.x, J.elbowB.y, 2.0, back(COAT));
-  s.capsule(J.elbowB.x, J.elbowB.y, J.handB.x, J.handB.y, 1.8, back(COAT));
-  s.blob(J.handB.x, J.handB.y, 1.8, 1.8, back(CHAR));
-  s.capsule(J.hip.x, J.hip.y, J.kneeB.x, J.kneeB.y, 2.7, back(CHAR));
-  s.capsule(J.kneeB.x, J.kneeB.y, J.footB.x, J.footB.y, 2.3, back(CHAR));
-  const bootB = { x: J.kneeB.x + (J.footB.x - J.kneeB.x) * 0.45, y: J.kneeB.y + (J.footB.y - J.kneeB.y) * 0.45 };
-  s.capsule(bootB.x, bootB.y, J.footB.x, J.footB.y, 2.5, mid(COAT, 0.15));
-  s.blob(J.footB.x + 1.5, J.footB.y, 3.3, 2, mid(COAT, 0.15));
-  // 코트 앞자락(앞 다리 뒤): 허리 앞에서 허벅지 중간까지
-  s.capsule(J.hip.x - bx * 1.5, J.hip.y - by * 1.5, J.hip.x + (J.kneeF.x - J.hip.x) * 0.6 - bx * 1, J.hip.y + (J.kneeF.y - J.hip.y) * 0.6 - by * 1, 2.4, mid(COAT, 0.5));
-  // 몸통: 어깨는 넓고 허리는 가늘게(코트)
+
+  // 2) 긴 붉은 머리: 투구 뒤통수에서 등을 따라 흘러내리고 끝이 뒤로 날린다(가닥 넷)
+  for (let g = 0; g < 4; g++) {
+    for (let i = 0; i < 12; i++) {
+      const t = i / 11;
+      const x = H.x - fx2 * (2.6 + t * 3.5 + g * 0.7) - ux * (t * 13 - 2.5) + dx * t * 2 + sway * t * t * 2;
+      const y = H.y - fy2 * (2.6 + t * 3.5 + g * 0.7) - uy * (t * 13 - 2.5) + dy * t * 2 + Math.sin(t * 5 + g) * 0.4;
+      blob(x, y, 1.9 - t * 0.9, 1.9 - t * 0.9, mid(HAIR_R, 0.66 - t * 0.22 - g * 0.07));
+    }
+  }
+  // 3) 뒤 팔(어둡게): 위팔 판, 팔꿈치, 아래팔, 손등
+  cap(J.shB.x, J.shB.y, J.elbowB.x, J.elbowB.y, 2.4, back(SILVER));
+  cap(J.elbowB.x, J.elbowB.y, J.handB.x, J.handB.y, 2.2, back(SILVER));
+  blob(J.handB.x, J.handB.y, 2.4, 2.4, back(SILVER));
+  blob(J.shB.x - 0.5, J.shB.y - 1.5, 4.6, 3.6, ST(0.3));   // 뒤 어깨받이
+
+  // 4) 다리 한 짝: 검은 속옷 → 허벅지 판(가로 이음매) → 무릎 → 정강이 판 → 쇠신. dark면 뒤쪽(어둡게).
+  const leg = (/** @type {any} */ knee, /** @type {any} */ foot, /** @type {boolean} */ dark) => {
+    const sv = (/** @type {number} */ k) => dark ? ST(k * 0.6) : ST(k);
+    cap(J.hip.x, J.hip.y, knee.x, knee.y, 2.6, dark ? mid(DARK, 0.2) : mid(DARK, 0.35));
+    const t0 = lerp(J.hip, knee, 0.12);
+    cap(t0.x, t0.y, knee.x, knee.y, 2.9, sv(0.6));
+    for (const q of [0.45, 0.65, 0.85]) {   // 허벅지 판 이음매(다리에 직각)
+      const c = lerp(J.hip, knee, q), lx = -(knee.y - J.hip.y), ly = knee.x - J.hip.x, ll = Math.hypot(lx, ly) || 1;
+      line(c.x - lx / ll * 2.6, c.y - ly / ll * 2.6, c.x + lx / ll * 2.6, c.y + ly / ll * 2.6, dark ? SEAM_B : SEAM);
+    }
+    cap(knee.x, knee.y, foot.x, foot.y, 2.4, sv(0.6));
+    const g1 = lerp(knee, foot, 0.5), sx = -(foot.y - knee.y), sy = foot.x - knee.x, sl = Math.hypot(sx, sy) || 1;
+    line(g1.x - sx / sl * 2.2, g1.y - sy / sl * 2.2, g1.x + sx / sl * 2.2, g1.y + sy / sl * 2.2, dark ? SEAM_B : SEAM);
+    blob(knee.x + 0.4, knee.y, 2.9, 2.6, ST(0.16));
+    blob(knee.x + 0.4, knee.y, 2.5, 2.3, sv(0.72));
+    diamond(knee.x + 1.4, knee.y + 0.2, 1.6, dark ? GD(0.35) : GD(0.65));
+    blob(foot.x + 1.6, foot.y - 0.2, 3.7, 2.2, sv(0.6));
+    line(foot.x + 0.2, foot.y - 2, foot.x + 0.2, foot.y + 1.6, dark ? SEAM_B : SEAM);
+  };
+  leg(J.kneeB, J.footB, true);
+
+  // 5) 몸통: 허리 검은 속옷 → 겹친 배 판 → 볼록한 가슴판(가운데 능선, 금 목 테) → 허리 아래 늘어진 넓적다리 가리개
   for (let i = 0; i < 6; i++) {
-    const t0 = i / 6, t1 = (i + 1) / 6;
-    const r = 4.4 - t0 * 1.3;
-    s.capsule(J.shoulder.x + fx * t0, J.shoulder.y + fy * t0, J.shoulder.x + fx * t1, J.shoulder.y + fy * t1, r, mid(COAT, 0.5));
+    const p0 = T(i / 6), p1 = T((i + 1) / 6);
+    cap(p0.x, p0.y, p1.x, p1.y, 4.6 - i * 0.25, mid(DARK, 0.3));
   }
-  // 열린 앞섶 사이 셔츠(짙은 회청) 한 줄
-  for (let t = 0.12; t <= 0.86; t += 0.06) {
-    const r = 4.4 - t * 1.3 - 0.9;
-    s.set(J.shoulder.x + fx * t - bx * r, J.shoulder.y + fy * t - by * r, mid(PALE, 0.32), -bx * 0.5, -by * 0.5);
+  for (const [q, r] of [[0.62, 3.9], [0.74, 3.6], [0.86, 3.4]]) {   // 배 판 셋
+    const c = T(q);
+    cap(c.x + bx * r, c.y + by * r, c.x + ax * r, c.y + ay * r, 1.5, ST(0.55));
+    line(c.x + bx * r + dx * 1.5, c.y + by * r + dy * 1.5, c.x + ax * r + dx * 1.5, c.y + ay * r + dy * 1.5, SEAM);
   }
-  // 허리띠 + 은 버클
-  const wx = J.hip.x - fx * 0.12, wy = J.hip.y - fy * 0.12;
-  s.capsule(wx + bx * 3.3, wy + by * 3.3, wx - bx * 3.3, wy - by * 3.3, 0.8, mid(LEATHER, 0.3));
-  s.set(wx - bx * 3, wy - by * 3, mid(SILVER, 0.8), -bx * 0.4, 0, 10);
-  // 목(맨살) + 목도리 감은 데
-  s.capsule(J.shoulder.x, J.shoulder.y, N.x + ux * 1.5, N.y + uy * 1.5, 1.5, mid(SKIN, 0.5));
-  s.capsule(J.shoulder.x - fx2 * 1.5 + ux * 0.4, J.shoulder.y - fy2 * 1.5 + uy * 0.4, J.shoulder.x + fx2 * 1.8 + ux * 0.8, J.shoulder.y + fy2 * 1.8 + uy * 0.8, 1.7, mid(CRIMSON, 0.55));
-  // 얼굴: 작은 머리, 앞으로 빠진 갸름한 턱
-  s.blob(H.x + fx2 * 1.1 - ux * 0.4, H.y + fy2 * 1.1 - uy * 0.4, 3.8, 4.3, mid(SKIN, 0.72));
-  s.capsule(H.x + fx2 * 1.0 - ux * 2.4, H.y + fy2 * 1.0 - uy * 2.4, H.x + fx2 * 2.6 - ux * 4.2, H.y + fy2 * 2.6 - uy * 4.2, 1.2, mid(SKIN, 0.68));
-  // 머리칼: 정수리와 뒤통수만 덮고, 뒷머리는 목덜미까지
-  s.blob(H.x - fx2 * 1.2 + ux * 1.9, H.y - fy2 * 1.2 + uy * 1.9, 4.3, 3.5, mid(HAIR_K, 0.5));
-  s.blob(H.x - fx2 * 2.6 - ux * 0.6, H.y - fy2 * 2.6 - uy * 0.6, 2.3, 3.2, mid(HAIR_K, 0.45));
-  // 뒤로 뻗친 머리 끝 셋(움직이면 더 날린다)
-  for (let i = 0; i < 3; i++) {
-    const ox = H.x - fx2 * 3 + ux * (2.6 - i * 1.8), oy = H.y - fy2 * 3 + uy * (2.6 - i * 1.8);
-    const tx = ox - fx2 * (2.6 - i * 0.4) + ux * (1.0 - i * 0.7) + sway * 0.5, ty = oy - fy2 * (2.6 - i * 0.4) + uy * (1.0 - i * 0.7);
-    s.capsule(ox, oy, tx, ty, 1.0 - i * 0.15, mid(HAIR_K, 0.55));
+  const chest = T(0.3);
+  plate(chest.x + ax * 0.9, chest.y + ay * 0.9, 5.8, 6.4, ST(0.55));
+  for (let t = 0.08; t <= 0.52; t += 0.04) {   // 가슴 능선(앞쪽이 밝다)
+    const c = T(t);
+    dot(c.x + ax * 4.4, c.y + ay * 4.4, ST(0.85));
   }
-  // 위로 선 머리 끝 둘
-  for (const o of [-1.6, 0.6]) s.capsule(H.x + fx2 * o + ux * 4.4, H.y + fy2 * o + uy * 4.4, H.x + fx2 * (o - 1.4) + ux * 6, H.y + fy2 * (o - 1.4) + uy * 6, 0.7, mid(HAIR_K, 0.62));
-  // 앞머리: 이마를 덮고 눈썹 위까지 삐죽하게
-  for (const [o, l] of [[0.6, 2.8], [1.8, 3.2], [3.0, 2.2]]) {
-    const ax = H.x + fx2 * o + ux * 3.6, ay = H.y + fy2 * o + uy * 3.6;
-    s.capsule(ax, ay, ax + fx2 * 1.1 - ux * l, ay + fy2 * 1.1 - uy * l, 0.8, mid(HAIR_K, 0.62));
+  const cb = T(0.55);   // 가슴판 아래 금 테
+  line(cb.x + bx * 4.2, cb.y + by * 4.2, cb.x + ax * 5.2, cb.y + ay * 5.2 - 1, GD(0.7));
+  // 목 받침 + 금 목 테
+  cap(J.shoulder.x, J.shoulder.y, J.neck.x, J.neck.y, 2.3, ST(0.5));
+  line(J.shoulder.x + bx * 3, J.shoulder.y + by * 3 - 0.5, J.shoulder.x + ax * 3.2, J.shoulder.y + ay * 3.2 - 0.5, GD(0.75));
+  // 허리 아래 가리개(앞): 판 둘이 허벅지 위로
+  const w = T(0.95);
+  const thighF = lerp(J.hip, J.kneeF, 0.42);
+  cap(w.x + ax * 1.5, w.y + ay * 1.5, thighF.x + ax * 0.5, thighF.y + ay * 0.5, 3.0, ST(0.16));
+  cap(w.x + ax * 1.5, w.y + ay * 1.5, thighF.x + ax * 0.5, thighF.y + ay * 0.5, 2.6, ST(0.58));
+  line(w.x + ax * 3.2, w.y + ay * 3.2, thighF.x + ax * 2.8, thighF.y + ay * 2.8, GD(0.6));
+  // 허리 뒤 가리개
+  cap(w.x + bx * 2, w.y + by * 2, w.x + bx * 3 + dx * 4.5, w.y + by * 3 + dy * 4.5, 2.2, ST(0.4));
+
+  // 6) 투구: 둥근 통 + 앞으로 내민 얼굴 가리개 + 눈 틈(붉은 빛) + 숨구멍 + 위로 솟은 가시 + 아래 금 테
+  plate(H.x - fx2 * 0.2, H.y - fy2 * 0.2, 4.4, 5.0, ST(0.6));
+  cap(H.x + fx2 * 2.0 - ux * 0.4, H.y + fy2 * 2.0 - uy * 0.4, H.x + fx2 * 3.4 - ux * 2.4, H.y + fy2 * 3.4 - uy * 2.4, 1.8, ST(0.7));
+  line(H.x + fx2 * 1.2 + ux * 3.6, H.y + fy2 * 1.2 + uy * 3.6, H.x + fx2 * 4.2 - ux * 1.0, H.y + fy2 * 4.2 - uy * 1.0, ST(0.9));   // 앞 능선
+  for (const o of [0.2, 0.7]) line(H.x + fx2 * 0.6 + ux * o, H.y + fy2 * 0.6 + uy * o, H.x + fx2 * 4.4 + ux * o, H.y + fy2 * 4.4 + uy * o, INK);   // 눈 틈
+  line(H.x + fx2 * 2.6 + ux * 0.45, H.y + fy2 * 2.6 + uy * 0.45, H.x + fx2 * 4.2 + ux * 0.45, H.y + fy2 * 4.2 + uy * 0.45, look.eye, 160);
+  for (let k = 0; k < 3; k++) dot(H.x + fx2 * (3.2 + k * 0.4) - ux * (1.6 + k * 0.6), H.y + fy2 * (3.2 + k * 0.4) - uy * (1.6 + k * 0.6), INK);   // 숨구멍
+  for (let i = 0; i <= 6; i++) {   // 가시
+    const t = i / 6;
+    blob(H.x + ux * (4.2 + t * 3.0) - fx2 * t * 0.8, H.y + uy * (4.2 + t * 3.0) - fy2 * t * 0.8, 1.2 - t * 0.85, 1.2 - t * 0.85, ST(0.8));
   }
-  // 눈: 가늘고 날카롭게(먹선 둘, 눈꼬리 올라감) + 차가운 빛 한 점
-  const ex = H.x + fx2 * 2.5 - ux * 0.1, ey = H.y + fy2 * 2.5 - uy * 0.1;
-  s.mark(ex - fx2 * 0.9 - ux * 0.3, ey - fy2 * 0.9 - uy * 0.3, INK);
-  s.mark(ex, ey, INK);
-  s.set(ex + fx2 * 0.9 + ux * 0.5, ey + fy2 * 0.9 + uy * 0.5, look.eye, 0, 0, 70);
-  // 코끝·입 그늘
-  s.set(H.x + fx2 * 4.4 - ux * 1.4, H.y + fy2 * 4.4 - uy * 1.4, mid(SKIN, 0.7), 0.6, 0);
-  s.set(H.x + fx2 * 2.9 - ux * 3.0, H.y + fy2 * 2.9 - uy * 3.0, mid(SKIN, 0.35), 0, 0);
-  // 귀
-  s.set(H.x - fx2 * 0.4 - ux * 0.6, H.y - fy2 * 0.4 - uy * 0.6, mid(SKIN, 0.5), -fx2 * 0.4, 0);
-  // 앞 다리: 짙은 바지 + 무릎 아래 긴 장화
-  s.capsule(J.hip.x, J.hip.y, J.kneeF.x, J.kneeF.y, 2.8, mid(CHAR, 0.5));
-  s.capsule(J.kneeF.x, J.kneeF.y, J.footF.x, J.footF.y, 2.4, mid(CHAR, 0.5));
-  const bootF = { x: J.kneeF.x + (J.footF.x - J.kneeF.x) * 0.4, y: J.kneeF.y + (J.footF.y - J.kneeF.y) * 0.4 };
-  s.capsule(bootF.x, bootF.y, J.footF.x, J.footF.y, 2.6, mid(COAT, 0.3));
-  s.blob(J.footF.x + 1.5, J.footF.y, 3.4, 2.1, mid(COAT, 0.3));
-  // 앞 팔: 코트 소매, 소맷부리 접힘, 검은 장갑
-  s.capsule(J.shF.x, J.shF.y, J.elbowF.x, J.elbowF.y, 2.1, mid(COAT, 0.62));
-  s.capsule(J.elbowF.x, J.elbowF.y, J.handF.x, J.handF.y, 1.9, mid(COAT, 0.62));
-  const cuff = { x: J.elbowF.x + (J.handF.x - J.elbowF.x) * 0.72, y: J.elbowF.y + (J.handF.y - J.elbowF.y) * 0.72 };
-  s.blob(cuff.x, cuff.y, 2.2, 2.2, mid(COAT, 0.75));
-  s.blob(J.handF.x, J.handF.y, 2, 2, mid(CHAR, 0.35));
-  return s;
+  line(H.x - fx2 * 3.8 - ux * 3, H.y - fy2 * 3.8 - uy * 3, H.x + fx2 * 2.4 - ux * 3.6, H.y + fy2 * 2.4 - uy * 3.6, GD(0.7));   // 아래 금 테
+  line(H.x - fx2 * 2.8 + ux * 2.6, H.y - fy2 * 2.8 + uy * 2.6, H.x - fx2 * 3.6 - ux * 2.4, H.y - fy2 * 3.6 - uy * 2.4, SEAM);   // 옆 이음매
+
+  // 7) 앞 다리
+  leg(J.kneeF, J.footF, false);
+
+  // 8) 어깨받이(앞): 큰 둥근 판 + 아래로 겹친 판 둘, 가장자리 금 테
+  const ua = { x: J.elbowF.x - J.shF.x, y: J.elbowF.y - J.shF.y }, ul = Math.hypot(ua.x, ua.y) || 1;
+  const ax2 = ua.x / ul, ay2 = ua.y / ul;   // 위팔 방향
+  for (const [k, r] of [[1.5, 3.6], [0.8, 4.3]]) {   // 아래로 겹친 판 둘
+    const c = { x: J.shF.x + ax2 * k * 2.6, y: J.shF.y + ay2 * k * 2.6 };
+    plate(c.x, c.y, r * 1.08, r * 0.78, ST(0.62));
+    for (let a = 0.1; a < Math.PI * 0.98; a += 0.05) dot(c.x + Math.cos(a) * r * 1.08, c.y + Math.sin(a) * r * 0.78, GD(0.62));
+  }
+  plate(J.shF.x - 0.4, J.shF.y - 1.6, 5.4, 4.2, ST(0.8));   // 큰 둥근 판
+  for (let a = -0.3; a < Math.PI * 1.1; a += 0.04) dot(J.shF.x - 0.4 + Math.cos(a) * 5.4, J.shF.y - 1.6 + Math.sin(a) * 4.2, GD(0.72));
+  line(J.shF.x - 4.2, J.shF.y - 3.0, J.shF.x + 3.0, J.shF.y - 4.8, ST(0.95));   // 윗면 빛 줄
+  diamond(J.shF.x + 0.6, J.shF.y - 1.4, 0.8, GD(0.8));
+
+  // 9) 앞 팔: 위팔 판 → 팔꿈치 덮개(금 못) → 아래팔 판(손목 금 띠) → 판 장갑(손가락 마디)
+  cap(J.shF.x, J.shF.y, J.elbowF.x, J.elbowF.y, 2.5, ST(0.62));
+  cap(J.elbowF.x, J.elbowF.y, J.handF.x, J.handF.y, 2.3, ST(0.62));
+  plate(J.elbowF.x, J.elbowF.y, 2.4, 2.4, ST(0.72));
+  diamond(J.elbowF.x - ax2 * 0.4, J.elbowF.y - ay2 * 0.4, 0.9, GD(0.7));
+  const fa = { x: J.handF.x - J.elbowF.x, y: J.handF.y - J.elbowF.y }, fal = Math.hypot(fa.x, fa.y) || 1;
+  const px2 = -fa.y / fal, py2 = fa.x / fal;
+  const wr = lerp(J.elbowF, J.handF, 0.74);
+  line(wr.x - px2 * 2.1, wr.y - py2 * 2.1, wr.x + px2 * 2.1, wr.y + py2 * 2.1, GD(0.7));
+  const wr2 = lerp(J.elbowF, J.handF, 0.8);
+  line(wr2.x - px2 * 2.1, wr2.y - py2 * 2.1, wr2.x + px2 * 2.1, wr2.y + py2 * 2.1, GD(0.55));
+  plate(J.handF.x, J.handF.y, 2.5, 2.5, ST(0.66));
+  for (const o of [-0.8, 0.4]) line(J.handF.x + px2 * o - fa.x / fal, J.handF.y + py2 * o - fa.y / fal, J.handF.x + px2 * o + fa.x / fal * 1.6, J.handF.y + py2 * o + fa.y / fal * 1.6, SEAM);
+  return S;
 }
 
 const scene = (/** @type {any} */ app) => ({
@@ -395,7 +469,7 @@ const scene = (/** @type {any} */ app) => ({
       layers: [{ name: 'play', z: Z.SURFACE, parallax: 1, finish: true }],
       stages: [{ name: 'men', paint(/** @type {any} */ ctx) {
         const P = ctx.layers.play;
-        FR.forEach((f, i) => LOOKS.forEach((look, row) => body(f.pose, look, PART * PER + i).commit(P, i * CELL, row * CELL, INK)));
+        FR.forEach((f, i) => LOOKS.forEach((look, row) => body(f.pose, look, PART * PER + i).commit(P, i * OUT, row * OUT, INK)));
       } }],
     });
     app.renderer.setEnvironment({
