@@ -48,6 +48,8 @@ func _init() -> void:
 		test_sword_painter,
 		test_slash_reach_matches_tip,
 		test_fx_catalog,
+		test_script_clean,
+		test_script_limits,
 		test_extract_response,
 		test_request_body,
 	]
@@ -893,6 +895,49 @@ func test_fx_catalog() -> void:
 	j["sword"]["fx"] = {"name": "레이저 빔빔"}
 	check(not SwordSpec.from_ai(j, T)["ok"], "목록에 없는 이펙트 이름")
 	check(ForgePrompt.system().contains(FxCatalog.name_of(k).split(" ")[-1]), "프롬프트에 이펙트 목록")
+
+
+# ---------- 기술 대본: 검사 ----------
+
+func test_script_clean() -> void:
+	var sc: Array = SkillScript.parse('[{"do":"damage","who":"foe","n":99,"near":9999},{"do":"explode_server"},{"do":"set","who":"foe","field":"time","value":-5,"sec":3},{"do":"set","who":"me","field":"api_key","value":1}]')
+	check(sc.size() == 2, "모르는 동작·값은 버림 (%d)" % sc.size())
+	check(sc[0] == {"do": "damage", "who": "foe", "n": SkillScript.HP_MAX, "near": SkillScript.NEAR_MAX}, "숫자는 범위로 %s" % str(sc[0]))
+	check(sc[1]["value"] == 0.0 and sc[1]["sec"] == 3.0, "시간 흐름 0 아래는 0 %s" % str(sc[1]))
+	check(SkillScript.parse("[{\"do\": \"damage\"") == [], "깨진 JSON → 빈 대본")
+	check(SkillScript.parse("검을 휘두른다") == [] and SkillScript.parse(null) == [] and SkillScript.parse(42) == [], "JSON 아님 → 빈 대본")
+	check(SkillScript.parse({"steps": [{"do": "heal", "n": 2}]}) == [{"do": "heal", "who": "me", "n": 2}], "{steps: …} 모양도 받음")
+	var hp: Array = SkillScript.parse([{"do": "add", "who": "foe", "field": "hp", "value": -4}, {"do": "set", "who": "foe", "field": "hp", "value": 0}])
+	check(hp == [{"do": "damage", "who": "foe", "n": 4}], "체력은 피해·회복으로만(set hp 버림) %s" % str(hp))
+	var big: Array = SkillScript.parse([{"do": "move", "who": "me", "to": {"rel": "foe", "dx": 1e30, "side": "back"}, "blink": true},
+		{"do": "spawn", "look": "불덩이", "life": 1e9, "size": -3, "hp": 1e9, "speed": 1e9, "toward": "foe"},
+		{"do": "wait", "sec": "inf"}, {"do": "rule", "name": "walls", "value": 1, "sec": 999}])
+	check(big[0]["to"]["dx"] == SkillScript.POS_DX and big[1]["life"] == SkillScript.MAX_LIFE and big[1]["size"] == 0.3 and big[1]["hp"] == SkillScript.HP_MAX and big[1]["speed"] == 12.0, "아주 큰 숫자도 자름")
+	check(big[2]["sec"] == 0.5 and big[3]["value"] == 120.0 and big[3]["sec"] == SkillScript.MAX_SEC, "inf·작은 벽·긴 규칙 자름 %s %s" % [str(big[2]), str(big[3])])
+	# 예전 효과 → 대본
+	var lg: Array = SkillScript.from_effects([{"w": "enemy_hp", "n": 3}, {"w": "teleport_behind", "n": 1}, {"w": "shield", "n": 2}])
+	check(lg[0]["do"] == "move" and lg[0]["blink"] and lg[1]["do"] == "damage" and lg[2]["field"] == "shield" and lg[2]["value"] == 4.0, "예전 효과 → 대본(순간이동 먼저) %s" % str(lg))
+	check(SkillScript.parse(lg) == lg, "예전 효과 대본도 검사를 그대로 통과")
+
+
+func test_script_limits() -> void:
+	var many: Array = []
+	for i: int in 100:
+		many.append({"do": "say", "text": "%d" % i})
+	check(SkillScript.parse(many).size() == SkillScript.MAX_STEPS, "동작 40개까지")
+	var deep: Variant = [{"do": "heal", "n": 1}]
+	for i: int in 8:
+		deep = [{"do": "repeat", "times": 2, "every": 0.5, "steps": deep}]
+	var dc: Array = SkillScript.parse(deep)
+	check(SkillScript.depth(dc) <= SkillScript.MAX_DEPTH, "겹침 4단까지 (%d)" % SkillScript.depth(dc))
+	var rep: Array = SkillScript.parse([{"do": "repeat", "times": 1000000, "every": 0, "steps": [{"do": "damage", "n": 1}]}])
+	check(rep[0]["times"] == SkillScript.MAX_REPEAT and rep[0]["every"] == SkillScript.MIN_EVERY, "repeat 20번, every 0.1초 이상")
+	var nested: Array = []
+	for i: int in 30:
+		nested.append({"do": "repeat", "times": 20, "every": 0.1, "steps": [{"do": "spawn", "look": "불덩이", "every": {"sec": 0, "steps": [{"do": "spawn", "look": "불덩이"}]}}]})
+	var nc: Array = SkillScript.parse(nested)
+	check(SkillScript.count(nc) <= SkillScript.MAX_STEPS, "겹친 것까지 세어 40개 (%d)" % SkillScript.count(nc))
+	check(nc[0]["steps"][0]["every"]["sec"] == SkillScript.MIN_EVERY, "물체 every도 0.1초 이상")
 
 
 func test_extract_response() -> void:
