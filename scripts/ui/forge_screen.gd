@@ -17,6 +17,7 @@ var _card: VBoxContainer
 var _vault_title: Label
 var _vault: VBoxContainer
 var _client: ClaudeClient
+var _col: VBoxContainer
 
 
 func _ready() -> void:
@@ -40,6 +41,7 @@ func _ready() -> void:
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 14)
 	margin.add_child(col)
+	_col = col
 
 	col.add_child(UiTheme.label("검 새기기", 44, UiTheme.ACCENT))
 	_tickets = UiTheme.label("", 22, UiTheme.DIM)
@@ -79,6 +81,10 @@ func _ready() -> void:
 	_client = ClaudeClient.new()
 	add_child(_client)
 	_client.finished.connect(_on_forged)
+	# 손가락으로 끌어 내릴 때: 판·글 위에서는 스크롤로 넘기고, 글 칸 위에서 시작한 끌기는 대신 스크롤한다.
+	var grips: Array[Control] = [_effect, _shape, _lore, _forge_btn, _ad_btn]
+	grips.append_array(_skills)
+	add_child(TouchDragScroll.new().setup(scroll, grips))
 	refresh()
 
 
@@ -151,6 +157,7 @@ func _refresh_vault() -> void:
 	_vault_title.text = "보관함 (%d/%d)" % [st.vault.size(), SaveState.VAULT_MAX]
 	if st.vault.is_empty():
 		_vault.add_child(UiTheme.label("새로 새기면 들던 검이 여기에 남습니다.", 22, UiTheme.DIM))
+		TouchDragScroll.pass_through(_col)
 		return
 	for i: int in st.vault.size():
 		var sw: SwordData = st.vault[i]["sword"]
@@ -176,6 +183,7 @@ func _refresh_vault() -> void:
 		btn.disabled = _client.busy
 		btn.pressed.connect(_on_equip.bind(i))
 		row.add_child(btn)
+	TouchDragScroll.pass_through(_col)
 
 
 func _on_equip(i: int) -> void:
