@@ -91,7 +91,7 @@ static func balance(steps: Array, raw_costs: Array, t: WeightTable) -> Dictionar
 	return bal
 
 
-## 화면용 한 줄: "시험: 적 체력 약 −6, 적 2초 묶음".
+## 화면용 한 줄: "시험: 적 체력 약 -6, 적 2초 묶음".
 static func describe(p: Dictionary) -> String:
 	if p.is_empty():
 		return "시험 전"
@@ -102,11 +102,11 @@ static func describe(p: Dictionary) -> String:
 	var guard: float = float(p.get("guard", 0.0))
 	var bind: float = float(p.get("bind", 0.0))
 	if dmg >= 0.5:
-		parts.append("적 체력 약 −%d" % roundi(dmg))
+		parts.append("적 체력 약 -%d" % roundi(dmg))
 	if guard >= 0.5:
 		parts.append("내 체력 약 %d 지킴" % roundi(guard))
 	elif guard <= -0.5:
-		parts.append("내 체력 약 −%d" % roundi(-guard))
+		parts.append("내 체력 약 -%d" % roundi(-guard))
 	if bind >= 0.3:
 		parts.append("적 %s초 묶음" % String.num(snappedf(bind, 0.5), 1).trim_suffix(".0"))
 	if parts.is_empty():

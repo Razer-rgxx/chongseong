@@ -96,6 +96,10 @@ func _init(p_name: String, p_sword: SwordData, p_x: float, p_face: int, p_hp: in
 	face = p_face
 	hp = p_hp
 	max_hp = p_hp
+	# 기술 수만큼 재사용 대기 칸(검의 시련에서는 4·5번째 기술이 붙는다)
+	if p_sword != null and p_sword.skills.size() > cd.size():
+		cd.resize(p_sword.skills.size())
+		cd.fill(0)
 
 
 ## 칼이 닿는 거리: 몸 가운데 → 베는 순간의 날 끝. 화면에 보이는 칼끝과 같은 자리(단련한 날 길이 포함).

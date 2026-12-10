@@ -80,9 +80,11 @@ var _arrow_id: int = 0
 var scripts: ScriptRunner = ScriptRunner.new()
 ## 탑 바이옴(Biome): 층에 따라 무리 섞임·졸개 버릇·배경이 바뀐다. 결투장·끝없는 무리는 castle.
 var biome: String = "castle"
+## 검의 시련(Gauntlet): 있으면 적 세기·바이옴·내 기술 강화 단을 거기서 받고, 판 밖 대가(금·다음 판 기절)는 시련 안에만 남긴다.
+var gauntlet: Gauntlet = null
 
 
-func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null, p_layout: StageLayout = null, p_floor: int = 0, p_endless: bool = false) -> void:
+func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null, p_layout: StageLayout = null, p_floor: int = 0, p_endless: bool = false, p_gauntlet: Gauntlet = null) -> void:
 	save = p_save
 	date = p_date
 	rng.seed = p_seed
@@ -123,8 +125,15 @@ func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p
 		for i: int in layout.coins.size():
 			var cd: Dictionary = layout.coins[i]
 			pickups.append({"id": i, "x": cd["x"], "y": cd["y"], "taken": false})
-	# 지난 판에서 이어진 대가
-	start_stun_sec = RuleWords.seconds("next_fight_stun", save.take_pending_stun())
+	if p_gauntlet != null:
+		# 검의 시련: 졸개 없이 결투만, 판마다 조금 세지는 적
+		gauntlet = p_gauntlet
+		foe.max_hp = Gauntlet.foe_hp(gauntlet.round_no)
+		foe.hp = foe.max_hp
+		ai.level = Gauntlet.ai_level(gauntlet.round_no)
+		biome = gauntlet.biome
+	# 지난 판에서 이어진 대가(시련이면 시련 안의 것)
+	start_stun_sec = gauntlet.take_stun_sec() if gauntlet != null else RuleWords.seconds("next_fight_stun", save.take_pending_stun())
 	me.stun_t = secs(start_stun_sec)
 
 
@@ -135,7 +144,7 @@ static func secs(s: float) -> int:
 ## 금 때문에 줄어든 실제 효과(내 검만).
 func power(i: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var cr: int = save.crack[i]
+	var cr: int = crack_of(i)
 	for e: Dictionary in me.sword.skills[i].effects:
 		var w: String = e["w"]
 		var n: int = int(e["n"])
@@ -154,12 +163,26 @@ func _effects_of(f: Fighter, i: int) -> Array[Dictionary]:
 	return f.sword.skills[i].effects
 
 
-## 기술 재사용 대기(초): 센 기술일수록 길다.
+## 내 기술 i번의 금(시련이면 시련 안의 금, 4·5번째 기술은 시련에만 있다).
+func crack_of(i: int) -> int:
+	var src: Array[int] = gauntlet.crack if gauntlet != null else save.crack
+	return src[i] if i >= 0 and i < src.size() else 0
+
+
+## 내 기술 i번의 시련 강화 단(시련이 아니면 0).
+func level_of(i: int) -> int:
+	return gauntlet.level_of(i) if gauntlet != null else 0
+
+
+## 기술 재사용 대기(초): 센 기술일수록 길다. 시련 2단 강화면 -30%.
 func cooldown_sec(f: Fighter, i: int) -> float:
 	var sk: SwordData.Skill = f.sword.skills[i]
+	var base: float
 	if sk.effects.is_empty():
-		return 3.0 + float(sk.probe.get("score", 0.0)) * 0.45
-	return 3.0 + Balance.effect_score(_effects_of(f, i), TABLE) * 0.45
+		base = 3.0 + float(sk.probe.get("score", 0.0)) * 0.45
+	else:
+		base = 3.0 + Balance.effect_score(_effects_of(f, i), TABLE) * 0.45
+	return base * (Gauntlet.cool_mul(level_of(i)) if f == me else 1.0)
 
 
 func _can_skill(f: Fighter, i: int) -> bool:
@@ -558,7 +581,10 @@ func _fire_skill(a: Fighter, b: Fighter) -> void:
 	var eff: Array[Dictionary] = _effects_of(a, i) if legacy else ([] as Array[Dictionary])
 	# 금 간 예전 기술은 줄어든 효과로 대본을 만든다
 	var run_steps: Array = SkillScript.from_effects(eff) if legacy else sk.run_steps()
-	var crack: int = save.crack[i] if a == me and not legacy else 0
+	if a == me:
+		# 시련 1단 강화: 위력 +30%(범위 한도는 그대로)
+		run_steps = Gauntlet.scale_steps(run_steps, Gauntlet.power_mul(level_of(i)))
+	var crack: int = crack_of(i) if a == me and not legacy else 0
 	var at: int = _events.size()
 	scripts.start(self, a, run_steps, crack)
 	var res: String = scripts.first_result(self, a)
@@ -601,21 +627,27 @@ func _fire_skill(a: Fighter, b: Fighter) -> void:
 func _apply_cost(f: Fighter, i: int, c: Dictionary) -> void:
 	var n: int = int(c["n"])
 	var w: String = c["w"]
+	# 시련 3단 강화: 대가 시간 -40%
+	var tm: float = Gauntlet.cost_mul(level_of(i)) if f == me else 1.0
 	match w:
 		"no_attack":
-			f.no_attack_t = mini(f.no_attack_t + secs(RuleWords.seconds(w, n)), secs(MAX_NO_ATTACK_SEC))
+			f.no_attack_t = mini(f.no_attack_t + secs(RuleWords.seconds(w, n) * tm), secs(MAX_NO_ATTACK_SEC))
 		"no_move":
-			f.no_move_t = mini(f.no_move_t + secs(RuleWords.seconds(w, n)), secs(MAX_NO_ATTACK_SEC))
+			f.no_move_t = mini(f.no_move_t + secs(RuleWords.seconds(w, n) * tm), secs(MAX_NO_ATTACK_SEC))
 		"stun":
-			f.stun_t = mini(f.stun_t + secs(RuleWords.seconds(w, n)), secs(MAX_STUN_SEC))
+			f.stun_t = mini(f.stun_t + secs(RuleWords.seconds(w, n) * tm), secs(MAX_STUN_SEC))
 		"self_hp":
 			f.hp = maxi(0, f.hp - n)
 		# 판 밖 대가는 내 검만 저장한다(적은 다른 플레이어의 검 그림자).
 		"next_fight_stun":
-			if f == me:
+			if f == me and gauntlet != null:
+				gauntlet.add_stun_sec(RuleWords.seconds(w, n) * tm)
+			elif f == me:
 				save.add_next_fight_stun(n)
 		"sword_crack":
-			if f == me:
+			if f == me and gauntlet != null:
+				gauntlet.add_crack(i)
+			elif f == me:
 				save.add_crack(i)
 
 

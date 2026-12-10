@@ -69,6 +69,7 @@ func _init() -> void:
 		test_soldiers,
 		test_codex,
 		test_biomes,
+		test_gauntlet,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -693,6 +694,121 @@ func test_biomes() -> void:
 	run(x1, 600, {"move": 1.0, "slash": true})
 	run(x2, 600, {"move": 1.0, "slash": true})
 	check(x1.log_text() == x2.log_text(), "바이옴 판도 결정적")
+
+
+## 시련 결투(적은 가만히, 바로 앞).
+func trial_duel(g: Gauntlet, st: SaveState) -> Battle:
+	var b: Battle = g.make_battle(st, DATE, T)
+	b.ai = IdleAi.new()
+	b.foe.x = b.me.x + 40.0
+	return b
+
+
+func test_gauntlet() -> void:
+	var sw: SwordData = make_sword([{"w": "enemy_hp", "n": 4}], [{"w": "no_attack", "n": 2}])
+	var before: String = JSON.stringify(sw.to_dict())
+	# 같은 시드면 같은 시련(바이옴·적 차례·카드)
+	var g1: Gauntlet = Gauntlet.new(sw, 77)
+	var g2: Gauntlet = Gauntlet.new(sw, 77)
+	check(g1.biome == g2.biome and g1.foe_files == g2.foe_files and g1.foe_files.size() == Gauntlet.ROUNDS, "같은 시드 = 같은 바이옴·적 차례")
+	check(g1.foe_files[Gauntlet.ROUNDS - 1] == Biome.BOSS_FILES[g1.biome], "마지막 판은 바이옴 보스 검")
+	check(g1.lives == 3 and g1.round_no == 1 and g1.cards.is_empty(), "목숨 3, 1판부터")
+	g1.finish_duel(true, T)
+	g2.finish_duel(true, T)
+	var names1: Array = g1.cards.map(func(c: Dictionary) -> String: return "%s/%s" % [c["kind"], c["name"]])
+	var names2: Array = g2.cards.map(func(c: Dictionary) -> String: return "%s/%s" % [c["kind"], c["name"]])
+	check(g1.cards.size() == 3 and names1 == names2, "이기면 카드 3장, 같은 시드면 같은 카드 %s" % str(names1))
+	var uniq: Dictionary = {}
+	for nm: String in names1:
+		uniq[nm] = true
+	check(uniq.size() == 3, "카드는 서로 다름")
+	var kinds_seen: Dictionary = {}
+	for sd: int in 30:
+		var g: Gauntlet = Gauntlet.new(sw, sd)
+		g.finish_duel(true, T)
+		for c: Dictionary in g.cards:
+			kinds_seen[c["kind"]] = true
+	check(kinds_seen.has("skill") and kinds_seen.has("up"), "카드는 새 기술·기술 강화 둘 다 나온다")
+	# 기술 강화 배수: 위력 +30%(적어도 +1, 한도 10), 겹친 동작까지, 내게 거는 피해는 그대로
+	var steps: Array = [{"do": "damage", "who": "foe", "n": 4}, {"do": "repeat", "times": 2, "every": 0.2, "steps": [{"do": "damage", "who": "foe", "n": 1}]},
+		{"do": "damage", "who": "me", "n": 2}, {"do": "heal", "who": "me", "n": 10}]
+	var sc: Array = Gauntlet.scale_steps(SkillScript.parse(steps), Gauntlet.power_mul(1))
+	check(int(sc[0]["n"]) == 5 and int(sc[1]["steps"][0]["n"]) == 2 and int(sc[2]["n"]) == 2 and int(sc[3]["n"]) == SkillScript.HP_MAX, "위력 배수 %s" % str(sc))
+	check(Gauntlet.scale_steps(steps, Gauntlet.power_mul(0)) == steps, "0단은 그대로")
+	check(Gauntlet.cool_mul(1) == 1.0 and Gauntlet.cool_mul(2) == 0.7 and Gauntlet.cost_mul(2) == 1.0 and Gauntlet.cost_mul(3) == 0.6 and Gauntlet.power_mul(3) == 1.3, "단이 쌓인다")
+	# 싸움에서: 강화한 기술은 더 세고, 대기가 짧고, 대가가 짧다
+	var st: SaveState = SaveState.new()
+	var g: Gauntlet = Gauntlet.new(sw, 5)
+	var b0: Battle = trial_duel(g, st)
+	var hp0: int = b0.foe.hp
+	cast(b0, 0)
+	var dmg0: int = hp0 - b0.foe.hp
+	var cool0: float = b0.cooldown_sec(b0.me, 0)
+	var na0: int = b0.me.no_attack_t
+	g.levels[0] = 3
+	var b3: Battle = trial_duel(g, st)
+	var hp3: int = b3.foe.hp
+	cast(b3, 0)
+	check(dmg0 == 4 and hp3 - b3.foe.hp == 5, "1단: 위력 4 → 5 (%d, %d)" % [dmg0, hp3 - b3.foe.hp])
+	check(absf(b3.cooldown_sec(b3.me, 0) - cool0 * 0.7) < 0.001, "2단: 재사용 대기 -30%")
+	check(absi(b3.me.no_attack_t - roundi(na0 * 0.6)) <= 1 and b3.me.no_attack_t < na0, "3단: 대가 시간 -40%% (%d → %d)" % [na0, b3.me.no_attack_t])
+	check(Gauntlet.foe_hp(2) > Gauntlet.foe_hp(1) and Gauntlet.ai_level(7) > Gauntlet.ai_level(1) and b0.foe.max_hp == Gauntlet.foe_hp(1), "판마다 적이 세진다")
+	check(b0.mobs.is_empty() and b0.foe_awake and b0.biome == g.biome, "졸개 없이 결투만, 시련 바이옴")
+	# 새 기술 붙이기: 4·5번째(최대 2개), 쓸 수 있고, 내 검·저장은 그대로
+	var ga: Gauntlet = Gauntlet.new(sw, 3)
+	var got: int = 0
+	for r: int in 6:
+		ga.finish_duel(true, T)
+		for i: int in ga.cards.size():
+			if ga.cards[i]["kind"] == "skill":
+				ga.pick(i)
+				got += 1
+				break
+		ga.cards = []
+	check(ga.sword.skills.size() == 3 + mini(got, 2) and got >= 2 and ga.extra_from.size() == 2 and ga.levels.size() == 5, "새 기술은 최대 2개 (%d)" % ga.sword.skills.size())
+	ga.cards = ga.draw_cards()
+	check(ga.cards.all(func(c: Dictionary) -> bool: return c["kind"] == "up"), "2개 얻으면 새 기술 카드는 안 나옴")
+	var bx: Battle = trial_duel(ga, st)
+	check(bx.me.cd.size() == 5 and bx.can_use(4), "5번째 기술 단추가 쓰인다")
+	var ev: Dictionary = cast(bx, 4)
+	check(not ev.is_empty() and int(ev["skill"]) == 4 and String(ev["name"]) == ga.sword.skills[4].name, "5번째 기술이 나간다")
+	check(JSON.stringify(sw.to_dict()) == before and sw.skills.size() == 3, "내 검은 그대로")
+	check(Gauntlet.new(sw, 3).sword.skills.size() == 3, "새 시련에서는 얻은 기술이 사라짐")
+	# 판 밖 대가는 시련 안에만
+	var stc: SaveState = SaveState.new()
+	var sw2: SwordData = make_sword([{"w": "enemy_hp", "n": 2}], [{"w": "sword_crack", "n": 1}, {"w": "next_fight_stun", "n": 2}])
+	var gc: Gauntlet = Gauntlet.new(sw2, 9)
+	cast(trial_duel(gc, stc), 0)
+	check(stc.crack == [0, 0, 0] and stc.pending_stun == 0 and gc.crack[1] == 1 and gc.pending_stun_sec > 0.0, "금·다음 판 기절은 시련 안에만")
+	check(trial_duel(gc, stc).me.stun_t > 0 and gc.pending_stun_sec == 0.0, "시련 다음 판 시작에 기절")
+	# 목숨: 지면 -1, 같은 판 다시, 0이면 끝
+	var gl: Gauntlet = Gauntlet.new(sw, 11)
+	gl.finish_duel(true, T)
+	gl.pick(0)
+	gl.finish_duel(false, T)
+	check(gl.lives == 2 and gl.round_no == 2 and gl.cards.is_empty() and not gl.over, "지면 목숨 -1, 같은 판")
+	gl.finish_duel(false, T)
+	gl.finish_duel(false, T)
+	check(gl.lives == 0 and gl.over and not gl.cleared, "목숨 0이면 끝")
+	var sv: SaveState = SaveState.new()
+	var r1: Dictionary = gl.finish(sv)
+	check(sv.trial_best == 1 and sv.trial_clears == 0 and sv.coins == Gauntlet.COINS_PER_WIN and bool(r1["new_best"]), "기록: 이긴 판 1")
+	var gw: Gauntlet = Gauntlet.new(sw, 12)
+	for r: int in Gauntlet.ROUNDS:
+		check(not gw.over, "%d판 전에 안 끝남" % (r + 1))
+		gw.finish_duel(true, T)
+		if not gw.cards.is_empty():
+			gw.pick(0)
+	check(gw.over and gw.cleared and gw.wins == 7 and gw.round_no == 7, "7판 다 깸")
+	var r2: Dictionary = gw.finish(sv)
+	check(sv.trial_best == 7 and sv.trial_clears == 1 and int(r2["coins"]) == 7 * Gauntlet.COINS_PER_WIN + Gauntlet.CLEAR_COINS and int(r2["shards"]) == 4, "다 깬 기록·보상 %s" % str(r2))
+	check(SaveState.from_dict(sv.to_dict()).trial_clears == 1 and SaveState.from_dict(sv.to_dict()).trial_best == 7, "시련 기록 저장")
+	# 같은 시드면 같은 시련 결투
+	var x1: Battle = Gauntlet.new(sw, 21).make_battle(SaveState.new(), DATE, T)
+	var x2: Battle = Gauntlet.new(sw, 21).make_battle(SaveState.new(), DATE, T)
+	run(x1, 500, {"move": 1.0, "slash": true})
+	run(x2, 500, {"move": 1.0, "slash": true})
+	check(x1.log_text() == x2.log_text(), "시련 결투도 결정적")
 
 
 func test_soldiers() -> void:
@@ -1918,7 +2034,7 @@ func test_probe() -> void:
 	var strong: Dictionary = SkillProbe.measure(SkillScript.parse([{"do": "damage", "who": "foe", "n": 8, "near": 150}]), T)
 	var none: Dictionary = SkillProbe.measure(SkillScript.parse([{"do": "say", "text": "허세"}]), T)
 	check(float(strong["score"]) > float(weak["score"]) and float(weak["score"]) > float(none["score"]), "센 대본일수록 점수가 큼 (%.1f > %.1f > %.1f)" % [strong["score"], weak["score"], none["score"]])
-	check(absf(float(strong["dmg"]) - 8.0) < 1.0, "시험: 적 체력 약 −8 (%.1f)" % strong["dmg"])
+	check(absf(float(strong["dmg"]) - 8.0) < 1.0, "시험: 적 체력 약 -8 (%.1f)" % strong["dmg"])
 	check(SkillProbe.measure(SkillScript.parse([{"do": "damage", "who": "foe", "n": 8, "near": 150}]), T) == strong, "같은 대본 → 같은 시험 결과")
 	var bind: Dictionary = SkillProbe.measure(SkillScript.parse([{"do": "set", "who": "foe", "field": "time", "value": 0, "sec": 3}]), T)
 	check(float(bind["bind"]) > 2.0 and float(bind["score"]) > 3.0, "시간 정지: 적을 묶은 초 (%.1f초)" % bind["bind"])
@@ -1936,7 +2052,7 @@ func test_probe() -> void:
 	for cand: Variant in bwin["costs"]:
 		for c: Dictionary in cand:
 			check(RuleWords.is_out_of_fight(String(c["w"])), "바로 이기는 대본: 판 밖 대가만")
-	check(SkillProbe.describe(strong).begins_with("시험: 적 체력 약 −8") and SkillProbe.describe(bind).contains("묶음"), "시험 결과 한 줄: %s / %s" % [SkillProbe.describe(strong), SkillProbe.describe(bind)])
+	check(SkillProbe.describe(strong).begins_with("시험: 적 체력 약 -8") and SkillProbe.describe(bind).contains("묶음"), "시험 결과 한 줄: %s / %s" % [SkillProbe.describe(strong), SkillProbe.describe(bind)])
 	# 재사용 대기도 시험 점수로
 	var s: SwordData = script_sword([{"do": "damage", "who": "foe", "n": 8, "near": 150}])
 	s.skills[0].probe = strong
