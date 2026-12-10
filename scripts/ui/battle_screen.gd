@@ -52,6 +52,8 @@ var _foe_tex_path: String = ""
 var _trial: Gauntlet = null
 var _lives: Array[Label] = []
 var _card_panel: PanelContainer
+var _card_picked: bool = false
+const CARD_SPIN_SEC: float = 0.7
 ## 긴 시전(센 기술·무조건 승리): 모으는 동안 위 가운데에 막대(맞으면 끊긴다).
 var _cast_box: VBoxContainer
 var _cast_label: Label
@@ -825,10 +827,31 @@ func _card_button(i: int, c: Dictionary) -> Button:
 	for l: Label in parts:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(l)
-	b.pressed.connect(func() -> void:
+	b.pressed.connect(func() -> void: _pick_card(i, b))
+	return b
+
+
+## 고른 카드: 한 바퀴 돌며 위로 떠올라 사라지고(다른 카드는 흐려짐), 끝나면 고른 것을 넣고 다음 판으로.
+func _pick_card(i: int, b: Button) -> void:
+	if _card_picked:
+		return
+	_card_picked = true
+	for t: Node in b.get_parent().find_children("CardTilt", "", true, false):
+		t.set_process(false)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.pivot_offset = b.size * 0.5
+	b.z_index = 1
+	var tw: Tween = create_tween().set_parallel(true)
+	for other: Node in b.get_parent().get_children():
+		if other != b:
+			tw.tween_property(other, "modulate:a", 0.0, 0.25)
+	tw.tween_property(b, "rotation", b.rotation + TAU, CARD_SPIN_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(b, "position:y", b.position.y - 260.0, CARD_SPIN_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(b, "scale", Vector2.ONE * 1.15, CARD_SPIN_SEC * 0.5).set_ease(Tween.EASE_OUT)
+	tw.tween_property(b, "modulate:a", 0.0, CARD_SPIN_SEC * 0.45).set_delay(CARD_SPIN_SEC * 0.55)
+	tw.chain().tween_callback(func() -> void:
 		_trial.pick(i)
 		get_tree().reload_current_scene())
-	return b
 
 
 const ARENA_COL: Color = Color("b9a8ff")
