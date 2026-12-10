@@ -831,7 +831,7 @@ func _card_button(i: int, c: Dictionary) -> Button:
 	return b
 
 
-## 고른 카드: 한 바퀴 돌며 위로 떠올라 사라지고(다른 카드는 흐려짐), 끝나면 고른 것을 넣고 다음 판으로.
+## 고른 카드: 세로축으로 한 바퀴 돌며 위로 떠올라 사라지고(다른 카드는 흐려짐), 끝나면 고른 것을 넣고 다음 판으로.
 func _pick_card(i: int, b: Button) -> void:
 	if _card_picked:
 		return
@@ -845,9 +845,15 @@ func _pick_card(i: int, b: Button) -> void:
 	for other: Node in b.get_parent().get_children():
 		if other != b:
 			tw.tween_property(other, "modulate:a", 0.0, 0.25)
-	tw.tween_property(b, "rotation", b.rotation + TAU, CARD_SPIN_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	# 세로축으로 한 바퀴: 가로 크기를 cos로 줄였다 늘린다. 뒷면일 때(cos < 0)는 글을 숨긴다
+	var face: Control = b.get_child(0) as Control
+	tw.tween_property(b, "rotation", 0.0, 0.12)
+	tw.tween_method(func(t: float) -> void:
+		var c: float = cos(t * TAU)
+		var grow: float = lerpf(1.0, 1.15, minf(t * 2.0, 1.0))
+		b.scale = Vector2(c * grow, grow)
+		face.visible = c >= 0.0, 0.0, 1.0, CARD_SPIN_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(b, "position:y", b.position.y - 260.0, CARD_SPIN_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(b, "scale", Vector2.ONE * 1.15, CARD_SPIN_SEC * 0.5).set_ease(Tween.EASE_OUT)
 	tw.tween_property(b, "modulate:a", 0.0, CARD_SPIN_SEC * 0.45).set_delay(CARD_SPIN_SEC * 0.55)
 	tw.chain().tween_callback(func() -> void:
 		_trial.pick(i)
