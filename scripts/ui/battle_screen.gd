@@ -33,8 +33,8 @@ var _fx: FxLayer
 var _hud: Control
 ## 세로로 든 화면(웹에서 폰을 세로로 들었을 때): 가로로 돌리라고 알리고 싸움을 멈춘다.
 var _rotate: ColorRect
-var _me_bar: ProgressBar
-var _foe_bar: ProgressBar
+var _me_bar: HpBar
+var _foe_bar: HpBar
 var _foe_col: VBoxContainer
 var _me_hp: Label
 var _foe_hp: Label
@@ -457,12 +457,8 @@ func _bar_column(parent: Control, title: String, color: Color, max_hp: int) -> V
 	row.add_child(sp)
 	var hp: Label = UiTheme.label("", 22, UiTheme.DIM, false)
 	row.add_child(hp)
-	var bar: ProgressBar = ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 18)
-	bar.max_value = max_hp
-	bar.add_theme_stylebox_override("background", UiTheme.box(Color("14151f"), UiTheme.LINE, 0))
-	bar.add_theme_stylebox_override("fill", UiTheme.box(color, color, 0))
+	var bar: HpBar = HpBar.new()
+	bar.setup(color, max_hp)
 	col.add_child(bar)
 	col.set_meta("bar", bar)
 	col.set_meta("hp", hp)
@@ -1124,9 +1120,8 @@ func _process(delta: float) -> void:
 	# 멈춘 동안 맞은 쪽이 좌우로 떤다
 	if _hitstop > 0 and is_instance_valid(_jitter):
 		_jitter.position.x += 1.0 if (Engine.get_process_frames() / 2) % 2 == 0 else -1.0
-	_me_bar.value = battle.me.hp
-	_foe_bar.max_value = battle.foe.max_hp
-	_foe_bar.value = battle.foe.hp
+	_me_bar.set_hp(battle.me.hp, battle.me.max_hp)
+	_foe_bar.set_hp(battle.foe.hp, battle.foe.max_hp)
 	_me_hp.text = "%d / %d" % [battle.me.hp, battle.me.max_hp]
 	_foe_hp.text = "%d / %d" % [battle.foe.hp, battle.foe.max_hp]
 	_foe_col.modulate.a = move_toward(_foe_col.modulate.a, 1.0 if battle.foe_awake else 0.0, delta * 3.0)
