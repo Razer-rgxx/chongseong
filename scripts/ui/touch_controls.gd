@@ -1,7 +1,7 @@
 class_name TouchControls
 extends Control
-## 모바일 조작: 왼쪽 가상 이동 막대, 오른쪽 단추(베기·점프·구르기·기술 3개). 여러 손가락을 따로 읽는다.
-## PC에서는 키보드로도: ←→ 또는 A D 이동, ↑ W 스페이스 점프, J 베기, K 또는 Shift 구르기, U I O 또는 1 2 3 기술, P 또는 4 회복약.
+## 모바일 조작: 왼쪽 가상 이동 막대, 오른쪽 단추(베기·점프·구르기·기술 3개, 검의 시련에서는 최대 5개). 여러 손가락을 따로 읽는다.
+## PC에서는 키보드로도: ←→ 또는 A D 이동, ↑ W 스페이스 점프, J 베기, K 또는 Shift 구르기, U I O 또는 1 2 3 기술(4·5번째는 5 6), P 또는 4 회복약.
 ## 눌린 순간은 다음 틱에 한 번만 나가도록 모아 두었다가 take_input()으로 꺼낸다.
 
 const STICK_R: float = 110.0
@@ -19,16 +19,24 @@ const BUTTONS: Array[Dictionary] = [
 	{"id": "potion", "label": "약", "at": Vector2(-70, -420), "r": 38.0},
 ]
 
+## 기술 4~5개일 때: 베기 단추를 가운데 두고 바깥 둘레(반지름 SKILL_RING)에 기술을 고르게 늘어놓는다(왼쪽 → 위).
+const SKILL_RING: float = 300.0
+const SKILL_R_MANY: float = 50.0
+const POTION_AT_MANY: Vector2 = Vector2(-60, -500)
+
+## 지금 쓰는 단추 배치(기술 수에 따라 set_skill_count가 바꾼다).
+var buttons: Array[Dictionary] = BUTTONS.duplicate(true)
 var _stick_touch: int = -1
 var _stick_center: Vector2 = Vector2.ZERO
 var _stick_knob: Vector2 = Vector2.ZERO
 var _btn_touch: Dictionary = {}   # 손가락 번호 → 단추 id
 var _pressed: Dictionary = {}     # 이번 틱에 새로 눌린 단추
 var _held: Dictionary = {}
-var skill_names: PackedStringArray = ["", "", ""]
+var skill_names: PackedStringArray = ["", "", "", "", ""]
 ## 0~1: 남은 재사용 대기 비율.
-var skill_cd: Array[float] = [0.0, 0.0, 0.0]
-var skill_ok: Array[bool] = [true, true, true]
+var skill_cd: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+var skill_ok: Array[bool] = [true, true, true, true, true]
+var skill_count: int = 3
 var attack_ok: bool = true
 var potion_count: int = 0
 var potion_ok: bool = false
@@ -39,6 +47,27 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = load(UiTheme.FONT_PATH) if ResourceLoader.exists(UiTheme.FONT_PATH) else ThemeDB.fallback_font
+
+
+## 기술 단추 수(3~5). 4개 이상이면 겹치지 않게 다시 놓는다: 베기 단추 둘레 바깥 고리에 왼쪽부터 위로, 약은 더 위로.
+func set_skill_count(n: int) -> void:
+	skill_count = clampi(n, 1, skill_names.size())
+	buttons = BUTTONS.duplicate(true)
+	if skill_count <= 3:
+		return
+	var keep: Array[Dictionary] = []
+	var center: Vector2 = Vector2.ZERO
+	for b: Dictionary in buttons:
+		if String(b["id"]) == "slash":
+			center = b["at"]
+		if not String(b["id"]).begins_with("skill") and String(b["id"]) != "potion":
+			keep.append(b)
+	for i: int in skill_count:
+		# 180°(왼쪽) → 92°(거의 위)
+		var a: float = deg_to_rad(180.0 - 88.0 * i / float(skill_count - 1))
+		keep.append({"id": "skill%d" % i, "label": "", "at": center + Vector2(cos(a), -sin(a)) * SKILL_RING, "r": SKILL_R_MANY})
+	keep.append({"id": "potion", "label": "약", "at": POTION_AT_MANY, "r": 38.0})
+	buttons = keep
 
 
 func _btn_pos(b: Dictionary) -> Vector2:
@@ -86,13 +115,17 @@ func _key_id(code: Key) -> String:
 			return "skill1"
 		KEY_O, KEY_3:
 			return "skill2"
+		KEY_5:
+			return "skill3"
+		KEY_6:
+			return "skill4"
 		KEY_P, KEY_4:
 			return "potion"
 	return ""
 
 
 func _touch_down(index: int, p: Vector2) -> void:
-	for b: Dictionary in BUTTONS:
+	for b: Dictionary in buttons:
 		if p.distance_to(_btn_pos(b)) <= float(b["r"]) + 14.0:
 			_btn_touch[index] = b["id"]
 			_pressed[b["id"]] = true
@@ -144,7 +177,7 @@ func take_input() -> Dictionary:
 		inp["slash"] = true
 	if _pressed.has("roll"):
 		inp["roll"] = true
-	for i: int in 3:
+	for i: int in skill_count:
 		if _pressed.has("skill%d" % i):
 			inp["skill"] = i
 	if _pressed.has("potion"):
@@ -164,7 +197,7 @@ func _draw() -> void:
 	draw_arc(home, STICK_R, 0.0, TAU, 48, Color(1, 1, 1, 0.25), 3.0)
 	draw_circle(home + _stick_knob, KNOB_R, Color(1, 1, 1, 0.22 if _stick_touch >= 0 else 0.12))
 	# 단추
-	for b: Dictionary in BUTTONS:
+	for b: Dictionary in buttons:
 		var p: Vector2 = _btn_pos(b)
 		var r: float = b["r"]
 		var id: String = b["id"]

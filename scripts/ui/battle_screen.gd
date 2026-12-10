@@ -47,6 +47,10 @@ var _end_detail: Label
 var _again: Button
 ## 적 검객 그림(탑은 층, 끝없는 무리는 시드로 고른 검).
 var _foe_tex_path: String = ""
+## 검의 시련(Game.mode == "trial"): 위에 목숨 3칸, 이기면 카드 고르기.
+var _trial: Gauntlet = null
+var _lives: Array[Label] = []
+var _card_panel: PanelContainer
 ## 결투 전 상대 검 소개(보이는 동안 싸움이 멈춘다).
 var _intro: PanelContainer
 var _cam_x: float = 0.0
@@ -106,7 +110,13 @@ func _ready() -> void:
 	_sword = Game.state.sword
 	var seed: int = Game.next_seed()
 	var floor_no: int = Game.state.floor_no
-	if Game.mode == "endless":
+	if Game.mode == "trial":
+		# 시련: 내 검을 베낀 시련 검(얻은 기술·강화 포함)으로 이번 판 결투
+		_trial = Game.trial()
+		_sword = _trial.sword
+		battle = _trial.make_battle(Game.state, Game.today(), Game.table)
+		_foe_tex_path = _trial.foe_sprite()
+	elif Game.mode == "endless":
 		battle = Battle.new(_sword, Game.state, seed, Game.today(), EnemySwords.pick(seed, Game.table), null, 0, true)
 		_foe_tex_path = EnemySwords.sprite_for_pick(seed)
 	else:
@@ -127,6 +137,10 @@ func _begin() -> void:
 	if battle.endless:
 		_popup_at(_me_view, "끝없는 무리", UiTheme.ACCENT, 2.2)
 		_banner("무리 %d" % battle.wave_no, 1.6, Color("ffd27a"))
+	elif _trial != null:
+		_popup_at(_me_view, "검의 시련 %d/%d판" % [_trial.round_no, Gauntlet.ROUNDS], UiTheme.ACCENT, 2.2)
+		if _trial.is_boss_round():
+			_banner("마지막 판: %s의 보스" % Biome.name_of(_trial.biome), 2.0, Color("ff6a5a"))
 	else:
 		_popup_at(_me_view, "%d층 · %s" % [Game.state.floor_no, Biome.name_of(battle.biome)], UiTheme.ACCENT, 2.2)
 	if battle.wave_total > 0 and not battle.foe_awake:
@@ -150,6 +164,8 @@ func _show_intro() -> void:
 	_intro.add_child(col)
 	if battle.endless:
 		col.add_child(UiTheme.label("끝없는 무리 — %d번째 무리마다 나서는 보스 · 체력 %d부터" % [Endless.BOSS_EVERY, battle.foe.max_hp], 22, UiTheme.DIM, false))
+	elif _trial != null:
+		col.add_child(UiTheme.label("검의 시련 %d/%d판%s — 적 검객 · 체력 %d · 목숨 %d" % [_trial.round_no, Gauntlet.ROUNDS, " (마지막 판: 보스 검)" if _trial.is_boss_round() else "", battle.foe.max_hp, _trial.lives], 22, UiTheme.DIM, false))
 	else:
 		col.add_child(UiTheme.label("%d층 %s — 적 검객 · 체력 %d" % [Game.state.floor_no, Biome.name_of(battle.biome), battle.foe.max_hp], 22, UiTheme.DIM, false))
 		if Biome.note_of(battle.biome) != "":
@@ -310,9 +326,29 @@ func _build() -> void:
 	_rules.offset_right = 400
 	_hud.add_child(_rules)
 
+	if _trial != null:
+		# 목숨 3칸: 싸움 화면 위 가운데
+		var lives: HBoxContainer = HBoxContainer.new()
+		lives.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		lives.offset_left = -90
+		lives.offset_right = 90
+		lives.offset_top = 70
+		lives.alignment = BoxContainer.ALIGNMENT_CENTER
+		lives.add_theme_constant_override("separation", 10)
+		lives.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hud.add_child(lives)
+		for i: int in Gauntlet.LIVES:
+			var hl: Label = UiTheme.label("♥", 40, UiTheme.BAD, false)
+			hl.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))
+			hl.add_theme_constant_override("outline_size", 6)
+			lives.add_child(hl)
+			_lives.append(hl)
+		_show_lives(_trial.lives)
+
 	_controls = TouchControls.new()
 	_hud.add_child(_controls)
-	for i: int in 3:
+	_controls.set_skill_count(_sword.skills.size())
+	for i: int in _sword.skills.size():
 		_controls.skill_names[i] = _sword.skills[i].name
 
 	_end_box = PanelContainer.new()
@@ -349,6 +385,12 @@ func _build() -> void:
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_rotate.add_child(hint)
+
+
+## 목숨 칸: 남은 것은 붉게, 잃은 것은 어둡게.
+func _show_lives(n: int) -> void:
+	for i: int in _lives.size():
+		_lives[i].add_theme_color_override("font_color", UiTheme.BAD if i < n else Color(0.25, 0.22, 0.28))
 
 
 func _bar_column(parent: Control, title: String, color: Color, max_hp: int) -> VBoxContainer:
@@ -564,6 +606,9 @@ func _finish() -> void:
 	if battle.endless:
 		_finish_endless()
 		return
+	if _trial != null:
+		_finish_trial()
+		return
 	var floor_before: int = Game.state.floor_no
 	var r: Dictionary = Tower.finish(Game.state, battle.won, battle.coins)
 	var got: Array[Dictionary] = Codex.record(Game.state, battle, floor_before)
@@ -608,6 +653,117 @@ func _finish_endless() -> void:
 	lines.append("가진 동전 %d" % Game.state.coins)
 	_end_detail.text = "\n".join(lines)
 	_again.text = "다시 도전"
+
+
+## 시련의 결투 하나가 끝남: 이기면 카드 고르기, 지면 목숨 -1, 시련이 끝나면 기록·보상.
+func _finish_trial() -> void:
+	_trial.finish_duel(battle.won, Game.table)
+	var got: Array[Dictionary] = Codex.record(Game.state, battle, 0)
+	_show_lives(_trial.lives)
+	var lines: PackedStringArray = []
+	for ach: Dictionary in got:
+		var rw: Dictionary = ach["reward"]
+		lines.append("업적 「%s」! %s" % [String(ach["name"]), ("동전 +%d" % int(rw["coins"])) if rw.has("coins") else ("새김 변경권 +%d" % int(rw.get("tickets", 0)))])
+	if _trial.over:
+		var r: Dictionary = _trial.finish(Game.state)
+		Game.save()
+		_end_box.visible = true
+		if _trial.cleared:
+			_end_label.text = "검의 시련 돌파!"
+			_end_label.add_theme_color_override("font_color", UiTheme.GOOD)
+		else:
+			_end_label.text = "시련 끝: %d판 이김" % _trial.wins
+			_end_label.add_theme_color_override("font_color", UiTheme.ACCENT)
+		lines.insert(0, "새 기록!" if bool(r["new_best"]) else "최고 %d판" % Game.state.trial_best)
+		lines.insert(1, "7판 다 깬 횟수 %d" % Game.state.trial_clears)
+		lines.insert(2, "동전 +%d · 변경권 조각 +%d (%d/%d)" % [int(r["coins"]), int(r["shards"]), Game.state.shards, Tower.SHARDS_PER_TICKET])
+		if int(r["ticket"]) > 0:
+			lines.insert(3, "조각이 모여 새김 변경권 +%d!" % int(r["ticket"]))
+		lines.append("시련에서 얻은 기술·강화는 사라진다.")
+		_end_detail.text = "\n".join(lines)
+		_again.text = "새 시련"
+		return
+	Game.save()
+	if battle.won and not _trial.cards.is_empty():
+		_show_cards(lines)
+		return
+	_end_box.visible = true
+	if battle.won:
+		_end_label.text = "%d판 승리!" % _trial.wins
+		_end_label.add_theme_color_override("font_color", UiTheme.GOOD)
+		_again.text = "%d판으로" % _trial.round_no
+	else:
+		_end_label.text = "쓰러졌다… 목숨 %d 남음" % _trial.lives
+		_end_label.add_theme_color_override("font_color", UiTheme.BAD)
+		_again.text = "%d판 다시 도전" % _trial.round_no
+	_end_detail.text = "\n".join(lines)
+
+
+## 카드 3장 중 하나를 고른다: 새 기술(방금 이긴 적 검의 기술) 또는 기술 강화. 고르면 다음 판.
+func _show_cards(notes: PackedStringArray) -> void:
+	_card_panel = PanelContainer.new()
+	_card_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_card_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_card_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(_card_panel)
+	move_child(_card_panel, _rotate.get_index())
+	var col: VBoxContainer = VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	_card_panel.add_child(col)
+	var title: Label = UiTheme.label("%d판 승리! 카드 한 장을 고른다" % _trial.wins, 36, UiTheme.GOOD, false)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var sub: Label = UiTheme.label("다음: %d/%d판%s · 목숨 %d" % [_trial.round_no, Gauntlet.ROUNDS, " (보스)" if _trial.is_boss_round() else "", _trial.lives], 22, UiTheme.DIM, false)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(sub)
+	for n: String in notes:
+		col.add_child(UiTheme.label(n, 20, UiTheme.ACCENT, false))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(row)
+	for i: int in _trial.cards.size():
+		row.add_child(_card_button(i, _trial.cards[i]))
+
+
+func _card_button(i: int, c: Dictionary) -> Button:
+	var b: Button = Button.new()
+	b.custom_minimum_size = Vector2(340, 240)
+	var skill_card: bool = String(c["kind"]) == "skill"
+	var edge: Color = Color("ffb35a") if skill_card else Color("8ad1ff")
+	b.add_theme_stylebox_override("normal", UiTheme.box(Color("1b1a26"), edge, 14))
+	b.add_theme_stylebox_override("hover", UiTheme.box(Color("26243a"), edge, 14))
+	b.add_theme_stylebox_override("pressed", UiTheme.box(Color("32304a"), edge, 14))
+	var v: VBoxContainer = VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 16
+	v.offset_right = -16
+	v.offset_top = 14
+	v.offset_bottom = -14
+	v.add_theme_constant_override("separation", 8)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var parts: Array[Label] = []
+	if skill_card:
+		var sk: SwordData.Skill = c["skill"]
+		parts.append(UiTheme.label("새 기술", 20, edge, false))
+		parts.append(UiTheme.label(String(c["name"]), 30, UiTheme.TEXT, true))
+		parts.append(UiTheme.label("「%s」에서" % String(c["foe"]), 20, UiTheme.BAD, true))
+		parts.append(UiTheme.label(UiTheme.skill_summary(sk), 20, UiTheme.DIM, true))
+		parts.append(UiTheme.label("이번 시련 동안 %d번째 기술" % (_trial.sword.skills.size() + 1), 18, UiTheme.ACCENT, true))
+	else:
+		var lv: int = int(c["level"])
+		parts.append(UiTheme.label("기술 강화", 20, edge, false))
+		parts.append(UiTheme.label(String(c["name"]), 30, UiTheme.TEXT, true))
+		parts.append(UiTheme.label("●".repeat(lv) + "○".repeat(Gauntlet.MAX_LEVEL - lv) + "  %d단" % lv, 24, UiTheme.ACCENT, false))
+		parts.append(UiTheme.label(String(c["note"]), 22, UiTheme.GOOD, true))
+	for l: Label in parts:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	b.pressed.connect(func() -> void:
+		_trial.pick(i)
+		get_tree().reload_current_scene())
+	return b
 
 
 const RULE_NAMES: Dictionary = {"turns": "턴제", "time": "시간", "gravity": "무게", "walls": "좁은 결투장", "flip": "좌우 뒤집힘", "dark": "어둠"}
@@ -875,9 +1031,11 @@ func _process(delta: float) -> void:
 	if battle.endless:
 		var now: String = ("보스 「%s」" % battle.foe.sword.name) if battle.foe_awake else ("졸개 %d 남음" % battle.soldiers_left())
 		_purse.text = "무리 %d · 버팀 %d · 동전 %d · %s" % [battle.wave_no, battle.waves_cleared, battle.coins, now]
+	elif _trial != null:
+		_purse.text = "검의 시련 %d/%d판 · %d번 이김" % [_trial.round_no, Gauntlet.ROUNDS, _trial.wins]
 	else:
 		_purse.text = "%d층 · 동전 %d%s" % [Game.state.floor_no, battle.coins, wait]
-	for i: int in 3:
+	for i: int in _sword.skills.size():
 		var cd_total: float = battle.cooldown_sec(me, i)
 		_controls.skill_cd[i] = clampf(battle.cooldown_left(i) / maxf(0.1, cd_total), 0.0, 1.0)
 		_controls.skill_ok[i] = battle.can_use(i)

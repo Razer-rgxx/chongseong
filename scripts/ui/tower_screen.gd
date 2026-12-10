@@ -25,6 +25,8 @@ var _best_label: Label
 var _notes: Label
 var _go_btn: Button
 var _mode_btns: Dictionary = {}
+## 싸움 방식 카드: id, 이름(시련이 맨 앞 칸).
+const MODES: Array = [["trial", "검의 시련"], ["tower", "검의 탑"], ["endless", "끝없는 무리"]]
 var _mode_help: Label
 var _card_box: HBoxContainer
 # 상점
@@ -233,25 +235,42 @@ func _battle_page() -> Control:
 	panel.add_child(_card_box)
 	_notes = UiTheme.label("", 22, UiTheme.ACCENT)
 	body.add_child(_notes)
-	# 싸움 방식 고르기: 검의 탑 / 끝없는 무리
-	var modes: HBoxContainer = HBoxContainer.new()
-	modes.add_theme_constant_override("separation", 12)
+	_go_btn = UiTheme.button("", 33)
+	_go_btn.custom_minimum_size = Vector2(0, 96)
+	_go_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(BATTLE_SCENE))
+	body.add_child(_go_btn)
+	# 싸움 방식 카드(2열 격자): 검의 시련 / 검의 탑 / 끝없는 무리
+	var modes: GridContainer = GridContainer.new()
+	modes.columns = 2
+	modes.add_theme_constant_override("h_separation", 12)
+	modes.add_theme_constant_override("v_separation", 12)
 	body.add_child(modes)
-	for m: Array in [["tower", "검의 탑"], ["endless", "끝없는 무리"]]:
-		var mb: Button = UiTheme.button(m[1], 26)
+	for m: Array in MODES:
+		var mb: Button = UiTheme.button("", 22)
 		mb.toggle_mode = true
 		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mb.custom_minimum_size = Vector2(0, 72)
+		mb.custom_minimum_size = Vector2(0, 116)
+		var v: VBoxContainer = VBoxContainer.new()
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		v.offset_left = 16
+		v.offset_right = -12
+		v.offset_top = 12
+		v.offset_bottom = -10
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mb.add_child(v)
+		var t: Label = UiTheme.label(String(m[1]), 28, UiTheme.TEXT, false)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(t)
+		var sub: Label = UiTheme.label("", 18, UiTheme.DIM, true)
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(sub)
+		mb.set_meta("sub", sub)
 		var id: String = m[0]
 		mb.pressed.connect(func() -> void:
 			Game.mode = id
 			_refresh_battle())
 		modes.add_child(mb)
 		_mode_btns[id] = mb
-	_go_btn = UiTheme.button("", 33)
-	_go_btn.custom_minimum_size = Vector2(0, 96)
-	_go_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(BATTLE_SCENE))
-	body.add_child(_go_btn)
 	_mode_help = UiTheme.label("", 22, UiTheme.DIM)
 	body.add_child(_mode_help)
 	return parts[0]
@@ -567,11 +586,30 @@ func _refresh_battle() -> void:
 	var st: SaveState = Game.state
 	var sword: SwordData = Game.current_sword()
 	var endless: bool = Game.mode == "endless"
+	var trial: Gauntlet = Game.gauntlet if Game.gauntlet != null and not Game.gauntlet.over else null
 	for id: String in _mode_btns:
 		(_mode_btns[id] as Button).button_pressed = id == Game.mode
-	var head_path: String = BiomeLook.arena_path("castle" if endless else Biome.for_floor(st.floor_no), "far")
+	var subs: Dictionary = {
+		"trial": ("이어서: %d/%d판 · 목숨 %d" % [trial.round_no, Gauntlet.ROUNDS, trial.lives]) if trial != null else "목숨 3 · 결투 7판 · 최고 %d판" % st.trial_best,
+		"tower": "%d층 · %s" % [st.floor_no, Biome.name_of(Biome.for_floor(st.floor_no))],
+		"endless": "최고 %d무리" % st.best_waves,
+	}
+	for id: String in _mode_btns:
+		((_mode_btns[id] as Button).get_meta("sub") as Label).text = String(subs[id])
+	var head_biome: String = "castle" if endless else Biome.for_floor(st.floor_no)
+	if Game.mode == "trial":
+		head_biome = trial.biome if trial != null else "castle"
+	var head_path: String = BiomeLook.arena_path(head_biome, "far")
 	_head_pic.texture = load(head_path) if ResourceLoader.exists(head_path) else null
-	if endless:
+	if Game.mode == "trial":
+		_floor_label.text = "검의 시련"
+		_best_label.text = "이긴 판 최고 %d · 7판 다 깬 횟수 %d" % [st.trial_best, st.trial_clears]
+		if trial != null:
+			_go_btn.text = "시련 이어서 (%d/%d판 · 목숨 %d)" % [trial.round_no, Gauntlet.ROUNDS, trial.lives]
+		else:
+			_go_btn.text = "시련에 들어간다"
+		_mode_help.text = "목숨 3개로 적 검객과 결투를 %d판 연달아 한다(졸개 없음). 지면 목숨 -1, 0이 되면 끝. 이길 때마다 카드 3장 중 하나: 이긴 적 검의 기술을 내 4·5번째 기술로 붙이거나, 내 기술 강화(1단 위력 +30%%, 2단 재사용 대기 -30%%, 3단 대가 시간 -40%%). 마지막 판은 바이옴 보스 검. 시련에서 얻은 건 끝나면 사라진다." % Gauntlet.ROUNDS
+	elif endless:
 		_floor_label.text = "끝없는 무리"
 		_best_label.text = "가장 많이 버틴 무리 %d · 깬 가장 높은 층 %d" % [st.best_waves, st.best_floor]
 		_go_btn.text = "무리 속으로 들어간다"

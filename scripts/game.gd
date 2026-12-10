@@ -5,8 +5,10 @@ const WEIGHTS: WeightTable = preload("res://data/weights.tres")
 
 var table: WeightTable = WEIGHTS
 var state: SaveState = SaveState.new()
-## 탑 화면에서 고른 싸움 방식: "tower"(검의 탑 한 층) 또는 "endless"(끝없는 무리). 저장하지 않는다.
+## 탑 화면에서 고른 싸움 방식: "trial"(검의 시련), "tower"(검의 탑 한 층) 또는 "endless"(끝없는 무리). 저장하지 않는다.
 var mode: String = "tower"
+## 하고 있는 검의 시련(없거나 끝났으면 새로 연다). 시련에서 얻은 것은 저장하지 않는다(끝나면 사라진다).
+var gauntlet: Gauntlet = null
 
 
 func _ready() -> void:
@@ -33,3 +35,10 @@ func current_sword() -> SwordData:
 	if state.sword == null:
 		return DefaultSword.make(table)
 	return state.sword
+
+
+## 이어 할 시련(없거나 끝났으면 지금 든 검으로 새로).
+func trial() -> Gauntlet:
+	if gauntlet == null or gauntlet.over:
+		gauntlet = Gauntlet.new(current_sword(), next_seed(), state.crack)
+	return gauntlet

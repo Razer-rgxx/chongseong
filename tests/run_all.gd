@@ -809,6 +809,22 @@ func test_gauntlet() -> void:
 	run(x1, 500, {"move": 1.0, "slash": true})
 	run(x2, 500, {"move": 1.0, "slash": true})
 	check(x1.log_text() == x2.log_text(), "시련 결투도 결정적")
+	# 기술 단추 4~5개: 오른쪽 단추가 서로 겹치지 않게 다시 놓인다(가로 1280×720)
+	for n: int in [3, 4, 5]:
+		var tc: TouchControls = TouchControls.new()
+		tc.set_skill_count(n)
+		tc.size = Vector2(1280, 720)
+		var ids: Array = tc.buttons.map(func(bt: Dictionary) -> String: return String(bt["id"]))
+		check(ids.filter(func(id: String) -> bool: return id.begins_with("skill")).size() == n and ids.has("potion"), "단추 %d개 + 약" % n)
+		for i: int in tc.buttons.size():
+			for j: int in range(i + 1, tc.buttons.size()):
+				var bi: Dictionary = tc.buttons[i]
+				var bj: Dictionary = tc.buttons[j]
+				var d: float = (bi["at"] as Vector2).distance_to(bj["at"])
+				check(d >= float(bi["r"]) + float(bj["r"]) + 4.0, "기술 %d개: %s·%s 안 겹침 (%.0f)" % [n, bi["id"], bj["id"], d])
+			var p: Vector2 = tc.size + (tc.buttons[i]["at"] as Vector2)
+			check(p.y - float(tc.buttons[i]["r"]) > 90.0 and p.x - float(tc.buttons[i]["r"]) > 640.0, "%s 화면 오른쪽 안" % tc.buttons[i]["id"])
+		tc.free()
 
 
 func test_soldiers() -> void:
