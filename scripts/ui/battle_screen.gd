@@ -11,6 +11,7 @@ const WORLD_SCALE: float = 2.0
 const GROUND_Y: float = 300.0
 const FAR_PARALLAX: float = 0.5
 const PLAYER_TEX: String = "res://assets/swordsman/player.png"
+const BLUR_DIM: Shader = preload("res://assets/ui/blur_dim.gdshader")
 const ENEMY_TEX: String = "res://assets/swordsman/enemy.png"
 
 var battle: Battle
@@ -750,12 +751,21 @@ func _finish_trial() -> void:
 
 ## 카드 3장 중 하나를 고른다: 새 기술(방금 이긴 적 검의 기술) 또는 기술 강화. 고르면 다음 판.
 func _show_cards(notes: PackedStringArray) -> void:
+	# 검의 언덕 고르기 창의 카드 손맛: 뒤 화면이 0.2초에 걸쳐 흐려지고 어두워진다(blur_dim)
+	var dim: ColorRect = ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var sm: ShaderMaterial = ShaderMaterial.new()
+	sm.shader = BLUR_DIM
+	sm.set_shader_parameter("dim", 0.0)
+	dim.material = sm
+	add_child(dim)
+	move_child(dim, _rotate.get_index())
+	create_tween().tween_method(func(v: float) -> void: sm.set_shader_parameter("dim", v), 0.0, 1.0, 0.2).set_ease(Tween.EASE_OUT)
 	_card_panel = PanelContainer.new()
 	_card_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_card_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_card_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	add_child(_card_panel)
-	move_child(_card_panel, _rotate.get_index())
+	dim.add_child(_card_panel)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
 	_card_panel.add_child(col)
@@ -772,7 +782,13 @@ func _show_cards(notes: PackedStringArray) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(row)
 	for i: int in _trial.cards.size():
-		row.add_child(_card_button(i, _trial.cards[i]))
+		var b: Button = _card_button(i, _trial.cards[i])
+		row.add_child(b)
+		# 커서·손가락 쪽으로 기울고 살짝 커지며, 아래에 카드 색 빛 받침줄(CardTilt)
+		CardTilt.attach(b, Color("ffb35a") if String(_trial.cards[i]["kind"]) == "skill" else Color("8ad1ff"), 3.0)
+	var under: Control = Control.new()
+	under.custom_minimum_size = Vector2(0, 14)   # 빛 받침줄 자리
+	col.add_child(under)
 
 
 func _card_button(i: int, c: Dictionary) -> Button:
