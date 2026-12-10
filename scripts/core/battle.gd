@@ -85,6 +85,10 @@ var _arrow_id: int = 0
 var scripts: ScriptRunner = ScriptRunner.new()
 ## 탑 바이옴(Biome): 층에 따라 무리 섞임·졸개 버릇·배경이 바뀐다. 결투장·끝없는 무리는 castle.
 var biome: String = "castle"
+## 결투 판 규칙(ArenaRule id, 없으면 ""): 보스와 맞붙을 때 켜진다. 때때로 켜지는 규칙은 _arena_next 틱에 다시.
+var arena: String = ""
+var _arena_next: int = -1
+var _held_in: Dictionary = {}
 ## 검의 시련(Gauntlet): 있으면 적 세기·바이옴·내 기술 강화 단을 거기서 받고, 판 밖 대가(금·다음 판 기절)는 시련 안에만 남긴다.
 var gauntlet: Gauntlet = null
 
@@ -137,6 +141,13 @@ func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p
 		foe.hp = foe.max_hp
 		ai.level = Gauntlet.ai_level(gauntlet.round_no)
 		biome = gauntlet.biome
+	# 결투 판 규칙: 시련은 판마다 시련이 뽑아 둔 것, 탑은 FROM_FLOOR층부터 이 판의 시드로
+	if gauntlet != null:
+		arena = gauntlet.arena_rule()
+	elif layout == null and not endless and ArenaRule.on_floor(p_floor):
+		arena = ArenaRule.pick(rng)
+	if foe_awake:
+		_arena_begin()
 	# 지난 판에서 이어진 대가(시련이면 시련 안의 것)
 	start_stun_sec = gauntlet.take_stun_sec() if gauntlet != null else RuleWords.seconds("next_fight_stun", save.take_pending_stun())
 	me.stun_t = secs(start_stun_sec)
@@ -248,6 +259,17 @@ func step(input: Dictionary) -> Array[Dictionary]:
 	var n_foe: int = _substeps(foe)
 	me.frozen = n_me == 0
 	foe.frozen = n_foe == 0
+	# 느린 시간이라 이 틱에 내가 한 걸음도 못 가면, 한 번 누른 입력(베기·기술 …)은 다음 걸음까지 들고 있는다
+	if n_me == 0:
+		for key: String in input:
+			if key != "move" and key != "face":
+				_held_in[key] = input[key]
+		input = {}
+	elif not _held_in.is_empty():
+		var merged: Dictionary = _held_in.duplicate()
+		merged.merge(input, true)
+		input = merged
+		_held_in = {}
 	for k: int in maxi(n_me, n_foe):
 		var sm: bool = k < n_me
 		var sf: bool = k < n_foe
@@ -273,6 +295,7 @@ func step(input: Dictionary) -> Array[Dictionary]:
 		if foe_awake and sf:
 			_resolve(foe, me)
 	scripts.tick(self)
+	_arena_tick()
 	scripts.turn_tick(self)
 	_pickups()
 	_gate()
@@ -909,6 +932,27 @@ func _waves_step() -> void:
 		return
 	foe_awake = true
 	_ev(foe, "boss", {"name": foe.sword.name})
+	_arena_begin()
+
+
+## 판 규칙을 켠다: 늘 가는 것은 판 끝까지, 때때로 켜지는 것은 off의 절반 뒤 처음.
+func _arena_begin() -> void:
+	if arena == "":
+		return
+	var a: Dictionary = ArenaRule.info(arena)
+	_ev(foe, "arena", {"id": arena, "name": a["name"], "note": a["note"]})
+	if a.has("on"):
+		_arena_next = tick + secs(float(a["off"]) * 0.5)
+	else:
+		scripts.set_arena(self, a, -1.0)
+
+
+func _arena_tick() -> void:
+	if _arena_next < 0 or tick < _arena_next or not foe_awake:
+		return
+	var a: Dictionary = ArenaRule.info(arena)
+	_arena_next = tick + secs(float(a["on"]) + float(a["off"]))
+	scripts.set_arena(self, a, float(a["on"]))
 
 
 ## 끝없는 무리: 지금 무리(졸개들 또는 보스)가 다 쓰러지면 세고, 쉬었다가 다음 무리(갈수록 세짐).

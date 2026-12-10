@@ -73,6 +73,7 @@ var _combo_lb: Label
 var _combo_left: float = 0.0
 var _obj_views: Dictionary = {}   # 대본 물체 id → FxSheet
 var _rules: Label
+var _walls: Array[ColorRect] = [null, null]
 var _dark: ColorRect
 var _dark_mat: ShaderMaterial
 
@@ -147,6 +148,8 @@ func _begin() -> void:
 			_banner("마지막 판: %s의 보스" % Biome.name_of(_trial.biome), 2.0, Color("ff6a5a"))
 	else:
 		_popup_at(_me_view, "%d층 · %s" % [Game.state.floor_no, Biome.name_of(battle.biome)], UiTheme.ACCENT, 2.2)
+	if battle.arena != "" and battle.foe_awake:
+		_banner("판 규칙: %s" % ArenaRule.info(battle.arena)["name"], 2.2, ARENA_COL)
 	if battle.wave_total > 0 and not battle.foe_awake:
 		_banner("졸개 무리 %d / %d" % [battle.wave_no, battle.wave_total], 1.6, Color("ffd27a"))
 	if battle.start_stun_sec > 0.0:
@@ -174,6 +177,9 @@ func _show_intro() -> void:
 		col.add_child(UiTheme.label("%d층 %s — 적 검객 · 체력 %d" % [Game.state.floor_no, Biome.name_of(battle.biome), battle.foe.max_hp], 22, UiTheme.DIM, false))
 		if Biome.note_of(battle.biome) != "":
 			col.add_child(UiTheme.label("이 바이옴: %s" % Biome.note_of(battle.biome), 22, Color("9fd8ff") if battle.biome == "ice" else (Color("ff9a6a") if battle.biome == "ash" else Color("b8f0c0")), false))
+	if battle.arena != "":
+		var ar: Dictionary = ArenaRule.info(battle.arena)
+		col.add_child(UiTheme.label("판 규칙: %s — %s%s" % [ar["name"], ar["note"], " (보스와 맞붙을 때부터)" if not battle.foe_awake else ""], 24, ARENA_COL, false))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	col.add_child(row)
@@ -519,7 +525,8 @@ func _on_event(e: Dictionary) -> void:
 			_banner("보스 격파! 더 세져서 돌아온다", 2.0, UiTheme.GOOD)
 			_kick(0, 0.3, 4.0)
 		"boss":
-			_banner("보스: %s" % String(e["name"]), 2.2, Color("ff6a5a"))
+			var arn: String = (" · 판 규칙: %s" % ArenaRule.info(battle.arena)["name"]) if battle.arena != "" else ""
+			_banner("보스: %s%s" % [String(e["name"]), arn], 2.4, Color("ff6a5a"))
 			_kick(0, 0.35, 3.0)
 			_sfx.play("heavy", -4.0, 0.7)
 		"shoot":
@@ -808,6 +815,7 @@ func _card_button(i: int, c: Dictionary) -> Button:
 	return b
 
 
+const ARENA_COL: Color = Color("b9a8ff")
 const RULE_NAMES: Dictionary = {"turns": "턴제", "time": "시간", "gravity": "무게", "walls": "좁은 결투장", "flip": "좌우 뒤집힘", "dark": "어둠"}
 
 
@@ -879,8 +887,25 @@ func _show_rules() -> void:
 				txt += " (%s)" % ("내 조작" if sc.flipped(battle, battle.me) else "적 조작")
 			"dark":
 				txt += " (%s)" % ("내 눈" if rd["by"] != battle.me else "적 눈")
-		parts.append("%s %.1f초" % [txt, left])
+		if bool(rd.get("arena", false)) and left > 3600.0:
+			parts.append("판 규칙: %s" % ArenaRule.info(battle.arena).get("name", txt))
+		else:
+			parts.append("%s %.1f초" % [txt, left])
 	_rules.text = " · ".join(parts)
+	# 좁은 결투장(walls): 벽 두 개를 세계에 그린다
+	var walled: bool = sc.rules.has("walls")
+	for k: int in 2:
+		if _walls[k] == null:
+			var w: ColorRect = ColorRect.new()
+			w.color = Color(ARENA_COL, 0.55)
+			w.size = Vector2(8, 420)
+			w.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_world.add_child(w)
+			_walls[k] = w
+		_walls[k].visible = walled
+		if walled:
+			var wx: float = battle.left_wall - 30.0 if k == 0 else battle.right_wall + 22.0
+			_walls[k].position = Vector2(wx, GROUND_Y - 420.0)
 	var dark_me: bool = sc.dark_by() != null and sc.dark_by() != battle.me
 	_dark.visible = dark_me
 	if dark_me:
@@ -1008,7 +1033,16 @@ func _camera_target(vw: float) -> float:
 			lo = battle.layout.gate_x - 40.0
 	else:
 		want = battle.me.x - vw * (0.38 if battle.me.face > 0 else 0.62)
-	return clampf(want, lo, maxf(lo, L - vw))
+	var hi: float = maxf(lo, L - vw)
+	if battle.scripts.rules.has("walls"):
+		# 좁은 결투장: 벽 둘이 화면 안에 들도록
+		var wl: float = battle.left_wall - 40.0
+		var wr: float = battle.right_wall + 40.0 - vw
+		if wr <= wl:
+			return (wl + wr) * 0.5
+		lo = maxf(lo, wl)
+		hi = minf(hi, wr)
+	return clampf(want, lo, maxf(lo, hi))
 
 
 func _process(delta: float) -> void:

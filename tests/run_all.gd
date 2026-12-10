@@ -72,6 +72,7 @@ func _init() -> void:
 		test_codex,
 		test_biomes,
 		test_gauntlet,
+		test_arena_rules,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -754,6 +755,77 @@ func trial_duel(g: Gauntlet, st: SaveState) -> Battle:
 	b.ai = IdleAi.new()
 	b.foe.x = b.me.x + 40.0
 	return b
+
+
+func test_arena_rules() -> void:
+	# 탑: 1·2층은 판 규칙 없음, 3층부터 시드로 하나(같은 시드 = 같은 규칙)
+	check(Battle.new(DefaultSword.make(T), SaveState.new(), 9, DATE, null, null, 1).arena == "", "1층: 판 규칙 없음")
+	check(Battle.new(DefaultSword.make(T), SaveState.new(), 9, DATE, null, null, 2).arena == "", "2층: 판 규칙 없음")
+	var got: Dictionary = {}
+	for sd: int in 40:
+		var b: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), sd, DATE, null, null, 3)
+		check(ArenaRule.info(b.arena).size() > 0, "3층부터 판 규칙")
+		check(Battle.new(DefaultSword.make(T), SaveState.new(), sd, DATE, null, null, 3).arena == b.arena, "같은 시드 = 같은 판 규칙")
+		got[b.arena] = true
+		# 졸개 무리가 있는 동안은 꺼져 있고, 보스와 맞붙을 때 켜진다
+		if b.wave_total > 0:
+			check(b.scripts.rules.is_empty() and not b.foe_awake, "졸개 무리 동안은 판 규칙 꺼짐")
+	check(got.size() >= 5, "판 규칙이 여러 가지로 나온다 (%d)" % got.size())
+	check(Battle.new(DefaultSword.make(T), SaveState.new(), 9, DATE, null, null, 0, true).arena == "", "끝없는 무리: 판 규칙 없음")
+	# 시련: 판마다 시련 rng로 뽑아 둔 규칙, 적 검은 겹치지 않는다
+	var g: Gauntlet = Gauntlet.new(DefaultSword.make(T), 77)
+	check(g.arena_rules.size() == Gauntlet.ROUNDS and g.arena_rules == Gauntlet.new(DefaultSword.make(T), 77).arena_rules, "시련 판 규칙: 7판 · 같은 시드 같음")
+	var gb: Battle = g.make_battle(SaveState.new(), DATE, T)
+	check(gb.arena == g.arena_rule() and gb.arena != "", "시련 결투에 판 규칙")
+	var uniq: Dictionary = {}
+	for f: String in g.foe_files:
+		uniq[f] = true
+	check(uniq.size() == Gauntlet.ROUNDS, "시련 적 검이 겹치지 않음")
+	# 규칙마다 판이 바뀐다
+	var want: Dictionary = {
+		"dark": func(b: Battle) -> bool: return b.scripts.dark_by() == b.foe and b.foe_sees_me(),
+		"narrow": func(b: Battle) -> bool: return is_equal_approx(b.right_wall - b.left_wall, 560.0),
+		"low_gravity": func(b: Battle) -> bool: return is_equal_approx(b.scripts.world_gravity(), 0.45),
+		"slow": func(b: Battle) -> bool: return is_equal_approx(b.scripts.world_time(), 0.7),
+		"fast": func(b: Battle) -> bool: return is_equal_approx(b.scripts.world_time(), 1.3),
+		"flip": func(b: Battle) -> bool: return b.scripts.flipped(b, b.me) and not b.scripts.flipped(b, b.foe),
+		"turns": func(b: Battle) -> bool: return b.scripts.turn_owner() != null,
+	}
+	for a: Dictionary in ArenaRule.LIST:
+		var id: String = a["id"]
+		var b: Battle = duel(DefaultSword.make(T), SaveState.new(), 3, 200.0)
+		b.arena = id
+		b._arena_begin()
+		if ArenaRule.pulsed(id):
+			check(b.scripts.rules.is_empty(), "%s: 처음엔 꺼져 있다" % id)
+			var evs: Array[Dictionary] = run(b, Battle.secs(float(a["off"]) * 0.5) + 1)
+			check(kinds(evs, "foe").has("rule"), "%s: 때가 되면 켜진다(알림)" % id)
+			check((want[id] as Callable).call(b), "%s: 판이 바뀜" % id)
+			run(b, Battle.secs(float(a["on"])) + 1)
+			check(not b.scripts.rules.has(String(a["rule"])), "%s: %s초 뒤 꺼짐" % [id, a["on"]])
+			run(b, Battle.secs(float(a["off"])))
+			check(b.scripts.rules.has(String(a["rule"])), "%s: 다시 켜짐" % id)
+		else:
+			check((want[id] as Callable).call(b), "%s: 판이 바뀜" % id)
+			run(b, Battle.secs(20.0))
+			check((want[id] as Callable).call(b), "%s: 판 끝까지 간다" % id)
+	# 기술이 같은 규칙을 덮어쓰면, 끝난 뒤 판 규칙이 돌아온다
+	var bs: Battle = duel(script_sword([{"do": "rule", "name": "time", "value": 0.0, "sec": 1.0}]), SaveState.new(), 3, 200.0)
+	bs.arena = "slow"
+	bs._arena_begin()
+	cast(bs, 0)
+	run(bs, 2)
+	check(bs.scripts.world_time() < 0.05, "기술 규칙이 판 규칙 위에(시간 멈춤)")
+	run(bs, Battle.secs(2.0))
+	check(is_equal_approx(bs.scripts.world_time(), 0.7), "기술 규칙이 끝나면 판 규칙(느린 시간)이 돌아온다")
+	var bw: Battle = duel(script_sword([{"do": "rule", "name": "walls", "value": 300.0, "sec": 1.0}]), SaveState.new(), 3, 100.0)
+	bw.arena = "narrow"
+	bw._arena_begin()
+	cast(bw, 0)
+	run(bw, 2)
+	check(bw.right_wall - bw.left_wall <= 300.5, "기술 벽이 더 좁게")
+	run(bw, Battle.secs(2.0))
+	check(is_equal_approx(bw.right_wall - bw.left_wall, 560.0) and bw.scripts.rules.has("walls"), "기술 벽이 끝나면 판 규칙 벽으로")
 
 
 func test_gauntlet() -> void:

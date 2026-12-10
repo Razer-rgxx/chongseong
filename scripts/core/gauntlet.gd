@@ -39,6 +39,8 @@ var pending_stun_sec: float = 0.0
 var biome: String = "ice"
 ## 판마다 적 검 파일(7판).
 var foe_files: PackedStringArray = []
+## 판마다 붙는 판 규칙(ArenaRule id).
+var arena_rules: PackedStringArray = []
 ## 지금 고를 카드들(비었으면 고를 것 없음). 카드 = {kind: "skill"|"up", name, note, ...}
 var cards: Array[Dictionary] = []
 var over: bool = false
@@ -53,9 +55,24 @@ func _init(p_sword: SwordData, p_seed: int, p_crack: Array[int] = []) -> void:
 		levels.append(0)
 		crack.append(p_crack[i] if i < p_crack.size() else 0)
 	biome = BIOMES[rng.randi_range(0, BIOMES.size() - 1)]
+	# 적 검은 겹치지 않게(마지막 판 바이옴 보스 검 빼고)
+	var boss: String = String(Biome.BOSS_FILES[biome])
+	var pool: PackedStringArray = []
+	for f: String in EnemySwords.FILES:
+		if f != boss:
+			pool.append(f)
 	for r: int in ROUNDS - 1:
-		foe_files.append(EnemySwords.FILES[rng.randi_range(0, EnemySwords.FILES.size() - 1)])
-	foe_files.append(String(Biome.BOSS_FILES[biome]))
+		var k: int = rng.randi_range(0, pool.size() - 1)
+		foe_files.append(pool[k])
+		pool.remove_at(k)
+	foe_files.append(boss)
+	for r: int in ROUNDS:
+		arena_rules.append(ArenaRule.pick(rng))
+
+
+## 지금 판의 판 규칙.
+func arena_rule() -> String:
+	return arena_rules[clampi(round_no, 1, ROUNDS) - 1]
 
 
 ## 이 판 적 검객의 체력·움직임 단계(판마다 조금씩 세진다).

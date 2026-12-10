@@ -581,13 +581,26 @@ func slash_objects(b: Battle, a: Fighter) -> void:
 func _rule(b: Battle, r: Run, st: Dictionary) -> void:
 	var name: String = st["name"]
 	var until: int = b.tick + Battle.secs(float(st["sec"]))
+	_put_rule(b, name, until, r.owner, r.opp, st.get("value", null), (r.owner.x + r.opp.x) * 0.5)
+	b._ev(r.owner, "rule", {"name": name, "sec": float(st["sec"])})
+
+
+## 판 규칙 하나를 건다(기술 대본·판 규칙 ArenaRule 둘 다). by = 건 사람(어둠·뒤집힘은 그 상대가 받는다), first = 턴제 첫 차례.
+## 판 규칙(arena) 위에 덮어쓰면 그것을 prev로 들고 있다가 끝날 때 되돌린다.
+func _put_rule(b: Battle, name: String, until: int, by: Fighter, first: Fighter, value: Variant, mid: float, arena: bool = false) -> void:
 	var prev: Dictionary = rules.get(name, {})
-	var rd: Dictionary = {"until": until, "by": r.owner}
-	if st.has("value"):
-		rd["value"] = float(st["value"])
+	var rd: Dictionary = {"until": until, "by": by}
+	if arena:
+		rd["arena"] = true
+	elif bool(prev.get("arena", false)):
+		rd["prev"] = prev
+	elif prev.has("prev"):
+		rd["prev"] = prev["prev"]
+	if value != null:
+		rd["value"] = float(value)
 	match name:
 		"turns":
-			rd["turn"] = r.opp
+			rd["turn"] = first
 			rd["turn_t"] = 0
 			rd["was_busy"] = false
 		"walls":
@@ -596,7 +609,6 @@ func _rule(b: Battle, r: Run, st: Dictionary) -> void:
 			else:
 				rd["old"] = prev["old"]
 			var w: float = float(rd["value"])
-			var mid: float = (r.owner.x + r.opp.x) * 0.5
 			var lo: float = float(rd["old"][0])
 			var hi: float = float(rd["old"][1])
 			var left: float = clampf(mid - w * 0.5, lo, maxf(lo, hi - w))
@@ -605,7 +617,17 @@ func _rule(b: Battle, r: Run, st: Dictionary) -> void:
 			for f: Fighter in [b.me, b.foe]:
 				f.x = clampf(f.x, b.left_wall, b.right_wall)
 	rules[name] = rd
-	b._ev(r.owner, "rule", {"name": name, "sec": float(st["sec"])})
+
+
+## 판 규칙(ArenaRule): 적이 건 것으로 친다(어둠·뒤집힘은 나만 받는다). sec < 0이면 판이 끝날 때까지.
+func set_arena(b: Battle, a: Dictionary, sec: float) -> void:
+	var until: int = b.tick + (Battle.secs(sec) if sec >= 0.0 else 1 << 30)
+	var name: String = a["rule"]
+	if rules.has(name):
+		return   # 기술 규칙이 걸려 있으면 다음 차례에
+	_put_rule(b, name, until, b.foe, b.me, a.get("value", null), b.arena_w() * 0.5, true)
+	if sec >= 0.0:
+		b._ev(b.foe, "rule", {"name": name, "sec": sec, "arena": true})
 
 
 func _end_rule(b: Battle, name: String) -> void:
@@ -615,6 +637,17 @@ func _end_rule(b: Battle, name: String) -> void:
 		b.left_wall = float(rd["old"][0])
 		b.right_wall = float(rd["old"][1])
 	b._ev(rd["by"], "rule_end", {"name": name})
+	# 기술 규칙 밑에 깔려 있던 판 규칙이 아직 남았으면 되돌린다
+	var prev: Dictionary = rd.get("prev", {})
+	if not prev.is_empty() and int(prev["until"]) > b.tick:
+		if name == "walls":
+			var mid: float = b.arena_w() * 0.5
+			_put_rule(b, name, int(prev["until"]), prev["by"], b.me, prev.get("value", null), mid, true)
+		else:
+			rules[name] = prev
+			if name == "turns":
+				prev["turn"] = b.me
+				prev["turn_t"] = 0
 
 
 ## 턴제: 지금 쪽이 한 동작(베기·기술·구르기·뛰기·마시기)을 끝내거나 1초가 지나면 넘긴다.
