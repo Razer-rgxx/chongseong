@@ -1,0 +1,219 @@
+{
+	"desc": "위가 아래가 된다.",
+	"design": {
+		"aura": 3,
+		"blade": 1,
+		"curve": -1,
+		"fuller": 4,
+		"glow_hue": 200,
+		"grip": 1,
+		"guard": 3,
+		"hilt_mat": 4,
+		"length": 4,
+		"mat": 5,
+		"ornament": 5,
+		"tip": 1,
+		"width": 2
+	},
+	"engrave": "하늘에서 떨어진 칼",
+	"from_ai": true,
+	"fx": "별 도는 고리",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "뒤집힌 하늘의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"어지러움",
+				"몸이 뜸",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 3,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_move"
+					},
+					{
+						"n": 4,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "별 도는 고리",
+			"name": "하늘 뒤집기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 7.3,
+				"score": 11.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "rule",
+					"name": "gravity",
+					"sec": 2.5,
+					"value": -1.0
+				},
+				{
+					"do": "say",
+					"text": "하늘이 아래"
+				}
+			],
+			"text": "땅이 너를 놓는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"발이 묶임",
+				"숨이 참",
+				"반동"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "묵직한 착지",
+			"name": "추락",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 2.0,
+				"guard": 3.0,
+				"score": 6.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "vy",
+					"near": 350.0,
+					"value": 12.0,
+					"who": "foe"
+				},
+				{
+					"do": "damage",
+					"n": 2,
+					"near": 350.0,
+					"who": "foe"
+				}
+			],
+			"text": "높이 뜬 몸을 내리꽂는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"팔이 저림",
+				"숨이 참",
+				"자리 지킴"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "바위 조임 고리",
+			"name": "무게 얹기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 2.0,
+				"score": 3.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "gravity",
+					"near": 300.0,
+					"sec": 3.0,
+					"value": 3.0,
+					"who": "foe"
+				},
+				{
+					"do": "set",
+					"field": "speed",
+					"near": 300.0,
+					"sec": 3.0,
+					"value": 0.6,
+					"who": "foe"
+				}
+			],
+			"text": "네 몸이 돌처럼 무겁다."
+		}
+	]
+}

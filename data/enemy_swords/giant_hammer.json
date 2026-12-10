@@ -1,0 +1,213 @@
+{
+	"desc": "커질수록 느려진다. 그래도 한 방이 크다.",
+	"design": {
+		"aura": 0,
+		"blade": 4,
+		"curve": 0,
+		"fuller": 5,
+		"glow_hue": 30,
+		"grip": 4,
+		"guard": 6,
+		"hilt_mat": 3,
+		"length": 5,
+		"mat": 2,
+		"ornament": 2,
+		"tip": 0,
+		"width": 5
+	},
+	"engrave": "거인이 쓰던 칼을 줄인 것",
+	"from_ai": true,
+	"fx": "땅 내려찍기",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "거인의 망치검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"뼈가 늘어남",
+				"살이 찢김",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "바위 솟는 기둥",
+			"name": "커지기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 0.0,
+				"score": 0.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "size",
+					"sec": 4.0,
+					"value": 2.0,
+					"who": "me"
+				},
+				{
+					"do": "set",
+					"field": "speed",
+					"sec": 4.0,
+					"value": 0.7,
+					"who": "me"
+				}
+			],
+			"text": "몸이 거인처럼 커진다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"망치가 박힘",
+				"숨이 참",
+				"손목이 나감"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 4,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 5,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 5,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "땅 내려찍기",
+			"name": "땅 내려찍기",
+			"probe": {
+				"bind": 0.8,
+				"dist": 40.0,
+				"dmg": 3.0,
+				"guard": 3.7,
+				"score": 9.8,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "fx",
+					"look": "땅 갈라짐"
+				},
+				{
+					"do": "damage",
+					"n": 3,
+					"near": 160.0,
+					"who": "foe"
+				},
+				{
+					"do": "set",
+					"field": "stun",
+					"near": 160.0,
+					"value": 0.8,
+					"who": "foe"
+				}
+			],
+			"text": "땅이 갈라진다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"팔이 저림",
+				"숨이 참",
+				"자리 지킴"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "바위 조임 고리",
+			"name": "눌러 줄이기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 0.0,
+				"guard": -1.0,
+				"score": 0.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "size",
+					"near": 250.0,
+					"sec": 3.0,
+					"value": 0.5,
+					"who": "foe"
+				},
+				{
+					"do": "set",
+					"field": "speed",
+					"near": 250.0,
+					"sec": 3.0,
+					"value": 0.7,
+					"who": "foe"
+				}
+			],
+			"text": "너를 작게 누른다."
+		}
+	]
+}

@@ -1,0 +1,216 @@
+{
+	"desc": "한 수씩 둔다. 네 차례는 짧다.",
+	"design": {
+		"aura": 1,
+		"blade": 0,
+		"curve": 0,
+		"fuller": 1,
+		"glow_hue": 0,
+		"grip": 1,
+		"guard": 2,
+		"hilt_mat": 2,
+		"length": 3,
+		"mat": 1,
+		"ornament": 3,
+		"tip": 0,
+		"width": 3
+	},
+	"engrave": "판 위에서만 사는 기사",
+	"from_ai": true,
+	"fx": "황금 땅 고리",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "장기판 기사의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"생각에 잠김",
+				"수를 읽음",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 3,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "황금 땅 고리",
+			"name": "한 수씩",
+			"probe": {
+				"bind": 2.4,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 5.0,
+				"score": 11.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "rule",
+					"name": "turns",
+					"sec": 4.0
+				},
+				{
+					"do": "say",
+					"text": "네 차례"
+				}
+			],
+			"text": "판이 깔린다. 차례를 지켜라."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"말이 멈춤",
+				"칸에 갇힘",
+				"무리한 수"
+			],
+			"costs": [
+				[
+					{
+						"n": 3,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 5,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "강철 파문",
+			"name": "장군",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 3.0,
+				"guard": 3.0,
+				"score": 7.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"blink": false,
+					"do": "move",
+					"speed": 12.0,
+					"to": {
+						"dx": 40.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"who": "me"
+				},
+				{
+					"do": "damage",
+					"n": 3,
+					"near": 110.0,
+					"who": "foe"
+				}
+			],
+			"text": "말이 한 번에 뛰어든다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"수를 아낌",
+				"숨 고름",
+				"자리 지킴"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "황금 조임 고리",
+			"name": "외통",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 2.0,
+				"score": 3.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "no_move",
+					"near": 220.0,
+					"value": 1.5,
+					"who": "foe"
+				},
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "fx",
+					"look": "황금 조임 고리"
+				}
+			],
+			"text": "갈 칸이 없다."
+		}
+	]
+}

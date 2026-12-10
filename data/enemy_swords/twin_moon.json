@@ -1,0 +1,256 @@
+{
+	"desc": "달 두 개가 따라온다.",
+	"design": {
+		"aura": 3,
+		"blade": 5,
+		"curve": 3,
+		"fuller": 3,
+		"glow_hue": 60,
+		"grip": 1,
+		"guard": 1,
+		"hilt_mat": 0,
+		"length": 3,
+		"mat": 4,
+		"ornament": 3,
+		"tip": 3,
+		"width": 2
+	},
+	"engrave": "두 달이 뜨는 밤에 벼린 칼",
+	"from_ai": true,
+	"fx": "빛 원반",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "쌍둥이 달의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"달을 띄움",
+				"넋을 놓음",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "빛 원반",
+			"name": "달 두 개",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 2.0,
+				"guard": 3.3,
+				"score": 7.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": -80.0,
+						"dy": -40.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 5.0,
+					"look": "빛 원반",
+					"size": 0.9,
+					"speed": 2.5,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				},
+				{
+					"at": {
+						"dx": 80.0,
+						"dy": -40.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 5.0,
+					"look": "빛 원반",
+					"size": 0.9,
+					"speed": 2.5,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "빛 원반 둘이 쫓아간다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"숨이 참",
+				"반동",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 3,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 4,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 4,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "십자 베기",
+			"name": "반달 베기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 2.0,
+				"guard": 3.7,
+				"score": 7.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "repeat",
+					"every": 0.25,
+					"steps": [
+						{
+							"do": "damage",
+							"n": 1,
+							"near": 150.0,
+							"who": "foe"
+						}
+					],
+					"times": 2
+				}
+			],
+			"text": "두 번 연달아 벤다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"달빛에 젖음",
+				"졸음",
+				"앉음"
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 4,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_move"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "후광",
+			"name": "달빛 숨기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 5.7,
+				"score": 8.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "invuln",
+					"value": 1.0,
+					"who": "me"
+				},
+				{
+					"do": "heal",
+					"n": 1,
+					"who": "me"
+				}
+			],
+			"text": "달빛 속으로 숨는다."
+		}
+	]
+}

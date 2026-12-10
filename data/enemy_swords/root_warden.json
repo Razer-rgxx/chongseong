@@ -1,0 +1,242 @@
+{
+	"desc": "묶어 두고 가시로 찌른다.",
+	"design": {
+		"aura": 2,
+		"blade": 8,
+		"curve": -2,
+		"fuller": 0,
+		"glow_hue": 110,
+		"grip": 5,
+		"guard": 2,
+		"hilt_mat": 5,
+		"length": 3,
+		"mat": 0,
+		"ornament": 5,
+		"tip": 2,
+		"width": 3
+	},
+	"engrave": "숲 가장 깊은 나무의 가지",
+	"from_ai": true,
+	"fx": "뿌리 옭아매기",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "뿌리 파수꾼의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"뿌리를 부름",
+				"땅에 묶임",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "뿌리 옭아매기",
+			"name": "뿌리 묶기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 2.0,
+				"score": 3.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "no_move",
+					"near": 300.0,
+					"value": 1.5,
+					"who": "foe"
+				},
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "fx",
+					"look": "뿌리 옭아매기"
+				}
+			],
+			"text": "뿌리가 발목을 감는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"힘이 빠짐",
+				"손이 바쁨",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 4,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 4,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 4,
+						"w": "self_hp"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "가시덤불",
+			"name": "가시덤불",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 6.3,
+				"guard": 4.3,
+				"score": 12.8,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 70.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 3,
+					"life": 6.0,
+					"look": "가시덤불",
+					"size": 1.5,
+					"touch": {
+						"once": false,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "가시 울타리가 앞을 막는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"덩굴이 엉킴",
+				"팔이 저림",
+				"가시에 찔림"
+			],
+			"costs": [
+				[
+					{
+						"n": 3,
+						"w": "stun"
+					},
+					{
+						"n": 4,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 4,
+						"w": "no_attack"
+					},
+					{
+						"n": 3,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 4,
+						"w": "self_hp"
+					},
+					{
+						"n": 3,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "덩굴 채찍",
+			"name": "덩굴 채찍",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 1.0,
+				"guard": 9.7,
+				"score": 15.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "damage",
+					"n": 1,
+					"near": 260.0,
+					"who": "foe"
+				},
+				{
+					"blink": false,
+					"do": "move",
+					"near": 260.0,
+					"speed": 9.0,
+					"to": {
+						"dx": 90.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"who": "foe"
+				}
+			],
+			"text": "덩굴이 멀리서 끌어온다."
+		}
+	]
+}

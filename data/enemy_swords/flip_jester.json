@@ -1,0 +1,253 @@
+{
+	"desc": "왼쪽이 오른쪽이다. 웃어라.",
+	"design": {
+		"aura": 3,
+		"blade": 1,
+		"curve": -3,
+		"fuller": 0,
+		"glow_hue": 300,
+		"grip": 1,
+		"guard": 3,
+		"hilt_mat": 2,
+		"length": 2,
+		"mat": 0,
+		"ornament": 4,
+		"tip": 2,
+		"width": 2
+	},
+	"engrave": "서커스 천막에 꽂혀 있던 칼",
+	"from_ai": true,
+	"fx": "펑 연기",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "거꾸로 걷는 광대의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"웃음이 터짐",
+				"어지러움",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "바람 도는 고리",
+			"name": "뒤집힌 발",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 0.0,
+				"guard": 2.3,
+				"score": 3.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "rule",
+					"name": "flip",
+					"sec": 4.0
+				},
+				{
+					"do": "say",
+					"text": "어디로 가?"
+				}
+			],
+			"text": "네 발이 거꾸로 간다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"웃음이 터짐",
+				"발이 꼬임",
+				"넘어짐"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "펑 연기",
+			"name": "광대 걸음",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 1.0,
+				"guard": 1.7,
+				"score": 3.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"blink": true,
+					"do": "move",
+					"speed": 8.0,
+					"to": {
+						"dx": 30.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "back"
+					},
+					"who": "me"
+				},
+				{
+					"do": "say",
+					"text": "까꿍"
+				},
+				{
+					"do": "damage",
+					"n": 1,
+					"near": 110.0,
+					"who": "foe"
+				}
+			],
+			"text": "펑! 등 뒤에서 웃는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"폭탄을 굴림",
+				"웃음이 터짐",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "작은 폭발",
+			"name": "웃음 폭탄",
+			"probe": {
+				"bind": 0.5,
+				"dist": 110.0,
+				"dmg": 1.0,
+				"guard": 3.3,
+				"score": 6.8,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 40.0,
+						"dy": -20.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 4.0,
+					"look": "펑 연기",
+					"size": 1.2,
+					"speed": 3.0,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							},
+							{
+								"do": "set",
+								"field": "stun",
+								"value": 0.5,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "굴러가는 폭탄."
+		}
+	]
+}

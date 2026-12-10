@@ -30,6 +30,7 @@ func _init() -> void:
 		test_cost_sword_crack,
 		test_out_of_fight_carries_over,
 		test_enemy_swords,
+		test_enemy_scripts_run,
 		test_enemy_telegraph,
 		test_same_seed_same_result,
 		test_stage_layout,
@@ -1066,15 +1067,35 @@ func test_enemy_swords() -> void:
 		for k: String in SwordDesign.KEYS:
 			check(s.design[k] == SwordDesign.clamp_value(k, int(s.design[k])), "디자인 범위 %s" % k)
 		for sk: SwordData.Skill in s.skills:
+			if not sk.legacy():
+				# 대본 기술: 세기 시험을 거쳐 대가가 붙었다
+				check(not sk.steps.is_empty() and sk.probe.has("score") and sk.costs.size() == 3, "%s %s: 대본·세기 시험·대가" % [s.name, sk.name])
+				continue
 			var target: float = maxf(Balance.effect_score(sk.effects, T), T.min_cost_score)
 			for cand: Variant in sk.costs:
 				check(absf(Balance.cost_score(cand, T) - target) <= T.tolerance, "적 검도 무게가 맞음")
+	check(EnemySwords.FILES.size() >= 20, "적 검 20자루 넘게")
+	# 이름은 모두 다르고, 대본 검은 싸우는 법(쓰는 동작·규칙)이 검마다 다르다
+	var names: Dictionary = {}
+	var kinds: Dictionary = {}
+	for path: String in EnemySwords.FILES:
+		var s: SwordData = EnemySwords.load_file(path)
+		names[s.name] = true
+		if s.skills[0].legacy():
+			continue
+		var sig: PackedStringArray = []
+		for sk: SwordData.Skill in s.skills:
+			sig.append(_script_sig(sk.steps))
+		kinds["/".join(sig)] = true
+	check(names.size() == EnemySwords.FILES.size(), "적 검 이름이 모두 다름")
+	check(kinds.size() >= 20, "대본 검마다 싸우는 법이 다름 (%d)" % kinds.size())
 	var sprites: Dictionary = {}
-	for fl: int in range(1, EnemySwords.FILES.size() + 1):
-		var sp: String = EnemySwords.sprite_for_floor(fl)
+	for path: String in EnemySwords.FILES:
+		var sp: String = EnemySwords.sprite_of(path)
 		check(ResourceLoader.exists(sp), "적 검객 그림 있음 %s" % sp)
 		sprites[sp] = true
-	check(sprites.size() == EnemySwords.FILES.size(), "적마다 다른 그림")
+	check(EnemySwords.sprite_of("res://data/enemy_swords/clock_warden.json") == EnemySwords.DEFAULT_SPRITE, "제 그림이 없으면 기본 적 그림")
+	check(sprites.size() == 4, "그림 있는 적 셋 + 기본 그림")
 	# 폰 GPU가 읽을 수 있게 그림판은 4096칸 안, 모든 칸이 그림 안에 있다
 	var m: Dictionary = FighterView.meta()
 	var cols: int = int(m.get("cols", 1))
@@ -1107,8 +1128,12 @@ func test_enemy_telegraph() -> void:
 				slashes += 1
 			"skill":
 				skills += 1
-				var t0: int = int(e["t"]) - Battle.TELEGRAPH
-				check(tele.has(t0) and int(tele[t0]["skill"]) == int(e["skill"]) and tele[t0]["name"] == e["name"], "기술 직전 예고(이름) %d틱" % Battle.TELEGRAPH)
+				# 바로 앞 예고가 이 기술이고, 적어도 TELEGRAPH틱 전(센 기술은 시전이 더 길다)
+				var t0: int = -1
+				for tt: int in tele:
+					if tt <= int(e["t"]):
+						t0 = maxi(t0, tt)
+				check(t0 >= 0 and int(e["t"]) - t0 >= Battle.TELEGRAPH and int(tele[t0]["skill"]) == int(e["skill"]) and tele[t0]["name"] == e["name"], "기술 직전 예고(이름) %d틱 이상" % Battle.TELEGRAPH)
 	check(skills > 0 and slashes > 0, "적은 베기도 기술도 쓴다 (베기 %d, 기술 %d)" % [slashes, skills])
 
 
@@ -1394,11 +1419,65 @@ func test_endless() -> void:
 	check(x1.log_text() == x2.log_text(), "끝없는 무리도 결정적")
 
 
+## 대본 모양(동작·값 이름·규칙 이름)을 한 줄로: 숫자는 빼고 싸우는 법만 비교한다.
+func _script_sig(steps: Array) -> String:
+	var parts: PackedStringArray = []
+	for x: Variant in steps:
+		var d: Dictionary = x
+		var p: String = String(d["do"]) + ":" + String(d.get("field", d.get("name", d.get("who", ""))))
+		for k: String in ["steps", "then", "else"]:
+			if d.has(k):
+				p += "(" + _script_sig(d[k]) + ")"
+		for k: String in ["every", "touch"]:
+			if typeof(d.get(k)) == TYPE_DICTIONARY:
+				p += k + "(" + _script_sig((d[k] as Dictionary)["steps"]) + ")"
+		parts.append(p)
+	return ",".join(parts)
+
+
+func test_enemy_scripts_run() -> void:
+	# 대본 적 검의 기술은 모두 판에서 나가고, 뭔가 일어난다(피해·물체·규칙·이동·상태)
+	var seen_rules: Dictionary = {}
+	for path: String in EnemySwords.FILES:
+		var s: SwordData = EnemySwords.load_file(path)
+		if s.skills[0].legacy():
+			continue
+		for i: int in 3:
+			var b: Battle = duel(s, SaveState.new(), 5, 60.0)
+			b.me.hp = 20
+			var x0: float = b.me.x
+			var fx0: float = b.foe.x
+			var e: Dictionary = cast(b, i)
+			check(not e.is_empty(), "%s %s: 기술이 나감" % [s.name, s.skills[i].name])
+			var evs: Array[Dictionary] = run(b, 2)
+			# 몸 상태(배수·보임·묶임·기절)가 바뀌었나
+			var body: bool = false
+			for f: Fighter in [b.me, b.foe]:
+				for fd: String in SkillScript.TIMED_FIELDS:
+					body = body or f.mul(fd) != 1.0
+				for tm: String in SkillScript.TIMER_FIELDS:
+					body = body or f.timer(tm) > 0
+				body = body or not f.visible()
+			evs.append_array(run(b, Battle.secs(6.0)))
+			var ks: PackedStringArray = kinds(evs, "me") + kinds(evs, "foe")
+			var did: bool = body or b.foe.hp < Battle.MAX_HP or b.me.hp != 20 or b.me.x != x0 or b.foe.x != fx0 or not b.scripts.rules.is_empty() \
+				or ks.has("spawn") or ks.has("rule") or ks.has("mod") or b.me.shield_t > 0 or b.foe.stun_t > 0
+			for ev: Dictionary in evs:
+				if ev["kind"] in ["rule", "rule_end"]:
+					seen_rules[String(ev["name"])] = true
+					did = true
+			check(did, "%s %s: 무슨 일이 일어남 %s" % [s.name, s.skills[i].name, ks])
+	for r: String in SkillScript.RULES:
+		check(seen_rules.has(r), "적 검 중에 판 규칙 %s를 쓰는 검이 있음" % r)
+
+
 func test_tower_duel() -> void:
 	check(not Tower.STAGE_ON, "길·졸개는 꺼 둠")
 	# 층마다 적 검이 목록 차례로 바뀐다
 	var n: int = EnemySwords.FILES.size()
 	for f: int in range(1, n + 2):
+		if Biome.boss_file(f) != "":
+			continue
 		var want: SwordData = EnemySwords.load_file(EnemySwords.FILES[(f - 1) % n])
 		check(EnemySwords.for_floor(f, T).name == want.name, "%d층 적 검 = 목록 %d번째" % [f, (f - 1) % n + 1])
 	check(EnemySwords.for_floor(1, T).name != EnemySwords.for_floor(2, T).name, "층이 바뀌면 적 검도 바뀐다")
@@ -2053,6 +2132,8 @@ func test_script_legacy() -> void:
 	# 예전 효과 낱말 검(저장·적 검 JSON)은 같은 일을 하는 대본으로 돈다
 	for path: String in EnemySwords.FILES:
 		var s: SwordData = EnemySwords.load_file(path)
+		if not s.skills[0].legacy():
+			continue
 		for i: int in 3:
 			var sk: SwordData.Skill = s.skills[i]
 			check(sk.legacy() and not sk.run_steps().is_empty(), "%s %s: 예전 효과 → 대본" % [s.name, sk.name])

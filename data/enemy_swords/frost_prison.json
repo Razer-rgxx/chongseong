@@ -1,0 +1,264 @@
+{
+	"desc": "얼려 두고 천천히 벤다.",
+	"design": {
+		"aura": 3,
+		"blade": 3,
+		"curve": 0,
+		"fuller": 2,
+		"glow_hue": 195,
+		"grip": 2,
+		"guard": 5,
+		"hilt_mat": 4,
+		"length": 3,
+		"mat": 4,
+		"ornament": 3,
+		"tip": 1,
+		"width": 3
+	},
+	"engrave": "얼음 감옥 열쇠로 만든 칼",
+	"from_ai": true,
+	"fx": "얼음 결정",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "서리 감옥의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"손이 얼음",
+				"몸이 굳음",
+				"동상"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "얼음 결정",
+			"name": "얼음 감옥",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 2.3,
+				"score": 3.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "no_move",
+					"near": 260.0,
+					"value": 2.0,
+					"who": "foe"
+				},
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 2.0,
+					"look": "얼음 결정",
+					"size": 1.5,
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "발이 얼어붙는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"몸이 굳음",
+				"손이 얼음",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 5,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 5,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "고드름 낙하",
+			"name": "고드름",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 3.0,
+				"guard": 6.0,
+				"score": 12.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "repeat",
+					"every": 0.3,
+					"steps": [
+						{
+							"at": {
+								"dx": 0.0,
+								"dy": -220.0,
+								"rel": "foe",
+								"side": "front"
+							},
+							"do": "spawn",
+							"hp": 0,
+							"life": 2.5,
+							"look": "고드름 낙하",
+							"size": 0.8,
+							"touch": {
+								"once": true,
+								"steps": [
+									{
+										"do": "damage",
+										"n": 1,
+										"who": "hit"
+									}
+								],
+								"who": "foe"
+							},
+							"vx": 0.0,
+							"vy": 9.0
+						}
+					],
+					"times": 3
+				}
+			],
+			"text": "고드름 셋이 떨어진다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"숨이 참",
+				"입김이 얼음",
+				"동상"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "서리 숨결",
+			"name": "서리 숨결",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 1.0,
+				"guard": 0.7,
+				"score": 2.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 60.0,
+						"dy": -20.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 1.2,
+					"look": "서리 숨결",
+					"size": 1.5,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							},
+							{
+								"do": "set",
+								"field": "speed",
+								"sec": 2.0,
+								"value": 0.5,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"vx": 6.0,
+					"vy": 0.0
+				}
+			],
+			"text": "얼어붙는 숨이 뻗는다."
+		}
+	]
+}

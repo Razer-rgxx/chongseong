@@ -1,0 +1,243 @@
+{
+	"desc": "발밑이 녹아내린다.",
+	"design": {
+		"aura": 4,
+		"blade": 6,
+		"curve": -1,
+		"fuller": 4,
+		"glow_hue": 15,
+		"grip": 4,
+		"guard": 6,
+		"hilt_mat": 3,
+		"length": 3,
+		"mat": 1,
+		"ornament": 4,
+		"tip": 1,
+		"width": 4
+	},
+	"engrave": "용광로에서 꺼내지 않은 칼",
+	"from_ai": true,
+	"fx": "용암 기둥",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "용암 대장장이의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"불을 지핌",
+				"열기에 지침",
+				"손이 탐"
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "용암 기둥",
+			"name": "용암 길",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 4.0,
+				"guard": 3.3,
+				"score": 9.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "repeat",
+					"every": 0.35,
+					"steps": [
+						{
+							"at": {
+								"dx": 0.0,
+								"dy": 0.0,
+								"rel": "foe",
+								"side": "front"
+							},
+							"do": "spawn",
+							"hp": 0,
+							"life": 1.2,
+							"look": "용암 기둥",
+							"size": 1.0,
+							"touch": {
+								"once": true,
+								"steps": [
+									{
+										"do": "damage",
+										"n": 1,
+										"who": "hit"
+									}
+								],
+								"who": "foe"
+							},
+							"vx": 0.0,
+							"vy": 0.0
+						}
+					],
+					"times": 4
+				}
+			],
+			"text": "용암 기둥이 따라온다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"칼을 달굼",
+				"숨이 참",
+				"손이 탐"
+			],
+			"costs": [
+				[
+					{
+						"n": 4,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "불 터짐",
+			"name": "달군 칼날",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 2.0,
+				"guard": 2.7,
+				"score": 6.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "shield",
+					"value": 1.0,
+					"who": "me"
+				},
+				{
+					"do": "damage",
+					"n": 2,
+					"near": 120.0,
+					"who": "foe"
+				}
+			],
+			"text": "달군 칼로 벤다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"열기에 지침",
+				"쇳물이 튐",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "용암 분수",
+			"name": "쇳물 붓기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 2.0,
+				"guard": 0.3,
+				"score": 2.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": -200.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 3.0,
+					"look": "용암 분수",
+					"size": 2.0,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 2,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"vx": 0.0,
+					"vy": 5.0
+				}
+			],
+			"text": "머리 위로 쇳물이 쏟아진다."
+		}
+	]
+}

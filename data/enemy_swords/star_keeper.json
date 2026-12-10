@@ -1,0 +1,262 @@
+{
+	"desc": "밤하늘을 칼끝에 매달았다.",
+	"design": {
+		"aura": 5,
+		"blade": 2,
+		"curve": 0,
+		"fuller": 4,
+		"glow_hue": 230,
+		"grip": 2,
+		"guard": 5,
+		"hilt_mat": 4,
+		"length": 4,
+		"mat": 5,
+		"ornament": 7,
+		"tip": 4,
+		"width": 2
+	},
+	"engrave": "별을 세던 늙은이의 칼",
+	"from_ai": true,
+	"fx": "별똥비",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "별지기의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"넋을 놓음",
+				"하늘을 봄",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 5,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "별똥비",
+			"name": "별똥비",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 4.3,
+				"guard": 6.7,
+				"score": 14.3,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "repeat",
+					"every": 0.3,
+					"steps": [
+						{
+							"at": {
+								"dx": 0.0,
+								"dy": -240.0,
+								"rel": "foe",
+								"side": "front"
+							},
+							"do": "spawn",
+							"hp": 0,
+							"life": 2.5,
+							"look": "별똥별",
+							"size": 0.8,
+							"touch": {
+								"once": true,
+								"steps": [
+									{
+										"do": "damage",
+										"n": 1,
+										"who": "hit"
+									}
+								],
+								"who": "foe"
+							},
+							"vx": 0.0,
+							"vy": 9.0
+						}
+					],
+					"times": 5
+				}
+			],
+			"text": "별이 머리 위로 떨어진다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"해를 가림",
+				"어두워짐",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 3,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 4,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_move"
+					},
+					{
+						"n": 4,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "일식",
+			"name": "일식",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 7.3,
+				"score": 11.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "rule",
+					"name": "dark",
+					"sec": 4.0
+				},
+				{
+					"do": "set",
+					"field": "shield",
+					"value": 1.0,
+					"who": "me"
+				}
+			],
+			"text": "해가 가려진다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"힘을 다 씀",
+				"팔이 탐",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "운석",
+			"name": "운석",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 3.0,
+				"guard": 2.3,
+				"score": 6.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": -240.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 4.0,
+					"look": "운석",
+					"size": 2.5,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 3,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"vx": 0.0,
+					"vy": 6.0
+				}
+			],
+			"text": "큰 돌 하나가 천천히 떨어진다."
+		}
+	]
+}

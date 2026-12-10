@@ -40,13 +40,16 @@ static func entries() -> Array[Dictionary]:
 	for i: int in EnemySwords.FILES.size():
 		var path: String = EnemySwords.FILES[i]
 		var s: SwordData = EnemySwords.load_file(path)
-		out.append({"id": boss_id(i + 1), "kind": "boss", "name": s.name if s != null else "?",
-			"desc": s.desc if s != null else "", "sprite": EnemySwords.sprite_for_floor(i + 1)})
+		out.append({"id": file_id(path), "kind": "boss", "name": s.name if s != null else "?",
+			"desc": s.desc if s != null else "", "sprite": EnemySwords.sprite_of(path)})
 	return out
 
 
 static func boss_id(p_floor: int) -> String:
-	var path: String = EnemySwords.FILES[posmod(maxi(1, p_floor) - 1, EnemySwords.FILES.size())]
+	return file_id(EnemySwords.file_for_floor(p_floor))
+
+
+static func file_id(path: String) -> String:
 	return "boss_" + path.get_file().get_basename()
 
 

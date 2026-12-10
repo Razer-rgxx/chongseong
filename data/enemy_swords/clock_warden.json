@@ -1,0 +1,248 @@
+{
+	"desc": "초침이 멈추면 칼이 먼저 와 있다.",
+	"design": {
+		"aura": 3,
+		"blade": 2,
+		"curve": 0,
+		"fuller": 3,
+		"glow_hue": 48,
+		"grip": 2,
+		"guard": 5,
+		"hilt_mat": 5,
+		"length": 3,
+		"mat": 4,
+		"ornament": 6,
+		"tip": 1,
+		"width": 2
+	},
+	"engrave": "멈춘 시계탑을 지키던 칼",
+	"from_ai": true,
+	"fx": "시간 멈춤",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "시계탑 수문장의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"태엽이 풀림",
+				"초침이 걸림",
+				"톱니에 베임"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "시간 멈춤",
+			"name": "멈춘 초침",
+			"probe": {
+				"bind": 1.5,
+				"dist": 40.0,
+				"dmg": 2.0,
+				"guard": 1.7,
+				"score": 7.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "time",
+					"near": 300.0,
+					"sec": 1.5,
+					"value": 0.0,
+					"who": "foe"
+				},
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "fx",
+					"look": "시간 멈춤"
+				},
+				{
+					"blink": true,
+					"do": "move",
+					"speed": 8.0,
+					"to": {
+						"dx": 30.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "back"
+					},
+					"who": "me"
+				},
+				{
+					"do": "damage",
+					"n": 2,
+					"near": 120.0,
+					"who": "foe"
+				}
+			],
+			"text": "째깍 — 세상이 멈춘다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"태엽 감는 중",
+				"손이 바쁨",
+				"어지러움"
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "no_move"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 4,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 4,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "룬 고리",
+			"name": "되감기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 8.7,
+				"score": 13.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"blink": true,
+					"do": "move",
+					"speed": 8.0,
+					"to": {
+						"dx": -220.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"who": "me"
+				},
+				{
+					"do": "heal",
+					"n": 2,
+					"who": "me"
+				}
+			],
+			"text": "바늘을 거꾸로 돌린다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"늙어 감",
+				"숨이 참",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "비전 도는 고리",
+			"name": "빨리 감기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 2.7,
+				"score": 4.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "time",
+					"sec": 3.0,
+					"value": 1.8,
+					"who": "me"
+				},
+				{
+					"do": "say",
+					"text": "빨리 감기"
+				}
+			],
+			"text": "혼자만 시간이 빨리 흐른다."
+		}
+	]
+}

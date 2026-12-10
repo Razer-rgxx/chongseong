@@ -1,0 +1,284 @@
+{
+	"desc": "세 그림자 중 하나만 진짜다.",
+	"design": {
+		"aura": 4,
+		"blade": 5,
+		"curve": 1,
+		"fuller": 2,
+		"glow_hue": 270,
+		"grip": 2,
+		"guard": 1,
+		"hilt_mat": 3,
+		"length": 3,
+		"mat": 3,
+		"ornament": 4,
+		"tip": 3,
+		"width": 1
+	},
+	"engrave": "셋으로 갈라진 자객",
+	"from_ai": true,
+	"fx": "그림자 분수",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "그림자 셋의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"그림자를 나눔",
+				"몸이 엷어짐",
+				"넋이 빠짐"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "그림자 분수",
+			"name": "분신 셋",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 3.0,
+				"guard": 2.7,
+				"score": 7.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 200.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 1,
+					"life": 5.0,
+					"look": "그림자 분수",
+					"size": 1.0,
+					"speed": 3.0,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				},
+				{
+					"at": {
+						"dx": -200.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 1,
+					"life": 5.0,
+					"look": "그림자 분수",
+					"size": 1.0,
+					"speed": 3.0,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				},
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": -160.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 1,
+					"life": 5.0,
+					"look": "그림자 분수",
+					"size": 1.0,
+					"speed": 3.0,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "그림자 셋이 달려든다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"몸을 찾음",
+				"어둠에 묻힘",
+				"그림자가 찢김"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "그림자 안으로 터짐",
+			"name": "그림자 바꾸기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": -0.3,
+				"score": 0.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"blink": true,
+					"do": "move",
+					"speed": 8.0,
+					"to": {
+						"dx": 30.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "back"
+					},
+					"who": "me"
+				},
+				{
+					"do": "set",
+					"field": "visible",
+					"sec": 1.2,
+					"value": 0.0,
+					"who": "me"
+				}
+			],
+			"text": "그림자와 자리를 바꾼다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"발이 묶임",
+				"숨이 참",
+				"반동"
+			],
+			"costs": [
+				[
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "그림자 솟는 기둥",
+			"name": "그림자 찌르기",
+			"probe": {
+				"bind": 0.5,
+				"dist": 40.0,
+				"dmg": 2.0,
+				"guard": 1.0,
+				"score": 4.3,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "damage",
+					"n": 2,
+					"near": 130.0,
+					"who": "foe"
+				},
+				{
+					"do": "set",
+					"field": "stun",
+					"near": 130.0,
+					"value": 0.5,
+					"who": "foe"
+				}
+			],
+			"text": "발밑에서 칼이 솟는다."
+		}
+	]
+}

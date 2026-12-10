@@ -1,0 +1,226 @@
+{
+	"desc": "보이는 건 다 가짜다.",
+	"design": {
+		"aura": 1,
+		"blade": 0,
+		"curve": 2,
+		"fuller": 0,
+		"glow_hue": 40,
+		"grip": 0,
+		"guard": 2,
+		"hilt_mat": 1,
+		"length": 4,
+		"mat": 5,
+		"ornament": 2,
+		"tip": 1,
+		"width": 3
+	},
+	"engrave": "모래에 반쯤 묻힌 칼",
+	"from_ai": true,
+	"fx": "모래 분수",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "사막 신기루의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"모래에 묻힘",
+				"숨죽임",
+				"목이 탐"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "모래 분수",
+			"name": "신기루",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 0.0,
+				"guard": 2.0,
+				"score": 3.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "visible",
+					"sec": 2.5,
+					"value": 0.0,
+					"who": "me"
+				},
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 1,
+					"life": 2.5,
+					"look": "모래 기둥",
+					"size": 1.0,
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "몸이 사라지고 허깨비가 남는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"바람을 부름",
+				"모래를 마심",
+				"버팀"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "모래 큰 고리",
+			"name": "모래 폭풍",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 0.0,
+				"guard": 2.3,
+				"score": 3.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "rule",
+					"name": "dark",
+					"sec": 4.0
+				},
+				{
+					"do": "set",
+					"field": "speed",
+					"near": 400.0,
+					"sec": 4.0,
+					"value": 0.7,
+					"who": "foe"
+				}
+			],
+			"text": "모래가 눈을 가린다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"팔이 저림",
+				"숨이 참",
+				"발이 빠짐"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "모래 안으로 터짐",
+			"name": "모래 늪",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 2.0,
+				"score": 3.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "gravity",
+					"near": 240.0,
+					"sec": 3.0,
+					"value": 2.5,
+					"who": "foe"
+				},
+				{
+					"do": "set",
+					"field": "no_move",
+					"near": 240.0,
+					"value": 0.8,
+					"who": "foe"
+				}
+			],
+			"text": "발이 모래에 빠진다."
+		}
+	]
+}

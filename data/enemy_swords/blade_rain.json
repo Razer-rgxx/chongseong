@@ -1,0 +1,254 @@
+{
+	"desc": "멀리서 칼을 비처럼 뿌린다.",
+	"design": {
+		"aura": 2,
+		"blade": 7,
+		"curve": 0,
+		"fuller": 3,
+		"glow_hue": 210,
+		"grip": 2,
+		"guard": 4,
+		"hilt_mat": 2,
+		"length": 5,
+		"mat": 3,
+		"ornament": 3,
+		"tip": 1,
+		"width": 1
+	},
+	"engrave": "구름 위 대장간의 칼",
+	"from_ai": true,
+	"fx": "비전 화살비",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "칼비 내리는 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"힘이 빠짐",
+				"칼을 다 씀",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 5,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 5,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 5,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "비전 화살비",
+			"name": "칼비",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 4.7,
+				"guard": 5.3,
+				"score": 12.7,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "repeat",
+					"every": 0.25,
+					"steps": [
+						{
+							"at": {
+								"dx": 0.0,
+								"dy": -220.0,
+								"rel": "foe",
+								"side": "front"
+							},
+							"do": "spawn",
+							"hp": 0,
+							"life": 2.0,
+							"look": "강철 가는 기둥",
+							"size": 0.6,
+							"touch": {
+								"once": true,
+								"steps": [
+									{
+										"do": "damage",
+										"n": 1,
+										"who": "hit"
+									}
+								],
+								"who": "foe"
+							},
+							"vx": 0.0,
+							"vy": 9.0
+						}
+					],
+					"times": 6
+				}
+			],
+			"text": "하늘에서 칼이 쏟아진다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"칼을 거둠",
+				"숨이 참",
+				"넘어짐"
+			],
+			"costs": [
+				[
+					{
+						"n": 3,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 4,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "self_hp"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "바람 파문",
+			"name": "물러서기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 7.3,
+				"score": 11.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"blink": false,
+					"do": "move",
+					"speed": 10.0,
+					"to": {
+						"dx": -300.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"who": "me"
+				},
+				{
+					"do": "set",
+					"field": "speed",
+					"sec": 2.0,
+					"value": 1.4,
+					"who": "me"
+				}
+			],
+			"text": "거리를 벌린다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"숨이 참",
+				"팔이 찢김",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "강철 굵은 기둥",
+			"name": "하늘 겨눔",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 2.0,
+				"guard": 2.3,
+				"score": 5.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": -240.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 3.0,
+					"look": "강철 굵은 기둥",
+					"size": 2.0,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 2,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"vx": 0.0,
+					"vy": 6.0
+				}
+			],
+			"text": "큰 칼 하나가 내리꽂힌다."
+		}
+	]
+}

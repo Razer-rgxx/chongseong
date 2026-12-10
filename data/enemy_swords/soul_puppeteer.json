@@ -1,0 +1,296 @@
+{
+	"desc": "실 끝에 인형이 춤춘다.",
+	"design": {
+		"aura": 5,
+		"blade": 2,
+		"curve": 1,
+		"fuller": 1,
+		"glow_hue": 160,
+		"grip": 5,
+		"guard": 4,
+		"hilt_mat": 3,
+		"length": 3,
+		"mat": 3,
+		"ornament": 6,
+		"tip": 2,
+		"width": 2
+	},
+	"engrave": "줄 끊긴 인형극의 칼",
+	"from_ai": true,
+	"fx": "소환 솟아오름",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "영혼 인형사의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"실을 쥠",
+				"넋을 나눔",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 5,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "소환 솟아오름",
+			"name": "인형 셋",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 2.3,
+				"guard": 6.3,
+				"score": 11.8,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 80.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 2,
+					"life": 8.0,
+					"look": "소환 솟아오름",
+					"size": 1.0,
+					"speed": 1.5,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				},
+				{
+					"at": {
+						"dx": 160.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 2,
+					"life": 8.0,
+					"look": "소환 솟아오름",
+					"size": 1.0,
+					"speed": 1.5,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				},
+				{
+					"at": {
+						"dx": -60.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 2,
+					"life": 8.0,
+					"look": "소환 솟아오름",
+					"size": 1.0,
+					"speed": 1.5,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "땅에서 인형 셋이 솟는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"실이 끊김",
+				"손이 바쁨",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 3,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_move"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "영혼 빨아들이기",
+			"name": "실 당기기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 5.7,
+				"score": 8.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"blink": false,
+					"do": "move",
+					"near": 400.0,
+					"speed": 10.0,
+					"to": {
+						"dx": 80.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"who": "foe"
+				}
+			],
+			"text": "보이지 않는 실이 끌어당긴다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"넋을 모음",
+				"넋이 무거움",
+				"손이 바쁨"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "영혼 빨아들이기",
+			"name": "영혼 빨기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 1.0,
+				"guard": 3.0,
+				"score": 5.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "damage",
+					"n": 1,
+					"near": 300.0,
+					"who": "foe"
+				},
+				{
+					"do": "heal",
+					"n": 1,
+					"who": "me"
+				}
+			],
+			"text": "멀리서 넋을 빤다."
+		}
+	]
+}

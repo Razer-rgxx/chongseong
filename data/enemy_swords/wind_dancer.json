@@ -1,0 +1,241 @@
+{
+	"desc": "멈추지 않고 돈다.",
+	"design": {
+		"aura": 2,
+		"blade": 3,
+		"curve": 3,
+		"fuller": 1,
+		"glow_hue": 140,
+		"grip": 1,
+		"guard": 1,
+		"hilt_mat": 4,
+		"length": 2,
+		"mat": 5,
+		"ornament": 5,
+		"tip": 3,
+		"width": 1
+	},
+	"engrave": "바람에 춤추던 무희의 칼",
+	"from_ai": true,
+	"fx": "회오리바람",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "바람 무희의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"어지러움",
+				"춤에 빠짐",
+				"발목이 꺾임"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "회오리바람",
+			"name": "회오리",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 4.0,
+				"score": 6.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "speed",
+					"sec": 3.0,
+					"value": 2.0,
+					"who": "me"
+				},
+				{
+					"do": "set",
+					"field": "invuln",
+					"value": 0.4,
+					"who": "me"
+				}
+			],
+			"text": "바람을 타고 빨라진다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"어지러움",
+				"착지 실패",
+				"반동"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "잎사귀 바람",
+			"name": "공중 춤",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 1.0,
+				"guard": 3.7,
+				"score": 6.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "vy",
+					"value": -10.0,
+					"who": "me"
+				},
+				{
+					"blink": false,
+					"do": "move",
+					"speed": 12.0,
+					"to": {
+						"dx": 30.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "back"
+					},
+					"who": "me"
+				},
+				{
+					"do": "repeat",
+					"every": 0.3,
+					"steps": [
+						{
+							"do": "damage",
+							"n": 1,
+							"near": 140.0,
+							"who": "foe"
+						}
+					],
+					"times": 3
+				}
+			],
+			"text": "뛰어올라 세 번 벤다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"숨을 내쉼",
+				"숨이 참",
+				"버팀"
+			],
+			"costs": [
+				[
+					{
+						"n": 4,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 4,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_move"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "바람 굵은 광선",
+			"name": "바람 밀치기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 8.7,
+				"score": 13.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"blink": false,
+					"do": "move",
+					"near": 220.0,
+					"speed": 12.0,
+					"to": {
+						"dx": 360.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"who": "foe"
+				}
+			],
+			"text": "돌풍이 멀리 밀어낸다."
+		}
+	]
+}

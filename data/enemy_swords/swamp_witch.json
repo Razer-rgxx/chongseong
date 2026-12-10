@@ -1,0 +1,244 @@
+{
+	"desc": "밟는 곳마다 독이 고인다.",
+	"design": {
+		"aura": 4,
+		"blade": 8,
+		"curve": -2,
+		"fuller": 2,
+		"glow_hue": 100,
+		"grip": 5,
+		"guard": 3,
+		"hilt_mat": 5,
+		"length": 2,
+		"mat": 2,
+		"ornament": 7,
+		"tip": 2,
+		"width": 3
+	},
+	"engrave": "늪 바닥에서 건진 칼",
+	"from_ai": true,
+	"fx": "독 웅덩이",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "늪 마녀의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"주문을 욈",
+				"독에 취함",
+				"손이 탐"
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 5,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "stun"
+					},
+					{
+						"n": 3,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "독 웅덩이",
+			"name": "독 웅덩이",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 10.0,
+				"guard": 2.7,
+				"score": 14.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 5.0,
+					"look": "독 웅덩이",
+					"size": 2.0,
+					"touch": {
+						"once": false,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							},
+							{
+								"do": "set",
+								"field": "speed",
+								"sec": 1.0,
+								"value": 0.5,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "발밑에 독이 고인다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"독에 취함",
+				"손이 바쁨",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "독구름",
+			"name": "독구름",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 1.0,
+				"guard": 3.0,
+				"score": 5.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 40.0,
+						"dy": -30.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 6.0,
+					"look": "독구름",
+					"size": 1.5,
+					"speed": 2.0,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "느린 독구름이 따라간다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"주문을 욈",
+				"숨이 참",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "no_move"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "독 조임 고리",
+			"name": "숨 막힘",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 4.7,
+				"score": 7.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "no_attack",
+					"near": 220.0,
+					"value": 1.5,
+					"who": "foe"
+				}
+			],
+			"text": "목이 조여 칼을 못 든다."
+		}
+	]
+}

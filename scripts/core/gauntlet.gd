@@ -125,7 +125,7 @@ func foe_sword(t: WeightTable) -> SwordData:
 
 
 func foe_sprite() -> String:
-	return "res://assets/swordsman/enemy_%s.png" % foe_files[round_no - 1].get_file().get_basename()
+	return EnemySwords.sprite_of(foe_files[round_no - 1])
 
 
 func is_boss_round() -> bool:

@@ -1,0 +1,293 @@
+{
+	"desc": "포대 뒤에 숨어 쏜다.",
+	"design": {
+		"aura": 1,
+		"blade": 3,
+		"curve": 0,
+		"fuller": 0,
+		"glow_hue": 30,
+		"grip": 3,
+		"guard": 6,
+		"hilt_mat": 1,
+		"length": 2,
+		"mat": 2,
+		"ornament": 2,
+		"tip": 2,
+		"width": 4
+	},
+	"engrave": "무너진 성벽의 마지막 포대장",
+	"from_ai": true,
+	"fx": "마법 화살",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "포대장의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"쇠가 무거움",
+				"손이 바쁨",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 3,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "강철 기둥",
+			"name": "포대 세우기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 6.0,
+				"guard": 1.7,
+				"score": 8.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": -50.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"every": {
+						"sec": 1.2,
+						"steps": [
+							{
+								"at": {
+									"dx": 0.0,
+									"dy": -30.0,
+									"rel": "it",
+									"side": "front"
+								},
+								"do": "spawn",
+								"hp": 0,
+								"life": 3.0,
+								"look": "마법 화살",
+								"size": 0.6,
+								"speed": 6.0,
+								"touch": {
+									"once": true,
+									"steps": [
+										{
+											"do": "damage",
+											"n": 1,
+											"who": "hit"
+										}
+									],
+									"who": "foe"
+								},
+								"toward": "foe",
+								"vx": 0.0,
+								"vy": 0.0
+							}
+						]
+					},
+					"hp": 3,
+					"life": 8.0,
+					"look": "강철 기둥",
+					"size": 1.2,
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "쇠 포대가 솟아 너를 겨눈다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"방패를 듦",
+				"숨 고름",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 4,
+						"w": "no_attack"
+					},
+					{
+						"n": 4,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 4,
+						"w": "no_move"
+					},
+					{
+						"n": 4,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "방패 막기",
+			"name": "포대 뒤로",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 9.3,
+				"score": 14.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"blink": false,
+					"do": "move",
+					"speed": 9.0,
+					"to": {
+						"dx": -260.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"who": "me"
+				},
+				{
+					"do": "set",
+					"field": "shield",
+					"value": 2.0,
+					"who": "me"
+				}
+			],
+			"text": "뒤로 빠져 방패를 든다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"장전 중",
+				"반동",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 4,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 4,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 4,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "마법 화살",
+			"name": "일제 사격",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 3.0,
+				"guard": 5.0,
+				"score": 10.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "repeat",
+					"every": 0.2,
+					"steps": [
+						{
+							"at": {
+								"dx": 30.0,
+								"dy": -30.0,
+								"rel": "me",
+								"side": "front"
+							},
+							"do": "spawn",
+							"hp": 0,
+							"life": 3.0,
+							"look": "마법 화살",
+							"size": 0.6,
+							"speed": 7.0,
+							"touch": {
+								"once": true,
+								"steps": [
+									{
+										"do": "damage",
+										"n": 1,
+										"who": "hit"
+									}
+								],
+								"who": "foe"
+							},
+							"toward": "foe",
+							"vx": 0.0,
+							"vy": 0.0
+						}
+					],
+					"times": 3
+				}
+			],
+			"text": "화살 셋이 한꺼번에."
+		}
+	]
+}

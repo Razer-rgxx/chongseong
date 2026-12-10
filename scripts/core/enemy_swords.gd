@@ -7,6 +7,30 @@ const FILES: PackedStringArray = [
 	"res://data/enemy_swords/ash_knight.json",
 	"res://data/enemy_swords/frost_widow.json",
 	"res://data/enemy_swords/bone_choir.json",
+	# 대본 기술로 싸우는 법이 다른 검들(그림이 없으면 기본 적 그림)
+	"res://data/enemy_swords/clock_warden.json",
+	"res://data/enemy_swords/chess_knight.json",
+	"res://data/enemy_swords/battery_chief.json",
+	"res://data/enemy_swords/shadow_trio.json",
+	"res://data/enemy_swords/upside_sky.json",
+	"res://data/enemy_swords/closing_arena.json",
+	"res://data/enemy_swords/mirror_monk.json",
+	"res://data/enemy_swords/blade_rain.json",
+	"res://data/enemy_swords/dark_hunter.json",
+	"res://data/enemy_swords/swamp_witch.json",
+	"res://data/enemy_swords/thunder_chain.json",
+	"res://data/enemy_swords/giant_hammer.json",
+	"res://data/enemy_swords/wind_dancer.json",
+	"res://data/enemy_swords/blood_pact.json",
+	"res://data/enemy_swords/star_keeper.json",
+	"res://data/enemy_swords/flip_jester.json",
+	"res://data/enemy_swords/frost_prison.json",
+	"res://data/enemy_swords/soul_puppeteer.json",
+	"res://data/enemy_swords/sand_mirage.json",
+	"res://data/enemy_swords/slow_bell.json",
+	"res://data/enemy_swords/twin_moon.json",
+	"res://data/enemy_swords/lava_smith.json",
+	"res://data/enemy_swords/root_warden.json",
 ]
 
 
@@ -35,15 +59,23 @@ static func file_for_floor(p_floor: int) -> String:
 	return FILES[posmod(maxi(1, p_floor) - 1, FILES.size())]
 
 
-## 이 층 적 검객의 그림(검 파일마다 다른 사람): assets/swordsman/enemy_<파일 이름>.png
+const DEFAULT_SPRITE: String = "res://assets/swordsman/enemy.png"
+
+
+## 이 검을 쥔 검객의 그림: assets/swordsman/enemy_<파일 이름>.png, 없으면 기본 적 그림.
+static func sprite_of(path: String) -> String:
+	var sp: String = "res://assets/swordsman/enemy_%s.png" % path.get_file().get_basename()
+	return sp if ResourceLoader.exists(sp) else DEFAULT_SPRITE
+
+
+## 이 층 적 검객의 그림.
 static func sprite_for_floor(p_floor: int) -> String:
-	var path: String = file_for_floor(p_floor)
-	return "res://assets/swordsman/enemy_%s.png" % path.get_file().get_basename()
+	return sprite_of(file_for_floor(p_floor))
 
 
 ## pick(p_seed)로 고른 검을 쥔 검객의 그림.
 static func sprite_for_pick(p_seed: int) -> String:
-	return "res://assets/swordsman/enemy_%s.png" % FILES[posmod(p_seed, FILES.size())].get_file().get_basename()
+	return sprite_of(FILES[posmod(p_seed, FILES.size())])
 
 
 ## 시드로 하나 고른다. 파일이 없거나 깨졌으면 기본 검.

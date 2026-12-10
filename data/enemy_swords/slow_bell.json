@@ -1,0 +1,228 @@
+{
+	"desc": "종이 울리면 세상이 느려진다. 그만 빼고.",
+	"design": {
+		"aura": 2,
+		"blade": 4,
+		"curve": 0,
+		"fuller": 2,
+		"glow_hue": 40,
+		"grip": 4,
+		"guard": 3,
+		"hilt_mat": 1,
+		"length": 2,
+		"mat": 1,
+		"ornament": 5,
+		"tip": 0,
+		"width": 4
+	},
+	"engrave": "깨진 종의 추로 만든 칼",
+	"from_ai": true,
+	"fx": "천둥소리",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "느린 종지기의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"귀가 울림",
+				"종을 침",
+				"고막이 찢김"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "천둥소리",
+			"name": "느린 종",
+			"probe": {
+				"bind": 2.0,
+				"dist": 110.0,
+				"dmg": 0.0,
+				"guard": 2.3,
+				"score": 6.8,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "rule",
+					"name": "time",
+					"sec": 4.0,
+					"value": 0.5
+				},
+				{
+					"do": "set",
+					"field": "time",
+					"sec": 4.0,
+					"value": 2.0,
+					"who": "me"
+				},
+				{
+					"do": "say",
+					"text": "뎅"
+				}
+			],
+			"text": "뎅 — 모두 느려진다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"종을 침",
+				"자리 지킴",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 3,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "황금 파문",
+			"name": "종소리",
+			"probe": {
+				"bind": 1.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 5.0,
+				"score": 9.1,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "fx",
+					"look": "황금 파문"
+				},
+				{
+					"do": "set",
+					"field": "stun",
+					"near": 200.0,
+					"value": 1.0,
+					"who": "foe"
+				}
+			],
+			"text": "울림에 넋이 나간다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"숨이 참",
+				"반동",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "망치 내려치기",
+			"name": "마지막 종",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 3.0,
+				"guard": 1.3,
+				"score": 5.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "wait",
+					"sec": 1.0
+				},
+				{
+					"do": "damage",
+					"n": 3,
+					"near": 150.0,
+					"who": "foe"
+				}
+			],
+			"text": "한 박자 쉬고 크게 친다."
+		}
+	]
+}

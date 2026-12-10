@@ -1,0 +1,222 @@
+{
+	"desc": "벽이 다가온다. 도망칠 데가 없다.",
+	"design": {
+		"aura": 0,
+		"blade": 4,
+		"curve": 0,
+		"fuller": 1,
+		"glow_hue": 20,
+		"grip": 4,
+		"guard": 7,
+		"hilt_mat": 1,
+		"length": 3,
+		"mat": 1,
+		"ornament": 1,
+		"tip": 0,
+		"width": 5
+	},
+	"engrave": "투기장 문지기의 칼",
+	"from_ai": true,
+	"fx": "바위 땅 고리",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "조여드는 투기장의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"벽을 당김",
+				"힘을 씀",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "바위 땅 고리",
+			"name": "벽 당기기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 0.0,
+				"score": 0.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "rule",
+					"name": "walls",
+					"sec": 5.0,
+					"value": 320.0
+				},
+				{
+					"do": "say",
+					"text": "도망칠 데 없다"
+				}
+			],
+			"text": "투기장이 좁아진다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"버팀",
+				"숨이 참",
+				"반동"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 3,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "바위 굴리기",
+			"name": "벽에 몰기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 6.0,
+				"score": 9.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"cond": {
+						"is": true,
+						"what": "foe_near_wall"
+					},
+					"do": "if",
+					"else": [
+						{
+							"blink": false,
+							"do": "move",
+							"near": 160.0,
+							"speed": 10.0,
+							"to": {
+								"dx": 200.0,
+								"dy": 0.0,
+								"rel": "me",
+								"side": "front"
+							},
+							"who": "foe"
+						}
+					],
+					"then": [
+						{
+							"do": "damage",
+							"n": 3,
+							"near": 160.0,
+							"who": "foe"
+						}
+					]
+				}
+			],
+			"text": "벽 쪽으로 밀어붙인다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"팔이 저림",
+				"숨이 참",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "찌르기",
+			"name": "모서리 찌르기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 2.0,
+				"guard": 3.0,
+				"score": 6.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "damage",
+					"n": 2,
+					"near": 140.0,
+					"who": "foe"
+				}
+			],
+			"text": "구석에서 칼이 들어온다."
+		}
+	]
+}

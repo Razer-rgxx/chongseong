@@ -1,0 +1,227 @@
+{
+	"desc": "피를 내주고 피를 받는다.",
+	"design": {
+		"aura": 4,
+		"blade": 6,
+		"curve": 1,
+		"fuller": 3,
+		"glow_hue": 355,
+		"grip": 3,
+		"guard": 4,
+		"hilt_mat": 5,
+		"length": 3,
+		"mat": 3,
+		"ornament": 6,
+		"tip": 3,
+		"width": 3
+	},
+	"engrave": "계약서에 찍힌 피로 벼린 칼",
+	"from_ai": true,
+	"fx": "피 꽃 터짐",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "피의 계약검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"피를 바침",
+				"피에 취함",
+				"팔이 저림"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "피 꽃 터짐",
+			"name": "피 거두기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 2.0,
+				"guard": 3.0,
+				"score": 6.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "damage",
+					"n": 2,
+					"near": 130.0,
+					"who": "foe"
+				},
+				{
+					"cond": {
+						"is": true,
+						"what": "hit"
+					},
+					"do": "if",
+					"else": [],
+					"then": [
+						{
+							"do": "heal",
+							"n": 2,
+							"who": "me"
+						}
+					]
+				}
+			],
+			"text": "벤 만큼 마신다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"피가 모자람",
+				"피를 흘림",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "피 솟는 기둥",
+			"name": "피의 맹세",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": -2.0,
+				"score": 0.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "damage",
+					"n": 2,
+					"who": "me"
+				},
+				{
+					"do": "set",
+					"field": "speed",
+					"sec": 4.0,
+					"value": 1.5,
+					"who": "me"
+				},
+				{
+					"do": "set",
+					"field": "time",
+					"sec": 4.0,
+					"value": 1.3,
+					"who": "me"
+				}
+			],
+			"text": "피를 바치고 빨라진다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"상처가 터짐",
+				"숨이 참",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 3,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "피 큰 터짐",
+			"name": "마지막 피",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 1.0,
+				"guard": 3.0,
+				"score": 5.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"cond": {
+						"lt": 8.0,
+						"what": "my_hp"
+					},
+					"do": "if",
+					"else": [
+						{
+							"do": "damage",
+							"n": 1,
+							"near": 130.0,
+							"who": "foe"
+						}
+					],
+					"then": [
+						{
+							"do": "damage",
+							"n": 4,
+							"near": 130.0,
+							"who": "foe"
+						}
+					]
+				}
+			],
+			"text": "다칠수록 세게 벤다."
+		}
+	]
+}

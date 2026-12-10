@@ -1,0 +1,217 @@
+{
+	"desc": "불이 꺼지면 사냥이 시작된다.",
+	"design": {
+		"aura": 5,
+		"blade": 5,
+		"curve": 2,
+		"fuller": 1,
+		"glow_hue": 250,
+		"grip": 3,
+		"guard": 2,
+		"hilt_mat": 3,
+		"length": 3,
+		"mat": 3,
+		"ornament": 1,
+		"tip": 3,
+		"width": 2
+	},
+	"engrave": "등불을 싫어하는 사냥꾼",
+	"from_ai": true,
+	"fx": "어둠 폭발",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "어둠 사냥꾼의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"눈이 적응함",
+				"숨죽임",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "어둠 폭발",
+			"name": "불 끄기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 4.3,
+				"score": 6.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "rule",
+					"name": "dark",
+					"sec": 5.0
+				},
+				{
+					"do": "say",
+					"text": "보이나?"
+				}
+			],
+			"text": "모든 불이 꺼진다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"숨이 참",
+				"발이 묶임",
+				"반동"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "그림자 촉수",
+			"name": "등 뒤",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 2.0,
+				"guard": 1.7,
+				"score": 4.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"blink": true,
+					"do": "move",
+					"speed": 8.0,
+					"to": {
+						"dx": 30.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "back"
+					},
+					"who": "me"
+				},
+				{
+					"do": "damage",
+					"n": 2,
+					"near": 110.0,
+					"who": "foe"
+				}
+			],
+			"text": "어둠 속에서 등 뒤로."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"숨이 참",
+				"어둠에 긁힘",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "연막",
+			"name": "숨죽임",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 0.0,
+				"guard": 2.0,
+				"score": 3.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "visible",
+					"sec": 2.0,
+					"value": 0.0,
+					"who": "me"
+				},
+				{
+					"do": "set",
+					"field": "speed",
+					"sec": 2.0,
+					"value": 1.5,
+					"who": "me"
+				}
+			],
+			"text": "모습을 감추고 빨라진다."
+		}
+	]
+}
