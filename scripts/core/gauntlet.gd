@@ -66,8 +66,9 @@ func _init(p_sword: SwordData, p_seed: int, p_crack: Array[int] = []) -> void:
 		foe_files.append(pool[k])
 		pool.remove_at(k)
 	foe_files.append(boss)
-	for r: int in ROUNDS:
+	for r: int in ROUNDS - 1:
 		arena_rules.append(ArenaRule.pick(rng))
+	arena_rules.append("")   # 마지막 판(보스 검)은 판 규칙 없이
 
 
 ## 지금 판의 판 규칙.

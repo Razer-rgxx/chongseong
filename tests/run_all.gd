@@ -771,12 +771,19 @@ func test_arena_rules() -> void:
 		if b.wave_total > 0:
 			check(b.scripts.rules.is_empty() and not b.foe_awake, "졸개 무리 동안은 판 규칙 꺼짐")
 	check(got.size() >= 5, "판 규칙이 여러 가지로 나온다 (%d)" % got.size())
+	# 보스전(바이옴 보스 층)은 판 규칙 없음
+	for fl: int in [5, 10, 15, 20, 25]:
+		for sd: int in 5:
+			check(Battle.new(DefaultSword.make(T), SaveState.new(), sd, DATE, null, null, fl).arena == "", "%d층 보스전: 판 규칙 없음" % fl)
 	check(Battle.new(DefaultSword.make(T), SaveState.new(), 9, DATE, null, null, 0, true).arena == "", "끝없는 무리: 판 규칙 없음")
 	# 시련: 판마다 시련 rng로 뽑아 둔 규칙, 적 검은 겹치지 않는다
 	var g: Gauntlet = Gauntlet.new(DefaultSword.make(T), 77)
 	check(g.arena_rules.size() == Gauntlet.ROUNDS and g.arena_rules == Gauntlet.new(DefaultSword.make(T), 77).arena_rules, "시련 판 규칙: 7판 · 같은 시드 같음")
 	var gb: Battle = g.make_battle(SaveState.new(), DATE, T)
 	check(gb.arena == g.arena_rule() and gb.arena != "", "시련 결투에 판 규칙")
+	check(g.arena_rules[Gauntlet.ROUNDS - 1] == "", "시련 마지막 판(보스 검)은 판 규칙 없음")
+	for r: int in Gauntlet.ROUNDS - 1:
+		check(g.arena_rules[r] != "", "시련 %d판: 판 규칙" % (r + 1))
 	var uniq: Dictionary = {}
 	for f: String in g.foe_files:
 		uniq[f] = true

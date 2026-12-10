@@ -1,6 +1,6 @@
 class_name ArenaRule
 extends RefCounted
-## 결투마다 붙는 판 규칙(하나). 탑 FROM_FLOOR층부터, 검의 시련은 모든 판. 보스와 맞붙는 순간 켜진다.
+## 결투마다 붙는 판 규칙(하나). 탑 FROM_FLOOR층부터, 검의 시련은 모든 판. 보스전(바이옴 보스 층·시련 마지막 판)은 없다. 보스와 맞붙는 순간 켜진다.
 ## 대본 기술의 판 규칙(ScriptRunner.rules)과 같은 것을 쓰되, 판이 끝날 때까지 가거나(늘) 때때로 켜진다(on초 켜짐, off초 꺼짐).
 ## 기술이 같은 규칙을 덮어쓰면 그 기술 규칙이 끝난 뒤 판 규칙이 돌아온다.
 
@@ -31,6 +31,6 @@ static func pulsed(id: String) -> bool:
 	return info(id).has("on")
 
 
-## 탑 이 층에 판 규칙이 붙나.
+## 탑 이 층에 판 규칙이 붙나. 바이옴 보스 층(5의 배수)은 규칙 없이 맞붙는다.
 static func on_floor(p_floor: int) -> bool:
-	return p_floor >= FROM_FLOOR
+	return p_floor >= FROM_FLOOR and not Biome.last_floor(p_floor)
