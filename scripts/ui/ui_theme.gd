@@ -75,11 +75,17 @@ static func button(text: String, size: int = 22) -> Button:
 ## 기술 한 줄 설명: 효과와 대가 후보 3개.
 ## 기술 한 줄 요약: 예전 기술은 효과 낱말, 대본 기술은 바꾼 점(changed)과 시험 결과.
 static func skill_summary(sk: SwordData.Skill) -> String:
+	var s: String
 	if sk.legacy():
-		return RuleWords.describe_list(sk.effects, false)
-	var s: String = SkillProbe.describe(sk.probe)
-	if sk.changed != "":
-		s = sk.changed + " · " + s
+		s = RuleWords.describe_list(sk.effects, false)
+	else:
+		s = SkillProbe.describe(sk.probe)
+		if sk.changed != "":
+			s = sk.changed + " · " + s
+	# 시전이 길면(0.5초 넘게) 같이 적는다: 그동안 서서 모으고, 맞으면 끊긴다
+	var c: float = Battle.cast_sec(sk)
+	if c > 0.5:
+		s += " · 시전 %s초" % String.num(c, 1).trim_suffix(".0")
 	return s
 
 

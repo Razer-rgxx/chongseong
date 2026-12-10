@@ -51,6 +51,10 @@ var _foe_tex_path: String = ""
 var _trial: Gauntlet = null
 var _lives: Array[Label] = []
 var _card_panel: PanelContainer
+## 긴 시전(센 기술·무조건 승리): 모으는 동안 위 가운데에 막대(맞으면 끊긴다).
+var _cast_box: VBoxContainer
+var _cast_label: Label
+var _cast_bar: ProgressBar
 ## 결투 전 상대 검 소개(보이는 동안 싸움이 멈춘다).
 var _intro: PanelContainer
 var _cam_x: float = 0.0
@@ -318,6 +322,25 @@ func _build() -> void:
 	_combo_lb.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))
 	_combo_lb.add_theme_constant_override("outline_size", 8)
 	_hud.add_child(_combo_lb)
+	_cast_box = VBoxContainer.new()
+	_cast_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_cast_box.offset_left = -260
+	_cast_box.offset_right = 260
+	_cast_box.offset_top = 200
+	_cast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cast_box.visible = false
+	_hud.add_child(_cast_box)
+	_cast_label = UiTheme.label("", 24, UiTheme.ACCENT, false)
+	_cast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cast_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))
+	_cast_label.add_theme_constant_override("outline_size", 6)
+	_cast_box.add_child(_cast_label)
+	_cast_bar = ProgressBar.new()
+	_cast_bar.show_percentage = false
+	_cast_bar.custom_minimum_size = Vector2(0, 16)
+	_cast_bar.max_value = 1.0
+	_cast_bar.add_theme_stylebox_override("background", UiTheme.box(Color("14151f"), UiTheme.LINE, 0))
+	_cast_box.add_child(_cast_bar)
 	_rules = UiTheme.label("", 22, Color("b9a8ff"), false)
 	_rules.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rules.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -385,6 +408,25 @@ func _build() -> void:
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_rotate.add_child(hint)
+
+
+## 긴 시전 막대: 나든 적이든 0.5초 넘게 모으는 중이면 보인다.
+func _show_cast() -> void:
+	var who: Fighter = null
+	for f: Fighter in [battle.me, battle.foe]:
+		if f.state == "windup" and f.skill >= 0 and f.windup_ticks > 30:
+			who = f
+	_cast_box.visible = who != null and not battle.over
+	if who == null:
+		return
+	var nm: String = who.sword.skills[who.skill].name
+	var left: float = float(who.windup_ticks - who.state_t) / Battle.TICK_HZ
+	var mine: bool = who == battle.me
+	_cast_label.text = ("「%s」 모으는 중 %.1f초 — 맞으면 끊긴다" % [nm, left]) if mine else ("적이 「%s」 모으는 중 %.1f초 — 베어서 끊어라!" % [nm, left])
+	_cast_label.add_theme_color_override("font_color", UiTheme.ACCENT if mine else Color("ff8a5a"))
+	var col: Color = UiTheme.GOOD if mine else UiTheme.BAD
+	_cast_bar.add_theme_stylebox_override("fill", UiTheme.box(col, col, 0))
+	_cast_bar.value = clampf(float(who.state_t) / float(who.windup_ticks), 0.0, 1.0)
 
 
 ## 목숨 칸: 남은 것은 붉게, 잃은 것은 어둡게.
@@ -462,7 +504,7 @@ func _on_event(e: Dictionary) -> void:
 	var v: Node2D = _view_of(e)
 	match String(e["kind"]):
 		"telegraph":
-			_banner("「%s」" % String(e["name"]), float(Battle.TELEGRAPH) / Battle.TICK_HZ + 0.3)
+			_banner("「%s」" % String(e["name"]), float(battle.foe.windup_ticks) / Battle.TICK_HZ + 0.3)
 			_popup_at(v, String(e["name"]), Color("ff8a5a"), 0.9)
 		"slash":
 			var pitch: Dictionary = {"down": 0.95, "side": 1.08, "thrust": 0.8, "air": 1.18, "spin": 0.88}
@@ -1045,6 +1087,7 @@ func _process(delta: float) -> void:
 	if _combo_left > 0.0:
 		_combo_left -= delta
 		_combo_lb.modulate.a = clampf(_combo_left / 0.3, 0.0, 1.0)
+	_show_cast()
 	if _tele_left > 0.0:
 		_tele_left -= delta
 		if _tele_left <= 0.0:

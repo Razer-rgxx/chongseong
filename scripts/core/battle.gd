@@ -19,6 +19,11 @@ const START_FOE: float = 760.0
 ## 내 기술: 짧게 휘두른 뒤 나간다. 적 기술: 예고(이름·검 빛) 뒤에 나간다.
 const PLAYER_CAST: int = 8
 const TELEGRAPH: int = 36
+## 시전 시간도 대가다: 센 기술일수록 길게 서서 모은다(그동안 못 움직이고, 맞으면 끊기고 재사용 대기만 돈다).
+## 세기 점수 CAST_FREE_SCORE까지는 PLAYER_CAST, 그 위로 1점마다 CAST_PER_SCORE초. 바로 이기는 기술은 WIN_CAST_SEC초.
+const CAST_FREE_SCORE: float = 3.0
+const CAST_PER_SCORE: float = 0.08
+const WIN_CAST_SEC: float = 5.0
 const SKILL_RANGE: float = 150.0
 const SKILL_HEIGHT: float = 70.0
 const MAX_STUN_SEC: float = 6.0
@@ -172,6 +177,30 @@ func crack_of(i: int) -> int:
 ## 내 기술 i번의 시련 강화 단(시련이 아니면 0).
 func level_of(i: int) -> int:
 	return gauntlet.level_of(i) if gauntlet != null else 0
+
+
+## 기술의 세기 점수(재사용 대기·시전 시간의 바탕): 대본 기술은 세기 시험, 예전 기술은 효과 낱말 무게.
+static func skill_score(sk: SwordData.Skill) -> float:
+	if sk.legacy():
+		return Balance.effect_score(sk.effects, TABLE)
+	return float(sk.probe.get("score", 0.0))
+
+
+## 바로 이기는 기술인가(효과 낱말 win_now, 또는 세기 시험에서 바로 이김).
+static func wins_now(sk: SwordData.Skill) -> bool:
+	if sk.legacy():
+		for e: Dictionary in sk.effects:
+			if String(e["w"]) == "win_now":
+				return true
+		return false
+	return bool(sk.probe.get("win", false))
+
+
+## 시전 시간(초): 바로 이기는 기술은 WIN_CAST_SEC, 아니면 세기만큼 길어진다.
+static func cast_sec(sk: SwordData.Skill) -> float:
+	if wins_now(sk):
+		return WIN_CAST_SEC
+	return float(PLAYER_CAST) / TICK_HZ + maxf(0.0, skill_score(sk) - CAST_FREE_SCORE) * CAST_PER_SCORE
 
 
 ## 기술 재사용 대기(초): 센 기술일수록 길다. 시련 2단 강화면 -30%.
@@ -392,7 +421,9 @@ func _control(f: Fighter, inp: Dictionary) -> void:
 	if sk >= 0:
 		if _can_skill(f, sk):
 			f.skill = sk
-			f.windup_ticks = PLAYER_CAST if f == me else TELEGRAPH
+			# 적은 적어도 TELEGRAPH만큼 예고한다(센 기술은 시전 시간만큼 더 길게)
+			var ct: int = secs(cast_sec(f.sword.skills[sk]))
+			f.windup_ticks = ct if f == me else maxi(TELEGRAPH, ct)
 			f.set_state("windup")
 			if f.on_ground():
 				f.vx = 0.0
@@ -564,6 +595,9 @@ func _hurt_dir(dir: int, b: Fighter, dmg: int, by: String, knock: float = 2.6, i
 	b.iframe_t = iframes
 	if b.state == "windup":
 		_ev(b, "interrupt", {"skill": b.skill})
+		# 끊긴 기술도 재사용 대기는 돈다(바로 다시 모으지 못한다)
+		if b.skill >= 0 and b.skill < b.cd.size():
+			b.cd[b.skill] = secs(cooldown_sec(b, b.skill))
 	b.skill = -1
 	b.set_state("hurt")
 	b.vx = dir * knock

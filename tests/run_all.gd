@@ -26,6 +26,7 @@ func _init() -> void:
 		test_roll_iframes,
 		test_teleport_behind,
 		test_cooldown,
+		test_cast_time,
 		test_cost_sword_crack,
 		test_out_of_fight_carries_over,
 		test_enemy_swords,
@@ -299,9 +300,16 @@ func run(b: Battle, ticks: int, inp: Dictionary = {}) -> Array[Dictionary]:
 
 
 ## 기술 하나를 쓰고 나갈 때까지 돌린다. 나간 기술 일(event)을 돌려준다.
+## 시전 시간(세기만큼)이 지나 기술이 나갈 때까지 돌린다.
 func cast(b: Battle, i: int) -> Dictionary:
 	var evs: Array[Dictionary] = b.step({"skill": i})
-	evs.append_array(run(b, Battle.PLAYER_CAST))
+	for t: int in Battle.secs(Battle.WIN_CAST_SEC) + 2:
+		for e: Dictionary in evs:
+			if e["kind"] == "skill" and e["who"] == "me":
+				return e
+		if b.me.state != "windup" and t > 0:
+			break
+		evs = b.step({})
 	for e: Dictionary in evs:
 		if e["kind"] == "skill" and e["who"] == "me":
 			return e
@@ -388,7 +396,7 @@ func test_teleport_behind() -> void:
 	b.foe.face = -1
 	var hp0: int = b.foe.hp
 	var evs0: Array[Dictionary] = b.step({"skill": 0})
-	evs0.append_array(run(b, Battle.PLAYER_CAST))
+	evs0.append_array(run(b, Battle.secs(Battle.cast_sec(b.me.sword.skills[0]))))
 	var e: Dictionary = {}
 	for x: Dictionary in evs0:
 		if x["kind"] == "skill" and x["who"] == "me":
@@ -402,6 +410,49 @@ func test_teleport_behind() -> void:
 	b.foe.face = -1
 	cast(b, 0)
 	check(b.me.x < b.foe.x and b.me.x >= b.left_wall, "등 뒤가 벽이면 앞으로")
+
+
+func test_cast_time() -> void:
+	# 시전 시간도 대가: 약한 기술은 짧게, 센 기술은 길게, 바로 이기는 기술은 5초
+	var weak: SwordData = make_sword([{"w": "enemy_hp", "n": 2}], [{"w": "self_hp", "n": 1}])
+	var strong: SwordData = make_sword([{"w": "enemy_hp", "n": 10}], [{"w": "self_hp", "n": 1}])
+	var win: SwordData = make_sword([{"w": "win_now", "n": 1}], [{"w": "next_fight_stun", "n": 9}])
+	check(Battle.secs(Battle.cast_sec(weak.skills[0])) == Battle.PLAYER_CAST, "약한 기술은 예전처럼 짧다")
+	check(Battle.cast_sec(strong.skills[0]) > 0.5 and Battle.cast_sec(strong.skills[0]) < Battle.WIN_CAST_SEC, "센 기술은 길다 (%.2f초)" % Battle.cast_sec(strong.skills[0]))
+	check(Battle.cast_sec(win.skills[0]) == Battle.WIN_CAST_SEC, "바로 이기는 기술은 5초 집중")
+	var sk: SwordData.Skill = SwordData.Skill.new()
+	sk.steps = [{"do": "damage", "who": "foe", "n": "all"}]
+	sk.probe = {"score": 24.0, "win": true}
+	check(Battle.cast_sec(sk) == Battle.WIN_CAST_SEC, "대본 기술도 시험에서 이기면 5초")
+	# 가만히 있는 적이면 5초 뒤 이긴다
+	var b: Battle = duel(win, SaveState.new())
+	b.step({"skill": 0})
+	run(b, Battle.secs(Battle.WIN_CAST_SEC) - 2)
+	check(not b.over and b.me.state == "windup", "5초 다 모으기 전엔 안 끝남")
+	run(b, 5)
+	check(b.over and b.won, "다 모으면 이김")
+	# 모으는 동안 맞으면 끊기고, 재사용 대기만 돈다(대가 없음)
+	b = duel(win, SaveState.new())
+	var st: SaveState = b.save
+	b.step({"skill": 0})
+	run(b, 60)
+	b._hurt_dir(-1, b.me, 1, "slash")
+	check(b.me.state != "windup" and b.me.cd[0] > 0 and st.pending_stun == 0, "맞으면 끊김 + 재사용 대기, 대가는 안 붙음")
+	run(b, Battle.secs(Battle.WIN_CAST_SEC))
+	check(not b.over, "끊기면 못 이김")
+	# 적은 내가 길게 모으면 달려들어 끊는다
+	b = Battle.new(win, SaveState.new(), 4, DATE, make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]))
+	b.foe.x = b.me.x + 160.0
+	var evs: Array[Dictionary] = b.step({"skill": 0})
+	evs.append_array(run(b, Battle.secs(Battle.WIN_CAST_SEC) + 5))
+	check(not b.won and evs.any(func(e: Dictionary) -> bool: return e["kind"] == "interrupt" and e["who"] == "me"), "적이 달려들어 무조건 승리를 끊음")
+	# 적의 센 기술은 예고가 더 길다
+	var fb: Battle = duel(make_sword([{"w": "enemy_hp", "n": 1}], [{"w": "self_hp", "n": 1}]), SaveState.new())
+	fb.foe.sword = win
+	fb.foe.cd = [0, 0, 0]
+	fb.foe_awake = true
+	fb._control(fb.foe, {"skill": 0})
+	check(fb.foe.windup_ticks == Battle.secs(Battle.WIN_CAST_SEC), "적의 무조건 승리도 5초 예고 (%d)" % fb.foe.windup_ticks)
 
 
 func test_cooldown() -> void:

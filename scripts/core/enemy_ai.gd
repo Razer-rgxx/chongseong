@@ -15,6 +15,8 @@ const MAX_LEVEL: int = 10
 ## 베기가 맞았을 때 다음 타로 잇는 확률(층마다 조금씩 더).
 const COMBO_CHANCE: float = 0.35
 const LEVEL_COMBO: float = 0.05
+## 상대 시전이 이만큼(틱) 넘게 남았으면 끊으러 달려든다.
+const CUT_IN: int = 20
 
 ## 층(1부터). Battle이 정한다.
 var level: int = 1
@@ -35,6 +37,11 @@ func think(b: Battle, rng: RandomNumberGenerator) -> Dictionary:
 	var d: float = p.x - f.x
 	var dist: float = absf(d)
 	var dir: int = 1 if d >= 0.0 else -1
+	# 내가 긴 시전으로 모으는 중이면 달려들어 끊는다
+	if p.state == "windup" and p.windup_ticks - p.state_t > CUT_IN and not f.busy() and not f.locked():
+		if dist <= f.reach() + 4.0 and f.can_attack():
+			return {"face": dir, "slash": true}
+		return {"face": dir, "move": float(dir)}
 	slash_wait = maxi(0, slash_wait - 1)
 	think_t -= 1
 	if think_t <= 0:
