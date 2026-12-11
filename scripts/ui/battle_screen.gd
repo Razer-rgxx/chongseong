@@ -257,7 +257,7 @@ func _build() -> void:
 	_world.add_child(_foe_view)
 	_me_view = FighterView.new()
 	_me_view.setup(battle.me, _tex(PLAYER_TEX), _sword.engrave)
-	_me_view.set_cape(Wardrobe.cape(Game.state.cape))
+	_me_view.set_cape(Wardrobe.cape_look(Game.state))
 	# 판정 거리를 그려진 칼끝에 맞춘다
 	battle.me.blade = _me_view.sword_view.tip_local().length()
 	battle.foe.blade = _foe_view.sword_view.tip_local().length()
@@ -661,6 +661,7 @@ func _finish() -> void:
 	var floor_before: int = Game.state.floor_no
 	var r: Dictionary = Tower.finish(Game.state, battle.won, battle.coins)
 	var got: Array[Dictionary] = Codex.record(Game.state, battle, floor_before)
+	var lv: Dictionary = Level.gain(Game.state, Level.for_tower(battle.won, floor_before))
 	Game.save()
 	_end_box.visible = true
 	var lines: PackedStringArray = []
@@ -680,14 +681,17 @@ func _finish() -> void:
 	for ach: Dictionary in got:
 		var rw: Dictionary = ach["reward"]
 		lines.append("업적 「%s」! %s" % [String(ach["name"]), ("동전 +%d" % int(rw["coins"])) if rw.has("coins") else ("새김 변경권 +%d" % int(rw.get("tickets", 0)))])
+	lines.append_array(Level.lines(lv))
 	lines.append("가진 동전 %d" % Game.state.coins)
 	_end_detail.text = "\n".join(lines)
+	LevelCard.pop(self, lv)
 
 
 ## 끝없는 무리가 끝남: 버틴 무리 수가 기록, 버틴 무리·보스만큼 동전.
 func _finish_endless() -> void:
 	var r: Dictionary = Endless.finish(Game.state, battle.waves_cleared, battle.bosses_beaten, battle.coins)
 	var got: Array[Dictionary] = Codex.record(Game.state, battle, 0)
+	var lv: Dictionary = Level.gain(Game.state, Level.for_endless(battle.waves_cleared, battle.bosses_beaten))
 	Game.save()
 	_end_box.visible = true
 	_end_label.text = "무리 %d 버팀!" % battle.waves_cleared
@@ -699,20 +703,25 @@ func _finish_endless() -> void:
 	for ach: Dictionary in got:
 		var rw: Dictionary = ach["reward"]
 		lines.append("업적 「%s」! %s" % [String(ach["name"]), ("동전 +%d" % int(rw["coins"])) if rw.has("coins") else ("새김 변경권 +%d" % int(rw.get("tickets", 0)))])
+	lines.append_array(Level.lines(lv))
 	lines.append("가진 동전 %d" % Game.state.coins)
 	_end_detail.text = "\n".join(lines)
 	_again.text = "다시 도전"
+	LevelCard.pop(self, lv)
 
 
 ## 시련의 결투 하나가 끝남: 이기면 카드 고르기, 지면 목숨 -1, 시련이 끝나면 기록·보상.
 func _finish_trial() -> void:
 	_trial.finish_duel(battle.won, Game.table)
 	var got: Array[Dictionary] = Codex.record(Game.state, battle, 0)
+	var lv: Dictionary = Level.gain(Game.state, Level.for_trial(battle.won, _trial.over and _trial.cleared))
 	_show_lives(_trial.lives)
 	var lines: PackedStringArray = []
 	for ach: Dictionary in got:
 		var rw: Dictionary = ach["reward"]
 		lines.append("업적 「%s」! %s" % [String(ach["name"]), ("동전 +%d" % int(rw["coins"])) if rw.has("coins") else ("새김 변경권 +%d" % int(rw.get("tickets", 0)))])
+	lines.append_array(Level.lines(lv))
+	LevelCard.pop(self, lv)
 	if _trial.over:
 		var r: Dictionary = _trial.finish(Game.state)
 		Game.save()

@@ -329,7 +329,7 @@ func _start_duel() -> void:
 	_world.add_child(_foe_view)
 	_me_view = FighterView.new()
 	_me_view.setup(_me_pup, _tex(PLAYER_TEX), run.sword.engrave)
-	_me_view.set_cape(Wardrobe.cape(Game.state.cape))
+	_me_view.set_cape(Wardrobe.cape_look(Game.state))
 	_me_view.position = Vector2(ME_X, GROUND_Y)
 	_world.add_child(_me_view)
 	_pup_left = {}
@@ -761,6 +761,8 @@ func _banner(text: String, sec: float, col: Color) -> void:
 
 func _duel_over() -> void:
 	run.finish_duel(duel)
+	var lv: Dictionary = Level.gain(Game.state, Level.for_turn(duel.won))
+	Game.save()
 	_refresh()
 	_pose(_me_pup if not duel.won else _foe_pup, "dead", 0.0)
 	_sfx.play("kill" if duel.won else "hurt", -2.0)
@@ -784,6 +786,8 @@ func _duel_over() -> void:
 		col.add_child(_center(UiTheme.label("다음 상대는 더 세다.", 20, UiTheme.DIM, false)))
 		if run.start_stun > 0:
 			col.add_child(_center(UiTheme.label("판 밖 대가: 다음 판 처음 %d턴 쉼" % run.start_stun, 20, Color("ff9a6a"), false)))
+		for ln: String in Level.lines(lv):
+			col.add_child(_center(UiTheme.label(ln, 20, Color("8fd3ff"), false)))
 		var next: Button = UiTheme.button("다음 결투 (%d판)" % run.stage(), 26)
 		next.pressed.connect(_next_duel)
 		col.add_child(next)
@@ -796,9 +800,12 @@ func _duel_over() -> void:
 		col.add_child(_center(UiTheme.label("졌다", 44, UiTheme.BAD, false)))
 		col.add_child(_center(UiTheme.label("%d연승 · 동전 +%d" % [int(res["wins"]), int(res["coins"])], 24, UiTheme.TEXT, false)))
 		col.add_child(_center(UiTheme.label("새 기록!" if bool(res["new_best"]) else "최고 %d연승" % Game.state.turn_best, 20, UiTheme.ACCENT if bool(res["new_best"]) else UiTheme.DIM, false)))
+		for ln: String in Level.lines(lv):
+			col.add_child(_center(UiTheme.label(ln, 20, Color("8fd3ff"), false)))
 		var back: Button = UiTheme.button("탑으로", 26)
 		back.pressed.connect(func() -> void: get_tree().change_scene_to_file(TOWER_SCENE))
 		col.add_child(back)
+	LevelCard.pop(self, lv)
 
 
 func _center(l: Label) -> Label:

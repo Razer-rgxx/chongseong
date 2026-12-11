@@ -6,6 +6,8 @@ extends RefCounted
 ##   망토 색: 주인공 망토를 다시 칠한다(산 것 중 하나를 입는다).
 ##   검 빛 색: 들고 있는 검의 빛 색(베기 궤적·잔상·홈 빛)을 바꾼다. 한 번 사면 어느 검에나.
 ##   검 오라: 들고 있는 검의 오라를 바꾼다. 한 번 사면 어느 검에나.
+##   레벨 전용(lv): 검객 레벨이 오르면 열린다(동전으로 못 산다). 한몸 망토(mastery): 검 숙련 10단에 열리고 든 검의 빛 색을 따른다.
+##   무료 두루마리: 레벨·숙련 보상(save.free_scrolls). 동전 대신 쓴다.
 ## 랜덤은 저장의 시드 밑값과 뽑은 횟수로 만든 rng 하나(같은 저장이면 같은 결과).
 
 const SCROLL_PRICE: int = 40
@@ -25,6 +27,12 @@ const CAPES: Array[Dictionary] = [
 	{"id": "gold", "name": "황금", "price": 90, "hue": 44.0, "sat": 1.1, "val": 1.35},
 	{"id": "black", "name": "검정", "price": 90, "hue": 250.0, "sat": 0.25, "val": 0.55},
 	{"id": "white", "name": "흰색", "price": 120, "hue": 220.0, "sat": 0.12, "val": 1.9},
+	{"id": "ember", "name": "불씨", "price": 0, "lv": 5, "hue": 12.0, "sat": 1.25, "val": 1.45},
+	{"id": "teal", "name": "청록", "price": 0, "lv": 15, "hue": 172.0, "sat": 0.95, "val": 1.05},
+	{"id": "silver", "name": "은빛", "price": 0, "lv": 25, "hue": 210.0, "sat": 0.06, "val": 1.45},
+	{"id": "abyss", "name": "심연", "price": 0, "lv": 35, "hue": 262.0, "sat": 1.1, "val": 0.38},
+	{"id": "blossom", "name": "벚꽃", "price": 0, "lv": 45, "hue": 338.0, "sat": 0.55, "val": 1.6},
+	{"id": "bond", "name": "한몸", "price": 0, "mastery": 10, "hue": 200.0, "sat": 1.0, "val": 1.1},
 ]
 ## 검 빛 색(SwordDesign.glow_hue)
 const GLOWS: Array[Dictionary] = [
@@ -36,6 +44,11 @@ const GLOWS: Array[Dictionary] = [
 	{"id": "indigo", "name": "쪽빛", "price": 50, "hue": 232},
 	{"id": "amethyst", "name": "자수정", "price": 50, "hue": 275},
 	{"id": "rose", "name": "분홍", "price": 50, "hue": 325},
+	{"id": "lime", "name": "연두", "price": 0, "lv": 10, "hue": 95},
+	{"id": "celadon", "name": "청옥", "price": 0, "lv": 20, "hue": 170},
+	{"id": "vermil", "name": "주홍", "price": 0, "lv": 30, "hue": 12},
+	{"id": "orchid", "name": "연보라", "price": 0, "lv": 40, "hue": 300},
+	{"id": "dawn", "name": "새벽", "price": 0, "lv": 50, "hue": 212},
 ]
 ## 검 오라(SwordDesign.AURAS 번호). 0(없음)은 공짜.
 const AURA_PRICE: int = 80
@@ -55,10 +68,56 @@ static func glow(id: String) -> Dictionary:
 	return {}
 
 
-## 산 것: "cape:navy", "glow:jade", "aura:3"
+## 입을 망토 모양: 한몸 망토는 든 검의 빛 색을 따른다.
+static func cape_look(save: SaveState) -> Dictionary:
+	var c: Dictionary = cape(save.cape)
+	if c["id"] == "bond":
+		c = c.duplicate()
+		c["hue"] = float(int(save.sword.design.get("glow_hue", 200)) if save.sword != null else 200)
+	return c
+
+
+## 열쇠의 항목(망토·검 빛, 없으면 {}).
+static func item(key: String) -> Dictionary:
+	var p: PackedStringArray = key.split(":")
+	if p.size() != 2:
+		return {}
+	if p[0] == "cape":
+		var c: Dictionary = cape(p[1])
+		return c if c["id"] == p[1] else {}
+	if p[0] == "glow":
+		return glow(p[1])
+	return {}
+
+
+## 레벨 lv에 열리는 것("" = 없음).
+static func level_item(lv: int) -> String:
+	for c: Dictionary in CAPES:
+		if int(c.get("lv", 0)) == lv:
+			return "cape:" + String(c["id"])
+	for g: Dictionary in GLOWS:
+		if int(g.get("lv", 0)) == lv:
+			return "glow:" + String(g["id"])
+	return ""
+
+
+## 잠긴 까닭 짧게("Lv 5", "숙련 10단"; 동전으로 사는 것이면 "").
+static func lock_tag(key: String) -> String:
+	var it: Dictionary = item(key)
+	if it.has("lv"):
+		return "Lv %d" % int(it["lv"])
+	if it.has("mastery"):
+		return "숙련 %d단" % int(it["mastery"])
+	return ""
+
+
+## 산 것: "cape:navy", "glow:jade", "aura:3". 레벨 전용은 레벨이 되면 있다.
 static func owned(save: SaveState, key: String) -> bool:
 	if key == "cape:violet" or key == "aura:0":
 		return true
+	var it: Dictionary = item(key)
+	if it.has("lv"):
+		return save.lv >= int(it["lv"])
 	return save.owned.has(key)
 
 
@@ -88,6 +147,11 @@ static func why_not(save: SaveState, key: String) -> String:
 		return "없는 것"
 	if owned(save, key):
 		return "이미 있음"
+	var it: Dictionary = item(key)
+	if it.has("lv"):
+		return "검객 레벨 %d에 열림" % int(it["lv"])
+	if it.has("mastery"):
+		return "검 숙련 %d단에 열림" % int(it["mastery"])
 	if save.coins < pr:
 		return "동전 모자람"
 	return ""
@@ -148,10 +212,23 @@ static func can_draw(save: SaveState, n: int) -> bool:
 
 ## 두루마리 n장을 편다: [{fx, name, rare, new}]. 겹친 것은 동전 DUP_REFUND를 돌려준다.
 static func draw(save: SaveState, n: int) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
 	if not can_draw(save, n):
-		return out
+		return []
 	save.coins -= scroll_price(n)
+	return _roll(save, n)
+
+
+## 무료 두루마리(레벨·숙련 보상)를 n장까지 편다(가진 만큼만).
+static func draw_free(save: SaveState, n: int) -> Array[Dictionary]:
+	var k: int = mini(n, save.free_scrolls)
+	if k <= 0:
+		return []
+	save.free_scrolls -= k
+	return _roll(save, k)
+
+
+static func _roll(save: SaveState, n: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	var sheets: Array[int] = []
 	var procs: Array[int] = []
 	for i: int in FxCatalog.count():

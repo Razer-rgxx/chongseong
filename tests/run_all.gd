@@ -76,6 +76,7 @@ func _init() -> void:
 		test_turn_duel,
 		test_turn_run,
 		test_wardrobe,
+		test_level,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -2639,3 +2640,81 @@ func test_wardrobe() -> void:
 	check(back3.cape == "violet" and back3.owned.is_empty(), "안 산 망토·모르는 것은 버림")
 	check(back3.fx_owned.size() == 0, "모르는 이펙트 이름은 버림")
 	check(Wardrobe.CAPES.size() >= 6 and Wardrobe.GLOWS.size() >= 6, "꾸미기 가짓수")
+
+
+func test_level() -> void:
+	# 경험치 곡선·칭호
+	check(Level.need(1) == 50 and Level.need(10) > Level.need(9), "레벨 곡선")
+	check(Level.title(1) == "풋내기" and Level.title(19) == "떠돌이 검객" and Level.title(50) == "검신", "칭호")
+	check(Level.for_tower(true, 5) > Level.for_tower(true, 1) and Level.for_tower(false, 9) == Level.TOWER_LOSS, "탑 경험치")
+	check(Level.for_endless(3, 1) > Level.for_endless(3, 0) and Level.for_trial(true, true) > Level.for_trial(true, false), "무리·시련 경험치")
+	# 기본 검: 레벨만 오르고 숙련은 없음
+	var st: SaveState = SaveState.new()
+	var r: Dictionary = Level.gain(st, 49)
+	check(st.lv == 1 and st.xp == 49 and (r["ups"] as Array).is_empty() and String(r["sword"]) == "", "기본 검은 숙련 없음")
+	r = Level.gain(st, 1)
+	check(st.lv == 2 and st.xp == 0 and (r["ups"] as Array).size() == 1, "딱 맞으면 레벨 업")
+	check(st.coins == Level.level_reward(2)["coins"] and st.free_scrolls == 1, "레벨 보상: 동전·무료 두루마리")
+	# 한 번에 여러 레벨: 5레벨 = 두루마리 3장·불씨 망토
+	var coins0: int = st.coins
+	r = Level.gain(st, Level.need(2) + Level.need(3) + Level.need(4))
+	check(st.lv == 5 and (r["ups"] as Array).size() == 3, "한 번에 여러 레벨")
+	check(st.coins == coins0 + 16 + 18 + 20 and st.free_scrolls == 1 + 1 + 1 + 3, "모인 보상")
+	check(Level.level_reward(5)["item"] == "cape:ember" and Wardrobe.owned(st, "cape:ember") and Wardrobe.wear(st, "cape:ember"), "5레벨 망토 열림·입기")
+	check(not Wardrobe.owned(st, "glow:lime") and Wardrobe.why_not(st, "glow:lime") == "검객 레벨 10에 열림" and not Wardrobe.buy(st, "glow:lime"), "레벨 전용은 동전으로 못 산다")
+	check(Level.level_reward(10)["title"] == "떠돌이 검객" and Level.level_reward(11)["title"] == "", "10레벨마다 칭호")
+	var shown: Dictionary = {}
+	for lv: int in range(2, Level.MAX_LV + 1):
+		var it: String = Level.level_reward(lv)["item"]
+		check((it != "") == (lv % 5 == 0) and (it == "" or Wardrobe.price(it) == 0), "5레벨마다 전용 꾸미기 (%d)" % lv)
+		check(it == "" or not shown.has(it), "전용 꾸미기는 겹치지 않음")
+		shown[it] = true
+	# 끝 레벨에서 멈춤
+	var top: SaveState = SaveState.new()
+	Level.gain(top, 1000000)
+	check(top.lv == Level.MAX_LV and top.xp == 0 and Level.gain(top, 500)["ups"].is_empty(), "끝 레벨")
+	# 무료 두루마리: 동전 안 씀
+	st.coins = 0
+	var d0: int = st.scroll_draws
+	var got: Array[Dictionary] = Wardrobe.draw_free(st, 10)
+	check(got.size() == 6 and st.free_scrolls == 0 and st.scroll_draws == d0 + 6, "무료 두루마리는 가진 만큼")
+	check(Wardrobe.draw_free(st, 1).is_empty(), "무료 두루마리 없음")
+	# 숙련: 든 검에만, 단마다 보상, 5단 별칭, 10단 한몸 망토
+	var ms: SaveState = SaveState.new()
+	var sw: SwordData = make_sword([{"w": "enemy_hp", "n": 4}], [])
+	sw.name = "물결"
+	ms.set_sword(sw)
+	check(Level.mastery_of(0) == 0 and Level.mastery_of(Level.mastery_total(1)) == 1 and Level.mastery_of(Level.mastery_total(1) - 1) == 0, "숙련 단")
+	r = Level.gain(ms, Level.mastery_total(5))
+	check(Level.mastery_of(sw.mastery_xp) == 5 and (r["m_ups"] as Array).size() == 5 and int(r["m"]) == 5, "숙련 5단")
+	check(Level.epithet(sw) == "손에 익은" and Level.sword_title(sw) == "손에 익은 물결", "5단 별칭")
+	check(not Wardrobe.owned(ms, "cape:bond") and Wardrobe.why_not(ms, "cape:bond") == "검 숙련 10단에 열림", "한몸 망토 잠김")
+	var other: SwordData = make_sword([{"w": "enemy_hp", "n": 4}], [])
+	other.from_ai = true
+	sw.from_ai = true
+	ms.set_sword(other)
+	Level.gain(ms, 30)
+	check(other.mastery_xp == 30 and sw.mastery_xp == Level.mastery_total(5), "숙련은 검마다 따로")
+	ms.equip(0)
+	Level.gain(ms, 100000)
+	check(Level.mastery_of(sw.mastery_xp) == Level.MAX_MASTERY and sw.mastery_xp == Level.mastery_total(Level.MAX_MASTERY) and Level.epithet(sw) == "한몸이 된", "10단에서 멈춤·별칭")
+	check(Wardrobe.owned(ms, "cape:bond") and Wardrobe.wear(ms, "cape:bond"), "한몸 망토 열림")
+	sw.design["glow_hue"] = 140
+	check(float(Wardrobe.cape_look(ms)["hue"]) == 140.0, "한몸 망토는 검 빛 색을 따른다")
+	# 저장·검증
+	var back: SaveState = SaveState.from_dict(ms.to_dict())
+	check(back.lv == ms.lv and back.xp == ms.xp and back.free_scrolls == ms.free_scrolls and back.sword.mastery_xp == sw.mastery_xp, "레벨·숙련 저장")
+	check(back.vault.size() == 1 and (back.vault[0]["sword"] as SwordData).mastery_xp == 30 and back.cape == "bond", "보관함 검 숙련·한몸 망토 저장")
+	var bad: Dictionary = ms.to_dict()
+	bad["lv"] = 999
+	bad["xp"] = -5
+	bad["free_scrolls"] = -3
+	bad["cape"] = "blossom"
+	(bad["sword"] as Dictionary)["mastery_xp"] = "많이"
+	var b2: SaveState = SaveState.from_dict(bad)
+	check(b2.lv == Level.MAX_LV and b2.xp == 0 and b2.free_scrolls == 0 and b2.sword.mastery_xp == 0 and b2.cape == "blossom", "이상한 값 고침")
+	bad["lv"] = 3
+	check(SaveState.from_dict(bad).cape == "violet", "레벨 모자란 망토는 벗김")
+	check(SwordData.new().to_dict().has("mastery_xp") == false, "숙련 0이면 저장 안 함")
+	var lines: PackedStringArray = Level.lines({"xp": 20, "lv": 3, "ups": [{}], "m_ups": [{}], "sword": "물결", "m": 2})
+	check(lines.size() == 1 and lines[0].contains("레벨 3") and lines[0].contains("숙련 2단"), "결과 줄")

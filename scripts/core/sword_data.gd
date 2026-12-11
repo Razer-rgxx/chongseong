@@ -107,6 +107,8 @@ var skills: Array[Skill] = []
 var from_ai: bool = false
 ## 단련(Growth): 이름 → 단. 동전으로 올린다. 비었으면 저장에 안 넣는다.
 var growth: Dictionary = {}
+## 검 숙련도(Level): 이 검을 들고 싸워 모은 경험치. 0이면 저장에 안 넣는다.
+var mastery_xp: int = 0
 
 
 func to_dict() -> Dictionary:
@@ -117,6 +119,8 @@ func to_dict() -> Dictionary:
 		"fx_kind": fx_kind, "fx_hue": fx_hue, "skills": sk, "from_ai": from_ai}
 	if not growth.is_empty():
 		d["growth"] = growth.duplicate()
+	if mastery_xp > 0:
+		d["mastery_xp"] = mastery_xp
 	return d
 
 
@@ -149,4 +153,5 @@ static func from_dict(d: Dictionary) -> SwordData:
 		s.skills.append(Skill.from_dict(x))
 	s.from_ai = bool(d.get("from_ai", false))
 	s.growth = Growth.clean(d.get("growth"))
+	s.mastery_xp = clampi(int(d.get("mastery_xp", 0)), 0, Level.mastery_total(Level.MAX_MASTERY)) if typeof(d.get("mastery_xp")) in [TYPE_INT, TYPE_FLOAT] else 0
 	return s

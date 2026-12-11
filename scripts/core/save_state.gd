@@ -47,6 +47,10 @@ var owned: Dictionary = {}
 var cape: String = "violet"
 var fx_owned: Array[String] = []
 var scroll_draws: int = 0
+## 검객 레벨(Level): 레벨(1부터), 이 레벨에서 모은 경험치, 받은 무료 두루마리.
+var lv: int = 1
+var xp: int = 0
+var free_scrolls: int = 0
 
 
 func add_next_fight_stun(n: int) -> void:
@@ -124,6 +128,9 @@ func to_dict() -> Dictionary:
 		"cape": cape,
 		"fx_owned": Array(fx_owned),
 		"scroll_draws": scroll_draws,
+		"lv": lv,
+		"xp": xp,
+		"free_scrolls": free_scrolls,
 	}
 
 
@@ -189,6 +196,9 @@ static func from_dict(d: Dictionary) -> SaveState:
 		for k: Variant in d["achieved"]:
 			if typeof(k) == TYPE_STRING and not Codex.achievement(k).is_empty():
 				s.achieved[k] = int(d["achieved"][k]) if typeof(d["achieved"][k]) in [TYPE_INT, TYPE_FLOAT] else s.achieved.size() + 1
+	s.lv = clampi(int(d.get("lv", 1)), 1, Level.MAX_LV)
+	s.xp = clampi(int(d.get("xp", 0)), 0, Level.need(s.lv) - 1)
+	s.free_scrolls = maxi(0, int(d.get("free_scrolls", 0)))
 	# 꾸미기: 값을 알 수 있는 것만
 	if typeof(d.get("owned")) == TYPE_ARRAY:
 		for k: Variant in d["owned"]:

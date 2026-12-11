@@ -160,7 +160,7 @@ func _build_view() -> void:
 	_pup = Fighter.new("나", sw, 0.0, 1, 30)
 	_view = FighterView.new()
 	_view.setup(_pup, load(PLAYER_TEX), sw.engrave)
-	_view.set_cape(Wardrobe.cape(Game.state.cape))
+	_view.set_cape(Wardrobe.cape_look(Game.state))
 	_view.scale = Vector2(2.4, 2.4)
 	_view.position = Vector2(300, PREVIEW_H - 28)
 	_stage.add_child(_view)
@@ -265,6 +265,12 @@ func _scroll_page() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
+	if st.free_scrolls > 0:
+		var fb: Button = UiTheme.button("무료 두루마리 %d장 펴기 (레벨·숙련 보상)" % mini(10, st.free_scrolls), 22)
+		fb.custom_minimum_size = Vector2(0, 80)
+		fb.add_theme_color_override("font_color", UiTheme.GOOD)
+		fb.pressed.connect(func() -> void: _open_scrolls(mini(10, Game.state.free_scrolls), true))
+		v.add_child(fb)
 	for n: int in [1, 10]:
 		var b: Button = UiTheme.button("%d장 · 동전 %d" % [n, Wardrobe.scroll_price(n)], 22)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -286,10 +292,10 @@ func _scroll_page() -> void:
 			grid.add_child(_fx_card(int(r["fx"]), String(r["name"]), tag, UiTheme.ACCENT if bool(r["rare"]) else (UiTheme.GOOD if bool(r["new"]) else UiTheme.DIM), Callable()))
 
 
-func _open_scrolls(n: int) -> void:
-	var got: Array[Dictionary] = Wardrobe.draw(Game.state, n)
+func _open_scrolls(n: int, free: bool = false) -> void:
+	var got: Array[Dictionary] = Wardrobe.draw_free(Game.state, n) if free else Wardrobe.draw(Game.state, n)
 	if got.is_empty():
-		_say("동전 모자람", false)
+		_say("무료 두루마리 없음" if free else "동전 모자람", false)
 		return
 	Game.save()
 	_last_draw = got
@@ -449,9 +455,13 @@ func _apply_fx(k: int, idx: int) -> void:
 # ---------- 칸: 망토 · 검 빛·오라 ----------
 
 func _cape_page() -> void:
-	_body.add_child(UiTheme.label("주인공 망토 색. 한 번 사면 언제든 갈아입는다.", 18, UiTheme.DIM))
+	_body.add_child(UiTheme.label("주인공 망토 색. 한 번 사면 언제든 갈아입는다. Lv 칸은 검객 레벨로만 열리고, 한몸 망토는 검 숙련 10단에 열려 든 검의 빛 색을 따른다.", 18, UiTheme.DIM))
 	var grid: GridContainer = _swatch_grid()
-	for c: Dictionary in Wardrobe.CAPES:
+	for c0: Dictionary in Wardrobe.CAPES:
+		var c: Dictionary = c0
+		if c0["id"] == "bond":
+			c = c0.duplicate()
+			c["hue"] = float(int(Game.state.sword.design.get("glow_hue", 200)) if Game.state.sword != null else 200)
 		var col: Color = Color("5a4e92") if float(c["hue"]) < 0.0 else Color.from_hsv(float(c["hue"]) / 360.0, clampf(0.6 * float(c["sat"]), 0.0, 1.0), clampf(0.5 * float(c["val"]), 0.0, 1.0))
 		grid.add_child(_swatch("cape:" + String(c["id"]), String(c["name"]), col))
 
@@ -510,7 +520,10 @@ func _swatch(key: String, nm: String, col: Color) -> Button:
 	l.clip_text = true
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
-	var tag: String = "입음" if worn else ("있음" if Wardrobe.owned(st, key) else "동전 %d" % Wardrobe.price(key))
+	var lock: String = Wardrobe.lock_tag(key)
+	var tag: String = "입음" if worn else ("있음" if Wardrobe.owned(st, key) else (lock if lock != "" else "동전 %d" % Wardrobe.price(key)))
+	if lock != "" and not Wardrobe.owned(st, key):
+		sw.color = sw.color.darkened(0.55)
 	var t: Label = UiTheme.label(tag, 15, UiTheme.ACCENT if worn else (UiTheme.GOOD if Wardrobe.owned(st, key) else UiTheme.DIM), false)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
