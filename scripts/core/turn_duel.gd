@@ -1,27 +1,30 @@
 class_name TurnDuel
 extends RefCounted
-## 턴제 결투(새 모드): 매 턴 적이 다음 행동(의도)을 보여 주고, 나는 행동 하나를 고른다. 두 행동은 동시에 처리된다.
-##   내 행동: 베기 · 막기 · 구르기(두 턴 연달아 못 함) · 숨 고르기 · 기술
-##   적 의도: 베기 · 강베기 · 막기 · 기술(센 기술은 먼저 모은다) · 숨 고르기
-## 상성: 베기를 막으면 튕겨내기(벤 쪽이 PARRY_DMG 피해, 자세 +2). 강베기·기술은 막아도 절반이 들어온다(막은 쪽 자세 +2).
-##       구르기는 다 피한다. 모으는 중에 맞으면 기술이 끊긴다(자세 +3). 자세가 POSTURE_MAX가 되면 무너져 한 턴 쉬고 피해 2배.
+## 턴제 결투(새 모드): 매 턴 나와 적이 몰래 행동 하나씩 고르고, 두 행동은 동시에 처리된다(적이 무엇을 할지 미리 보이지 않는다).
+##   내 행동·적 행동: 베기 · 강베기 · 막기 · 구르기(나만, 두 턴 연달아 못 함) · 숨 고르기 · 기술(센 기술은 먼저 모은다)
+## 상성(가위바위보): 막기 > 베기(튕겨내기: 벤 쪽 PARRY_DMG 피해, 자세 +2) · 베기 > 강베기(빠른 베기가 먼저 들어가 강베기가 끊김, 자세 +3)
+##       · 강베기 > 막기(막기를 부수고 다 들어감, 막은 쪽 자세 +2). 기술은 막으면 절반. 구르기는 다 피한다.
+##       모으는 중에 맞으면 기술이 끊긴다(자세 +3). 자세가 POSTURE_MAX가 되면 무너져 한 턴 쉬고 피해 2배.
+## 적은 내 버릇(최근 행동)을 읽어 그걸 이기는 쪽으로 조금 기울지만, 고르는 건 랜덤이다.
 ## 기술은 세기 시험 값(예전 효과 낱말은 그 숫자)을 턴 효과로 바꾼다: 피해·막기·회복·묶기(턴)·즉시 승리·피하기.
 ## 대가도 턴으로: 기절 → 쉬는 턴, 베기·기술 금지 → 그 턴 수, 발 묶임 → 구르기 금지, 반동 → 체력.
 ## 규칙만(노드 없음, 60틱과 무관). 랜덤은 시드 rng 하나(적 의도·대가 고르기).
 
 const TURN_SEC: float = 2.0
 const POSTURE_MAX: int = 6
-const PARRY_DMG: int = 1
-const PARRY_POSTURE: int = 2
+const PARRY_DMG: int = 3
+const PARRY_POSTURE: int = 3
 const GUARD_POSTURE: int = 2
 const BREAK_POSTURE: int = 3
 const REST_HEAL: int = 2
 const ME_SLASH: int = 3
-const ACTS: PackedStringArray = ["slash", "guard", "roll", "rest", "skill"]
+const ME_HEAVY: int = 4
+## 적이 내 버릇을 읽는 최근 행동 수, 버릇 하나당 맞받이 무게
+const HABIT_N: int = 4
+const HABIT_W: float = 15.0
+const ACTS: PackedStringArray = ["slash", "heavy", "guard", "roll", "rest", "skill"]
 const ACT_NAMES: Dictionary = {"slash": "베기", "heavy": "강베기", "guard": "막기", "roll": "구르기", "rest": "숨 고르기",
 	"skill": "기술", "charge": "모으기", "stunned": "쉼"}
-## 높은 판에서는 의도가 둘 중 하나로만 보인다(이 판부터, 판마다 +15%, 최대 60%).
-const HIDE_FROM: int = 4
 
 
 class Duelist:
@@ -59,9 +62,10 @@ var stage: int = 1
 var turn: int = 1
 var over: bool = false
 var won: bool = false
-## 적이 이번 턴 할 행동 {act, i}과 화면에 보이는 후보들(1개 또는 2개).
+## 적이 이번 턴 할 행동 {act, i}(화면에는 안 보인다. 쉼·모으는 중은 몸으로 보인다).
 var intent: Dictionary = {}
-var shown: Array[Dictionary] = []
+## 내 최근 행동(적이 버릇을 읽는다)
+var my_recent: Array[String] = []
 ## 기술 금(사다리 안): 기술마다 피해 -n
 var crack: Array[int] = []
 ## 판 밖 대가: 다음 판 시작 때 쉬는 턴(사다리가 넘겨준다).
@@ -77,6 +81,7 @@ func _init(p_sword: SwordData, p_foe_sword: SwordData, p_seed: int, p_stage: int
 	me.max_hp = Battle.MAX_HP + Growth.hp_bonus(p_sword)
 	me.hp = me.max_hp
 	me.slash = ME_SLASH
+	me.heavy = ME_HEAVY
 	me.stun = p_start_stun
 	foe.name = p_foe_sword.name
 	foe.sword = p_foe_sword
@@ -93,7 +98,7 @@ func _init(p_sword: SwordData, p_foe_sword: SwordData, p_seed: int, p_stage: int
 
 
 static func foe_hp(p_stage: int) -> int:
-	return 20 + 4 * (maxi(1, p_stage) - 1)
+	return 20 + 3 * (maxi(1, p_stage) - 1)
 
 
 static func foe_slash(p_stage: int) -> int:
@@ -170,7 +175,7 @@ func can(act: String, i: int = -1) -> bool:
 	if over or forced() != "":
 		return false
 	match act:
-		"slash":
+		"slash", "heavy":
 			return me.no_attack == 0
 		"guard", "rest":
 			return true
@@ -190,48 +195,40 @@ func forced() -> String:
 	return ""
 
 
-## 적 의도 고르기(턴 시작에). 내 지난 행동을 읽는다: 막았으면 강베기, 굴렀으면(이번엔 못 구른다) 베기, 벴으면 막기 쪽으로.
+## 적 행동 고르기(턴 시작에, 몰래). 내 최근 버릇을 이기는 쪽으로 무게가 조금 더 간다:
+## 자주 막으면 강베기, 자주 베면 막기, 자주 강베기면 베기. 방금 굴렀으면(이번엔 못 구른다) 강베기.
 func _plan() -> void:
 	intent = {}
-	shown = []
 	if over:
 		return
 	if foe.stun > 0:
 		intent = {"act": "stunned"}
-	elif not foe.charge.is_empty():
+		return
+	if not foe.charge.is_empty():
 		intent = {"act": "skill" if int(foe.charge["left"]) <= 0 else "charge", "i": int(foe.charge["i"])}
-	else:
-		var opts: Array[Dictionary] = []
-		var w: Array[float] = []
-		var can_hit: bool = foe.no_attack == 0
-		if can_hit:
-			opts.append({"act": "slash"})
-			w.append(30.0 + (20.0 if me.last == "roll" else 0.0))
-			opts.append({"act": "heavy"})
-			w.append(12.0 + stage * 1.5 + (25.0 if me.last == "guard" else 0.0))
-			for i: int in foe.cd.size():
-				if foe.cd[i] == 0:
-					opts.append({"act": "skill", "i": i})
-					w.append(14.0)
-		opts.append({"act": "guard"})
-		w.append(14.0 + (20.0 if me.last == "slash" else 0.0))
-		if foe.hp * 10 < foe.max_hp * 4:
-			opts.append({"act": "rest"})
-			w.append(12.0)
-		intent = opts[_pick_weighted(w)]
-		if intent["act"] == "skill" and int(_eff(foe, int(intent["i"]))["charge"]) > 0:
-			intent = {"act": "charge", "i": int(intent["i"]), "start": true}
-	shown.append(intent)
-	# 높은 판: 가끔 가짜 후보 하나를 섞어 둘 중 하나로만 보인다
-	var hide: float = clampf(0.15 * (stage - HIDE_FROM + 1), 0.0, 0.6)
-	if stage >= HIDE_FROM and intent["act"] in ["slash", "heavy", "guard"] and rng.randf() < hide:
-		var decoys: Array[String] = ["slash", "heavy", "guard"]
-		decoys.erase(String(intent["act"]))
-		var d: Dictionary = {"act": decoys[rng.randi_range(0, decoys.size() - 1)]}
-		if rng.randf() < 0.5:
-			shown.append(d)
-		else:
-			shown.insert(0, d)
+		return
+	var habit: Dictionary = {}
+	for a: String in my_recent:
+		habit[a] = int(habit.get(a, 0)) + 1
+	var opts: Array[Dictionary] = []
+	var w: Array[float] = []
+	if foe.no_attack == 0:
+		opts.append({"act": "slash"})
+		w.append(26.0 + HABIT_W * int(habit.get("heavy", 0)) + HABIT_W * 0.5 * int(habit.get("rest", 0)))
+		opts.append({"act": "heavy"})
+		w.append(18.0 + stage * 1.5 + HABIT_W * int(habit.get("guard", 0)) + (10.0 if me.last == "roll" else 0.0))
+		for i: int in foe.cd.size():
+			if foe.cd[i] == 0:
+				opts.append({"act": "skill", "i": i})
+				w.append(10.0)
+	opts.append({"act": "guard"})
+	w.append(20.0 + HABIT_W * int(habit.get("slash", 0)))
+	if foe.hp * 10 < foe.max_hp * 4:
+		opts.append({"act": "rest"})
+		w.append(10.0)
+	intent = opts[_pick_weighted(w)]
+	if intent["act"] == "skill" and int(_eff(foe, int(intent["i"]))["charge"]) > 0:
+		intent = {"act": "charge", "i": int(intent["i"]), "start": true}
 
 
 func _pick_weighted(w: Array[float]) -> int:
@@ -336,9 +333,10 @@ func _actual(s: Duelist, want: Dictionary, is_me: bool) -> Dictionary:
 	return {"act": a, "i": i}
 
 
-## a가 d에게 넣는 것: {n, how, bind, win, parried, halved, missed}
+## a가 d에게 넣는 것: {n, how, bind, win, parried, halved, missed, crushed(막기 부숨), outsped(강베기가 베기에 끊김)}
 func _attack(a: Duelist, aa: Dictionary, ae: Dictionary, d: Duelist, da: Dictionary, de: Dictionary) -> Dictionary:
-	var out: Dictionary = {"n": 0, "how": "", "bind": 0, "win": false, "parried": false, "halved": false, "missed": false}
+	var out: Dictionary = {"n": 0, "how": "", "bind": 0, "win": false, "parried": false, "halved": false, "missed": false,
+		"crushed": false, "outsped": false}
 	var n: int = 0
 	match String(aa["act"]):
 		"slash":
@@ -356,6 +354,11 @@ func _attack(a: Duelist, aa: Dictionary, ae: Dictionary, d: Duelist, da: Diction
 			return out
 	if n <= 0 and int(out["bind"]) == 0 and not bool(out["win"]):
 		return out
+	# 강베기는 느리다: 상대가 같은 턴에 베면 베기가 먼저 들어가 강베기가 끊긴다
+	if out["how"] == "heavy" and da["act"] == "slash":
+		out["outsped"] = true
+		out["n"] = 0
+		return out
 	# 피하기: 구르기, 피하기 기술
 	if da["act"] == "roll" or (da["act"] == "skill" and bool(de.get("evade", false))):
 		out["missed"] = true
@@ -368,8 +371,11 @@ func _attack(a: Duelist, aa: Dictionary, ae: Dictionary, d: Duelist, da: Diction
 			out["parried"] = true
 			out["n"] = 0
 			return out
-		n = ceili(n / 2.0)
-		out["halved"] = true
+		if out["how"] == "heavy":
+			out["crushed"] = true   # 강베기는 막기를 부순다: 다 들어간다
+		else:
+			n = ceili(n / 2.0)
+			out["halved"] = true
 	if da["act"] == "skill" and int(de.get("guard", 0)) > 0:
 		n = maxi(0, n - int(de["guard"]))
 	if d.broken:
@@ -388,13 +394,19 @@ func _apply(a: Duelist, d: Duelist, hit: Dictionary, da: Dictionary, ev: Array[D
 		_posture(a, PARRY_POSTURE, ev)
 		ev.append({"who": who, "kind": "parry", "n": PARRY_DMG})
 		return
+	if bool(hit["outsped"]):
+		_posture(a, BREAK_POSTURE, ev)
+		ev.append({"who": _who(a), "kind": "outsped"})
+		return
 	if hit["how"] == "":
 		return
 	var n: int = int(hit["n"])
 	if n > 0:
 		d.hp = maxi(0, d.hp - n)
-		ev.append({"who": who, "kind": "hit", "n": n, "how": hit["how"], "halved": hit["halved"], "broken": d.broken})
-	if bool(hit["halved"]):
+		ev.append({"who": who, "kind": "hit", "n": n, "how": hit["how"], "halved": hit["halved"], "crushed": hit["crushed"], "broken": d.broken})
+	if bool(hit["crushed"]):
+		ev.append({"who": who, "kind": "crush"})
+	if bool(hit["halved"]) or bool(hit["crushed"]):
 		_posture(d, GUARD_POSTURE, ev)
 	if int(hit["bind"]) > 0 and d.alive():
 		d.stun = maxi(d.stun, int(hit["bind"]) + 1)
@@ -470,6 +482,10 @@ func _end_turn(mine: Dictionary, theirs: Dictionary, ev: Array[Dictionary]) -> v
 		if not s._posture_up:
 			s.posture = maxi(0, s.posture - 1)
 		s.last = String(a["act"])
+	if String(mine["act"]) in ["slash", "heavy", "guard", "roll", "rest", "skill"]:
+		my_recent.append(String(mine["act"]))
+		if my_recent.size() > HABIT_N:
+			my_recent.remove_at(0)
 	if not me.alive() or not foe.alive():
 		over = true
 		won = foe.hp <= 0 and me.alive()

@@ -616,7 +616,7 @@ func _refresh_battle() -> void:
 		_floor_label.text = "턴제 결투"
 		_best_label.text = "최고 %d연승" % st.turn_best
 		_go_btn.text = ("이어서 (%d연승 중)" % tr.wins) if tr != null else "결투를 신청한다"
-		_mode_help.text = "한 턴씩 주고받는 결투. 적이 다음 행동을 먼저 보여 주면 맞받아칠 행동을 고른다: 베기는 막아서 튕겨내고, 강베기·기술은 구르고(두 턴 연달아 X), 모으는 기술은 쳐서 끊는다. 튕겨지거나 막을 때 자세가 쌓여 꽉 차면 무너져 한 턴 쉬고 피해 2배. 내 기술도 턴 효과(피해·막기·묶기·회복)와 대가(쉬는 턴 등)로 바뀐다. 질 때까지 연승, 이긴 판마다 동전 %d." % TurnRun.COINS_PER_WIN
+		_mode_help.text = "한 턴씩 주고받는 결투. 나와 적이 몰래 행동을 하나씩 고르고 동시에 드러난다: 막기는 베기를 튕겨내고, 베기는 느린 강베기를 끊고, 강베기는 막기를 부순다. 구르기는 다 피하지만 두 턴 연달아 못 한다. 적은 내 버릇을 읽으니 섞어 써라. 자세가 꽉 차면 무너져 한 턴 쉬고 피해 2배. 모으는 기술은 쳐서 끊는다. 질 때까지 연승, 이긴 판마다 동전 %d." % TurnRun.COINS_PER_WIN
 	elif endless:
 		_floor_label.text = "끝없는 무리"
 		_best_label.text = "가장 많이 버틴 무리 %d · 깬 가장 높은 층 %d" % [st.best_waves, st.best_floor]

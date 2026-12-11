@@ -2331,7 +2331,6 @@ func test_request_body() -> void:
 ## 적 의도를 손으로 정하고 한 턴.
 func turn_with(d: TurnDuel, foe_act: Dictionary, my_act: String, i: int = -1) -> Array[Dictionary]:
 	d.intent = foe_act
-	d.shown = [foe_act]
 	return d.play(my_act, i)
 
 
@@ -2346,30 +2345,27 @@ func new_turn_duel(seed: int = 5, stage: int = 1) -> TurnDuel:
 	return TurnDuel.new(DefaultSword.make(T), make_sword([{"w": "enemy_hp", "n": 4}], [{"w": "no_attack", "n": 1}]), seed, stage)
 
 
-## 간단한 정책: 베기는 막고(튕겨내기), 강베기·기술은 구르고, 모으기에는 바로 나가는 기술(없으면 베기), 그 밖엔 기술·베기.
+## 간단한 정책(적 행동은 안 보인다): 적이 쉬면 강베기, 모으면 베어 끊고, 그 밖엔 적이 내 버릇을 이기려 할 것을 예상해 그걸 이긴다.
 func turn_policy(d: TurnDuel) -> Array:
 	if d.forced() != "":
 		return ["guard", -1]
-	var best_sk: int = -1
-	var best_dmg: int = 0
-	for i: int in d.me.cd.size():
-		if d.can("skill", i):
-			var e: Dictionary = TurnDuel.effect_of(d.me.sword.skills[i])
-			if int(e["charge"]) == 0 and int(e["dmg"]) > best_dmg:
-				best_dmg = int(e["dmg"])
-				best_sk = i
-	if d.shown.size() > 1:
-		return ["guard", -1]
-	match String(d.intent["act"]):
-		"slash":
-			return ["guard", -1]
-		"heavy", "skill":
-			return ["roll", -1] if d.can("roll") else ["guard", -1]
-	if best_sk >= 0:
-		return ["skill", best_sk]
-	if d.can("slash"):
-		return ["slash", -1]
-	return ["rest", -1]
+	if d.foe.stun > 0:
+		return ["heavy", -1] if d.can("heavy") else ["guard", -1]
+	if not d.foe.charge.is_empty():
+		return ["slash", -1] if d.can("slash") else ["guard", -1]
+	var h: Dictionary = {}
+	for a: String in d.my_recent:
+		h[a] = int(h.get(a, 0)) + 1
+	var guess: String = "slash"
+	var best: float = 26.0 + TurnDuel.HABIT_W * int(h.get("heavy", 0))
+	var wh: float = 18.0 + d.stage * 1.5 + TurnDuel.HABIT_W * int(h.get("guard", 0)) + (10.0 if d.me.last == "roll" else 0.0)
+	if wh > best:
+		guess = "heavy"
+		best = wh
+	if 20.0 + TurnDuel.HABIT_W * int(h.get("slash", 0)) > best:
+		guess = "guard"
+	var c: String = {"slash": "guard", "heavy": "slash", "guard": "heavy"}[guess]
+	return [c, -1] if d.can(c) else ["guard", -1]
 
 
 func test_turn_duel() -> void:
@@ -2393,16 +2389,32 @@ func test_turn_duel() -> void:
 	var ev: Array[Dictionary] = turn_with(d1, {"act": "slash"}, "guard")
 	check(has_ev(ev, "me", "parry") and d1.foe.hp == foe_hp0 - TurnDuel.PARRY_DMG and d1.me.hp == d1.me.max_hp, "베기를 막으면 튕겨내기")
 	check(d1.foe.posture == TurnDuel.PARRY_POSTURE, "튕겨내면 벤 쪽 자세 +%d" % TurnDuel.PARRY_POSTURE)
-	# 강베기는 막아도 절반, 막은 쪽 자세
+	# 강베기는 막기를 부순다: 다 들어가고 막은 쪽 자세
 	var d2: TurnDuel = new_turn_duel()
-	turn_with(d2, {"act": "heavy"}, "guard")
-	check(d2.me.hp == d2.me.max_hp - ceili(d2.foe.heavy / 2.0), "강베기를 막으면 절반")
-	check(d2.me.posture == TurnDuel.GUARD_POSTURE, "막은 쪽 자세 +%d" % TurnDuel.GUARD_POSTURE)
+	ev = turn_with(d2, {"act": "heavy"}, "guard")
+	check(has_ev(ev, "me", "crush") and d2.me.hp == d2.me.max_hp - d2.foe.heavy, "강베기는 막기를 부순다")
+	check(d2.me.posture == TurnDuel.GUARD_POSTURE, "막기가 부서지면 자세 +%d" % TurnDuel.GUARD_POSTURE)
+	var d2b: TurnDuel = new_turn_duel()
+	var f2b: int = d2b.foe.hp
+	turn_with(d2b, {"act": "guard"}, "heavy")
+	check(d2b.foe.hp == f2b - TurnDuel.ME_HEAVY, "내 강베기도 막기를 부순다")
+	# 베기가 강베기보다 빠르다: 강베기가 끊긴다
+	var d2c: TurnDuel = new_turn_duel()
+	var f2c: int = d2c.foe.hp
+	ev = turn_with(d2c, {"act": "heavy"}, "slash")
+	check(has_ev(ev, "foe", "outsped") and d2c.me.hp == d2c.me.max_hp and d2c.foe.hp == f2c - TurnDuel.ME_SLASH, "베기 > 강베기")
+	check(d2c.foe.posture == TurnDuel.BREAK_POSTURE, "끊긴 강베기 자세 +%d" % TurnDuel.BREAK_POSTURE)
+	# 기술은 막으면 절반
+	var d2d: TurnDuel = new_turn_duel()
+	d2d.foe.charge = {"i": 0, "left": 0}
+	d2d._plan()
+	turn_with(d2d, d2d.intent, "guard")
+	check(d2d.me.hp == d2d.me.max_hp - 2, "기술은 막으면 절반")
 	# 그냥 맞으면 다 들어온다, 동시에 벤다
 	var d3: TurnDuel = new_turn_duel()
 	var f3: int = d3.foe.hp
-	turn_with(d3, {"act": "heavy"}, "slash")
-	check(d3.me.hp == d3.me.max_hp - d3.foe.heavy and d3.foe.hp == f3 - TurnDuel.ME_SLASH, "서로 벤다(동시)")
+	turn_with(d3, {"act": "slash"}, "slash")
+	check(d3.me.hp == d3.me.max_hp - d3.foe.slash and d3.foe.hp == f3 - TurnDuel.ME_SLASH, "서로 벤다(동시)")
 	# 구르기: 다 피한다, 두 턴 연달아 못 한다, 발 묶이면 못 한다
 	var d4: TurnDuel = new_turn_duel()
 	ev = turn_with(d4, {"act": "heavy"}, "roll")
@@ -2489,16 +2501,24 @@ func test_turn_duel() -> void:
 	var sh: TurnDuel = TurnDuel.new(make_sword([{"w": "enemy_hp", "n": 3}], [{"w": "self_hp", "n": 4}]), DefaultSword.make(T), 3)
 	turn_with(sh, {"act": "guard"}, "skill", 0)
 	check(sh.me.hp == sh.me.max_hp - 4, "반동 대가 → 체력")
-	# 높은 판: 의도가 둘 중 하나로 보이기도 한다(진짜가 늘 그 안에)
-	var two: int = 0
-	for sd: int in 60:
-		var dd: TurnDuel = new_turn_duel(sd, 8)
-		check(dd.shown.has(dd.intent), "보이는 후보 안에 진짜 의도")
-		if dd.shown.size() == 2:
-			two += 1
-	check(two > 0, "높은 판에서는 의도가 둘로 보이기도 (%d)" % two)
-	for sd: int in 30:
-		check(new_turn_duel(sd, 1).shown.size() == 1, "낮은 판은 의도가 하나")
+	# 적 행동은 몰래 고른다: 같은 시드면 같고, 내 버릇을 이기는 쪽으로 기운다
+	var after_slash: int = 0
+	var after_guard: int = 0
+	var acts: Dictionary = {}
+	for sd: int in 200:
+		var ds: TurnDuel = new_turn_duel(sd, 1)
+		ds.my_recent.assign(["slash", "slash", "slash", "slash"])
+		ds._plan()
+		if ds.intent["act"] == "guard":
+			after_slash += 1
+		acts[String(ds.intent["act"])] = true
+		var dg: TurnDuel = new_turn_duel(sd, 1)
+		dg.my_recent.assign(["guard", "guard", "guard", "guard"])
+		dg._plan()
+		if dg.intent["act"] == "heavy":
+			after_guard += 1
+	check(after_slash > 80 and after_guard > 70, "버릇 읽기: 베기만 하면 막기 %d/200, 막기만 하면 강베기 %d/200" % [after_slash, after_guard])
+	check(acts.size() >= 3, "그래도 여러 행동이 섞인다 %s" % str(acts.keys()))
 	# 간단한 정책이면 1판은 대부분 이긴다(밸런스 지킴)
 	var wins: int = 0
 	for sd: int in 30:
@@ -2510,7 +2530,7 @@ func test_turn_duel() -> void:
 			n += 1
 		if d.won:
 			wins += 1
-	check(wins >= 24, "1판: 간단한 정책으로 대부분 이김 (%d/30)" % wins)
+	check(wins >= 20, "1판: 간단한 정책으로 대부분 이김 (%d/30)" % wins)
 
 
 func test_turn_run() -> void:
