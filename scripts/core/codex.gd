@@ -8,6 +8,10 @@ const SOLDIER_DESC: Dictionary = {
 	"spear": "긴 창으로 멀리서 한 번 크게 찌른다. 창을 뒤로 당기는 예고가 길어서, 그때 파고들거나 물러서면 된다.",
 	"twin": "빠르게 붙어서 두 번 연달아 벤다. 예고가 짧으니 먼저 베어 끊는 게 낫다.",
 	"archer": "거리를 두고 활을 쏜다. 화살은 베면 부러지고, 뛰어넘거나 굴러서 피할 수 있다.",
+	"shield": "앞에서 오는 칼과 탄을 방패로 막는다. 휘두를 때 베거나, 뒤로 돌거나, 터뜨려야 한다.",
+	"brute": "아주 단단하고 맞아도 멈추지 않는다. 느리지만 몽둥이 한 방이 크고 성문도 크게 부순다.",
+	"bomber": "빠르게 달려와 심지에 불을 붙이고 터진다. 불이 붙은 동안 쓰러뜨리면 그만이다.",
+	"shaman": "뒤에서 주문을 외워 둘레 졸개의 체력을 채운다. 먼저 쓰러뜨려야 한다.",
 }
 
 ## 업적: 조건은 check()에서. reward = {"coins": n} 또는 {"tickets": n}.
@@ -31,10 +35,10 @@ const ACHIEVEMENTS: Array[Dictionary] = [
 const COMBO_GAP: int = 60
 
 
-## 도감 줄: [{id, kind("soldier"|"boss"), name, desc, sprite}] 졸개 셋 → 보스들(층 차례).
+## 도감 줄: [{id, kind("soldier"|"boss"), name, desc, sprite}] 졸개들 → 보스들(층 차례).
 static func entries() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for k: String in ["spear", "twin", "archer"]:
+	for k: String in SOLDIER_DESC.keys():
 		out.append({"id": "soldier_" + k, "kind": "soldier", "name": String(Mob.SOLDIERS[k]["name"]),
 			"desc": String(SOLDIER_DESC[k]), "sprite": "res://assets/swordsman/soldier_%s.png" % k})
 	for i: int in EnemySwords.FILES.size():

@@ -4,7 +4,10 @@
 // 1 = 잿빛 기사(불탄 검은 갑옷, 불씨 금, 재 망토), 2 = 서리 과부(얼음 왕관, 흰 머리, 긴 푸른 옷, 너울),
 // 3 = 뼈 성가대(해골, 보라 성가복, 흰 깃, 두건).
 // 졸개 무리: 4 = 창병(청동 비늘 갑옷, 청록 깃털 투구, 짧은 청록 겉옷), 5 = 쌍검(검은 몸 싸개, 복면, 긴 붉은 목도리),
-// 6 = 궁수(초록 두건 망토, 가죽 옷, 등에 화살통). 칸 96×96, 오른쪽을 본다.
+// 6 = 궁수(초록 두건 망토, 가죽 옷, 등에 화살통).
+// 성문 무리: 7 = 방패병(쇠 솥 투구, 붉은 짧은 망토, 큰 연 방패, 손도끼), 8 = 거인(맨팔, 뿔 투구, 수염, 털 어깨, 가시 몽둥이),
+// 9 = 폭탄병(가죽 모자에 둥근 고글, 주황 조끼, 가슴에 폭탄 띠, 손에 불 붙은 폭탄), 10 = 주술사(이끼 옷자락, 나무 탈과 깃, 뼈 목걸이, 초록 빛 지팡이).
+// 졸개 손에 든 것(방패·몽둥이·폭탄·지팡이)은 몸과 같이 굽는다(검 각도를 따른다). 칸 96×96, 오른쪽을 본다.
 // 검은 그리지 않는다: Godot이 손 자리(swordsman_meta.mjs → frames.json)에 짜 맞춘 검을 각도대로 든다.
 // 몸은 관절 사이 둥근 막대(면 방향 있음)로 그리고, 빛은 엔진의 해가 계산한다. 바탕은 열쇠색.
 import { createApp, setFrame, bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear } from './engine/pixelcore.js';
@@ -37,21 +40,25 @@ const BRONZE = rampFrom([0x1e1206, 0x6a4418, 0xb88034, 0xf0c070], 8);
 const TEAL = rampFrom([0x061a1c, 0x0e5a5a, 0x22a09a, 0x7ae6d8], 7);
 const FOREST = rampFrom([0x08140a, 0x1e4220, 0x3e7a36, 0x8cc070], 8);
 // 주인공 기사: 그림자로 갈수록 푸른 보라가 되는 은백 강철, 진한 금, 짙은 보라 망토, 붉은 앞천
+const IRONR = rampFrom([0x0e1016, 0x2c323e, 0x566070, 0x949eb0, 0xd8e0ec], 8);
+const ORANGE = rampFrom([0x2a0e04, 0x8a3a0e, 0xe07a20, 0xffc070], 7);
+const MOSSR = rampFrom([0x0a1408, 0x24401c, 0x4a7a34, 0x9ac868], 7);
 const STEEL = rampFrom([0x120f26, 0x2c2a58, 0x56598e, 0x9aa2c8, 0xdfe4f2, 0xffffff], 12);
 const GOLDK = rampFrom([0x2e1606, 0x6e3e0e, 0xb27a16, 0xe8b828, 0xfff08a], 9);
 const CAPE = rampFrom([0x0c0818, 0x1e1840, 0x352c66, 0x5a4e92, 0x9488c0], 9);
 const TABARD = rampFrom([0x2a0410, 0x6e0c1a, 0xb41e26, 0xec4a3c, 0xff9070], 8);
 const INK = 0x0c0c12, KEY = 0xff00ff, EYE_R = 0xff3040, EYE_G = 0xffd040, EYE_C = 0x80f0ff, EYE_V = 0xd080ff;
 registerPalette('man', buildPalette({
-  ramps: [STEEL, GOLDK, CAPE, TABARD, SKIN, PALE, SILVER, GOLD, CRIMSON, HAIR_R, DARK, CHAR, ASH, EMBER, ICE, FROST, HAIR_W, VIOLET, BONE, LEATHER, BRONZE, TEAL, FOREST],
+  ramps: [STEEL, GOLDK, CAPE, TABARD, SKIN, PALE, SILVER, GOLD, CRIMSON, HAIR_R, DARK, CHAR, ASH, EMBER, ICE, FROST, HAIR_W, VIOLET, BONE, LEATHER, BRONZE, TEAL, FOREST, IRONR, ORANGE, MOSSR],
   colors: [INK, KEY, EYE_R, EYE_G, EYE_C, EYE_V],
 }));
 
 /**
  * 사람마다 다른 것.
  * @typedef {{ name:string, cloak:number[]|null, cape:number, coat:number[], legs:number[], arm:number[], hand:number[], boot:number[],
- *   trim:number[]|null, pauldron:number, head:'helm'|'char_helm'|'crown'|'skull'|'plume'|'mask'|'hood', hair:number[]|null, hairLen:number,
- *   eye:number, robe:number[]|null, collar:number[]|null, embers:boolean, veil:number[]|null, quiver?:boolean, scales?:boolean, knight?:boolean }} Look
+ *   trim:number[]|null, pauldron:number, head:'helm'|'char_helm'|'crown'|'skull'|'plume'|'mask'|'hood'|'kettle'|'horned'|'goggles'|'woodmask', hair:number[]|null, hairLen:number,
+ *   eye:number, robe:number[]|null, collar:number[]|null, embers:boolean, veil:number[]|null, quiver?:boolean, scales?:boolean, knight?:boolean,
+ *   held?:'shield'|'club'|'bomb'|'staff' }} Look
  */
 /** @type {Look[]} */
 const LOOKS = [
@@ -69,12 +76,20 @@ const LOOKS = [
     trim: null, pauldron: 0, head: 'mask', hair: CRIMSON, hairLen: 11, eye: EYE_R, robe: null, collar: null, embers: false, veil: null },
   { name: 'soldier_archer', cloak: FOREST, cape: 1.1, coat: LEATHER, legs: LEATHER, arm: LEATHER, hand: SKIN, boot: LEATHER,
     trim: null, pauldron: 0, head: 'hood', hair: null, hairLen: 0, eye: EYE_G, robe: null, collar: null, embers: false, veil: null, quiver: true },
+  { name: 'soldier_shield', cloak: CRIMSON, cape: 0.6, coat: IRONR, legs: LEATHER, arm: IRONR, hand: LEATHER, boot: IRONR,
+    trim: null, pauldron: 3.4, head: 'kettle', hair: null, hairLen: 0, eye: EYE_G, robe: null, collar: null, embers: false, veil: null, held: 'shield' },
+  { name: 'soldier_brute', cloak: null, cape: 0, coat: LEATHER, legs: DARK, arm: SKIN, hand: SKIN, boot: DARK,
+    trim: null, pauldron: 4.4, head: 'horned', hair: HAIR_R, hairLen: 4, eye: EYE_R, robe: null, collar: null, embers: false, veil: null, held: 'club' },
+  { name: 'soldier_bomber', cloak: null, cape: 0, coat: ORANGE, legs: LEATHER, arm: LEATHER, hand: LEATHER, boot: DARK,
+    trim: null, pauldron: 0, head: 'goggles', hair: ORANGE, hairLen: 6, eye: EYE_G, robe: null, collar: null, embers: false, veil: null, held: 'bomb' },
+  { name: 'soldier_shaman', cloak: MOSSR, cape: 0.9, coat: MOSSR, legs: MOSSR, arm: MOSSR, hand: BONE, boot: DARK,
+    trim: BONE, pauldron: 0, head: 'woodmask', hair: null, hairLen: 0, eye: EYE_G, robe: MOSSR, collar: null, embers: false, veil: null, held: 'staff' },
 ];
-// 한 번에 7줄을 그리면 소프트웨어 GL이 멈춰서 ?set=0(검객 4줄) / ?set=1(졸개 3줄)로 나눠 굽는다.
+// 한 번에 7줄을 그리면 소프트웨어 GL이 멈춰서 ?set=0(검객 4줄) / ?set=1(졸개 3줄) / ?set=3(성문 무리 4줄)로 나눠 굽는다.
 // ?set=2: 주인공만 두 배 크기(192칸)로 더 자세히(게임은 반으로 줄여 같은 크기로 그린다).
 const SET = Number(new URLSearchParams(globalThis.location?.search ?? '').get('set') ?? 0);
 const HI = SET === 2;
-LOOKS.splice(0, LOOKS.length, ...(SET === 1 ? LOOKS.slice(4) : HI ? LOOKS.slice(0, 1) : LOOKS.slice(0, 4)));
+LOOKS.splice(0, LOOKS.length, ...(SET === 1 ? LOOKS.slice(4, 7) : SET === 3 ? LOOKS.slice(7) : HI ? LOOKS.slice(0, 1) : LOOKS.slice(0, 4)));
 const OUT = HI ? CELL * 2 : CELL;
 const W = PER * OUT, H = OUT * LOOKS.length;
 setFrame(W, H);
@@ -82,7 +97,7 @@ setFrame(W, H);
 /** @param {any} pose @param {Look} look @param {number} fi */
 function body(pose, look, fi) {
   const s = new Sprite();
-  const { J } = solve(pose);
+  const { J, sword } = solve(pose);
   const mid = (/** @type {number[]} */ r, k = 0.55) => r[Math.round((r.length - 1) * k)];
   const back = (/** @type {number[]} */ r) => mid(r, 0.35);
   const fx = J.hip.x - J.shoulder.x, fy = J.hip.y - J.shoulder.y, fl = Math.hypot(fx, fy) || 1;
@@ -121,7 +136,7 @@ function body(pose, look, fi) {
     }
   }
   // 머리칼(투구·왕관 뒤로 길게 흩날림): 망토 위, 몸 뒤
-  if (look.hair) {
+  if (look.hair && look.head !== 'horned') {
     for (let i = 0; i < look.hairLen; i++) {
       const t = i / Math.max(1, look.hairLen - 1);
       // 깃털(plume)은 정수리에서, 목도리(mask)는 목에서, 머리칼은 뒤통수에서
@@ -245,6 +260,45 @@ function body(pose, look, fi) {
       s.set(bx0 + ux * len, by0 + uy * len, FROST[2], 0, 0, 80);
     }
     s.set(J.head.x + fx2 * 3 + ux * 0.5, J.head.y + fy2 * 3 + uy * 0.5, look.eye, 0, 0, 120);
+  } else if (look.head === 'kettle') {
+    // 쇠 솥 투구: 넓은 챙, 그늘 속 눈
+    s.blob(J.head.x + fx2 * 1.5, J.head.y + fy2 * 1.5, 3.6, 4.4, mid(SKIN, 0.5));
+    s.blob(J.head.x - fx2 * 0.3 + ux * 2.2, J.head.y - fy2 * 0.3 + uy * 2.2, 5.4, 4.4, mid(IRONR, 0.6));
+    s.capsule(J.head.x - fx2 * 7 + ux * 0.6, J.head.y - fy2 * 7 + uy * 0.6, J.head.x + fx2 * 7 + ux * 0.6, J.head.y + fy2 * 7 + uy * 0.6, 1.2, mid(IRONR, 0.75));
+    s.set(J.head.x + fx2 * 3 - ux * 1, J.head.y + fy2 * 3 - uy * 1, look.eye, 0, 0, 110);
+    s.mark(J.head.x + fx2 * 2 - ux * 1, J.head.y + fy2 * 2 - uy * 1, INK);
+  } else if (look.head === 'horned') {
+    // 큰 맨머리 + 뿔 투구 + 붉은 수염(hair는 수염: 턱에서 아래로)
+    s.blob(J.head.x + fx2 * 0.8, J.head.y + fy2 * 0.8, 5.6, 6, mid(SKIN, 0.55));
+    s.blob(J.head.x - fx2 * 0.3 + ux * 2.6, J.head.y - fy2 * 0.3 + uy * 2.6, 6, 3.8, mid(IRONR, 0.55));
+    for (const o of [3.5, -3.5]) {
+      const rx = J.head.x + ux * 3 + fx2 * o, ry = J.head.y + uy * 3 + fy2 * o;
+      s.capsule(rx, ry, rx + ux * 4 + fx2 * o * 0.9, ry + uy * 4 + fy2 * o * 0.9, 1.4, mid(BONE, o > 0 ? 0.8 : 0.55));
+      s.capsule(rx + ux * 4 + fx2 * o * 0.9, ry + uy * 4 + fy2 * o * 0.9, rx + ux * 7 + fx2 * o * 0.6, ry + uy * 7 + fy2 * o * 0.6, 0.8, mid(BONE, 0.85));
+    }
+    for (let i = 0; i < 4; i++) s.blob(J.head.x + fx2 * (2.5 - i * 0.3) - ux * (3 + i * 1.3), J.head.y + fy2 * (2.5 - i * 0.3) - uy * (3 + i * 1.3), 3 - i * 0.5, 2.2, mid(HAIR_R, 0.55 - i * 0.05));
+    s.set(J.head.x + fx2 * 3.2 + ux * 0.5, J.head.y + fy2 * 3.2 + uy * 0.5, look.eye, 0, 0, 130);
+    s.mark(J.head.x + fx2 * 2.2 + ux * 1.3, J.head.y + fy2 * 2.2 + uy * 1.3, INK);
+  } else if (look.head === 'goggles') {
+    // 가죽 모자 + 큰 둥근 고글(빛 반사) + 코 가리개
+    s.blob(J.head.x + fx2 * 1, J.head.y + fy2 * 1, 4.6, 5.2, mid(SKIN, 0.55));
+    s.blob(J.head.x - fx2 * 0.5 + ux * 2, J.head.y - fy2 * 0.5 + uy * 2, 5.4, 4, mid(LEATHER, 0.55));
+    const gx = J.head.x + fx2 * 3 + ux * 0.6, gy = J.head.y + fy2 * 3 + uy * 0.6;
+    s.blob(gx, gy, 2.2, 2.2, mid(BRONZE, 0.6));
+    s.set(gx, gy, mid(TEAL, 0.9), 0, 0, 90); s.set(gx - 0.8, gy - 0.8, mid(TEAL, 1), 0, 0, 140);
+    s.capsule(gx - fx2 * 2, gy - fy2 * 2, J.head.x - fx2 * 5 + ux * 0.6, J.head.y - fy2 * 5 + uy * 0.6, 0.7, mid(LEATHER, 0.3));
+    s.capsule(J.head.x + fx2 * 1 - ux * 3, J.head.y + fy2 * 1 - uy * 3, J.head.x + fx2 * 4.5 - ux * 2.5, J.head.y + fy2 * 4.5 - uy * 2.5, 1.4, mid(ORANGE, 0.45));
+  } else if (look.head === 'woodmask') {
+    // 길쭉한 나무 탈(초록 눈 구멍), 머리 뒤로 깃 다발, 뼈 목걸이
+    s.blob(J.head.x - fx2 * 0.8, J.head.y - fy2 * 0.8, 5.6, 6.2, mid(MOSSR, 0.35));
+    for (let k = 0; k < 4; k++) {
+      const t = k / 3;
+      s.capsule(J.head.x - fx2 * 3 + ux * 3, J.head.y - fy2 * 3 + uy * 3, J.head.x - fx2 * (7 + k) + ux * (9 - k * 2.4), J.head.y - fy2 * (7 + k) + uy * (9 - k * 2.4), 0.9, k % 2 ? mid(CRIMSON, 0.6) : mid(BONE, 0.75 - t * 0.1));
+    }
+    s.blob(J.head.x + fx2 * 2.6 - ux * 0.8, J.head.y + fy2 * 2.6 - uy * 0.8, 3.2, 5.8, mid(LEATHER, 0.7));
+    for (const o of [3.2, 1.4]) s.set(J.head.x + fx2 * o + ux * 1, J.head.y + fy2 * o + uy * 1, look.eye, 0, 0, 160);
+    for (let k = 0; k <= 2; k++) s.mark(J.head.x + fx2 * (1.8 + k * 0.7) - ux * 3.2, J.head.y + fy2 * (1.8 + k * 0.7) - uy * 3.2, INK);
+    for (let k = -2; k <= 2; k++) s.set(J.neck.x + bx * k * 0.8 + 1, J.neck.y + 2 + Math.abs(k) * 0.3, mid(BONE, 0.8), 0, -0.2);
   } else {
     // 투구(은 / 그을린 검정): 둥근 통, 눈 틈, 볏·뿔
     const helm = look.head === 'helm' ? SILVER : CHAR;
@@ -292,8 +346,61 @@ function body(pose, look, fi) {
   s.capsule(J.shF.x, J.shF.y, J.elbowF.x, J.elbowF.y, 2.5, mid(look.arm, 0.62));
   s.capsule(J.elbowF.x, J.elbowF.y, J.handF.x, J.handF.y, 2.2, mid(look.arm, 0.62));
   if (look.trim && look.arm === SILVER) s.blob((J.elbowF.x + J.handF.x) / 2, (J.elbowF.y + J.handF.y) / 2, 2.4, 1.6, mid(GOLD, 0.55));
+  if (look.held) held(s, J, look, sword, { bx, by, ux, uy, fx2, fy2, mid });
   s.blob(J.handF.x, J.handF.y, 2.3, 2.3, mid(look.hand, 0.7));
   return s;
+}
+
+/**
+ * 졸개 손에 든 것: 검 각도(sword, 도)를 따라 손에서 뻗는다. 방패는 가슴 앞에 든다.
+ * @param {Sprite} s @param {any} J @param {Look} look @param {number} sword @param {any} v
+ */
+function held(s, J, look, sword, v) {
+  const { bx, by, mid } = v;
+  const a = sword * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a);   // 손에서 날 끝 쪽
+  const px = -dy, py = dx;                                                 // 옆
+  const at = (/** @type {number} */ t, /** @type {number} */ o = 0) => [J.handF.x + dx * t + px * o, J.handF.y + dy * t + py * o];
+  if (look.held === 'club') {
+    // 굵어지는 나무 몽둥이 + 쇠 가시 + 쇠 테
+    for (let t = -4; t <= 24; t += 0.5) { const [x, y] = at(t); s.blob(x, y, 1.8 + Math.max(0, t) * 0.12, 1.8 + Math.max(0, t) * 0.12, mid(LEATHER, 0.55 + (t > 14 ? 0.1 : 0))); }
+    for (const t of [9, 15]) { const [x, y] = at(t); s.capsule(x + px * 3, y + py * 3, x - px * 3, y - py * 3, 0.9, mid(IRONR, 0.7)); }
+    for (const [t, o] of [[13, 1], [17, -1], [20, 1], [23, -1], [18, 1], [11, -1]]) {
+      const [x, y] = at(t, o * (2.6 + t * 0.12)); const [x2, y2] = at(t + 1, o * (5 + t * 0.12));
+      s.capsule(x, y, x2, y2, 0.5, mid(IRONR, 0.85));
+    }
+  } else if (look.held === 'staff') {
+    // 굽은 나무 지팡이, 끝에 뼈 고리와 초록 빛 구슬
+    for (let t = -18; t <= 16; t += 0.5) { const bend = t > 10 ? (t - 10) * 0.35 : 0; const [x, y] = at(t, bend); s.blob(x, y, 1.2, 1.2, mid(LEATHER, 0.6)); }
+    const [ox, oy] = at(18, 2.5);
+    s.blob(ox, oy, 3, 3, mid(MOSSR, 0.85));
+    s.set(ox, oy, mid(MOSSR, 1), 0, 0, 200); s.set(ox - 1, oy - 1, mid(MOSSR, 0.9), 0, 0, 150); s.set(ox + 1, oy, mid(MOSSR, 0.9), 0, 0, 120);
+    const [rx, ry] = at(13, 0); s.capsule(rx + px * 2.5, ry + py * 2.5, rx - px * 2.5, ry - py * 2.5, 0.8, mid(BONE, 0.7));
+    for (const o of [-1, 1]) { const [fx, fy] = at(12, o * 3); s.capsule(fx, fy, fx + o * px * 2 - dx * 4, fy + o * py * 2 - dy * 4, 0.7, mid(CRIMSON, 0.6)); }
+  } else if (look.held === 'bomb') {
+    // 둥근 검은 폭탄 + 심지 + 불꽃
+    const [cx, cy] = at(4);
+    s.blob(cx, cy, 4.2, 4.2, mid(DARK, 0.4));
+    s.set(cx - 1.5, cy - 1.5, mid(DARK, 0.9), -0.5, -0.5, 0);
+    const [qx, qy] = at(8.5, 1.5);
+    s.capsule(cx + dx * 3.5, cy + dy * 3.5, qx, qy, 0.6, mid(LEATHER, 0.7));
+    s.set(qx, qy, EMBER[5], 0, 0, 220); s.set(qx + 1, qy - 1, EMBER[3], 0, 0, 160); s.set(qx - 1, qy - 1, EMBER[4], 0, 0, 140);
+  } else if (look.held === 'shield') {
+    // 손도끼(앞 손)
+    for (let t = -3; t <= 12; t += 0.5) { const [x, y] = at(t); s.blob(x, y, 0.9, 0.9, mid(LEATHER, 0.6)); }
+    for (let k = 0; k <= 5; k++) { const [x, y] = at(9 + k * 0.6, 0); const [x2, y2] = at(8 + k * 0.6, 4.5 - k * 0.3); s.capsule(x, y, x2, y2, 0.8, mid(IRONR, 0.6 + k * 0.05)); }
+    // 큰 연 방패: 가슴 앞(몸 앞쪽), 위가 넓고 아래가 뾰족, 붉은 띠와 쇠 테, 가운데 쇠 돌기
+    const sx = (J.shoulder.x + J.hip.x) / 2 - bx * 5.5 + 1, sy = (J.shoulder.y + J.hip.y) / 2 + 1;
+    for (let y = -11; y <= 12; y++) {
+      const half = y < 4 ? 6 : Math.round(6 * (12 - y) / 8);
+      for (let x = -half; x <= half; x++) {
+        const edge = Math.abs(x) === half || y === -11;
+        const band = Math.abs(x) <= 1;
+        const c = edge ? mid(IRONR, 0.75) : band ? mid(CRIMSON, 0.55) : mid(IRONR, 0.45 + (y % 4 === 0 ? -0.05 : 0));
+        s.set(sx + x, sy + y, c, 0.55 + x / 12, y < -9 ? -0.6 : 0.05);
+      }
+    }
+    s.blob(sx, sy - 2, 1.8, 1.8, mid(IRONR, 0.9));
+  }
 }
 
 /**

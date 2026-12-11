@@ -4,6 +4,7 @@ extends Node2D
 ## 졸개: 이 노드의 (0,0)이 발밑. 떠도는 검: (0,0)이 그림 가운데. 오른쪽을 보는 그림을 face로 뒤집는다.
 ## 졸개 무리(창병·쌍검·궁수): 검객과 같은 몸 프레임(assets/swordsman/soldier_<종류>.png, frames.json)에
 ## 손 자리마다 무기 그림(WeaponArt)을 든다. 궁수는 시위를 뒷손까지 당기고 화살을 메긴다.
+## 성문 무리(방패병·거인·폭탄병·주술사)는 손에 든 것까지 몸 그림에 같이 구웠다(따로 들지 않는다). 거인은 크게 그린다.
 
 const SHEET: String = "res://assets/stage/mobs.png"
 const CELL: int = 64
@@ -11,6 +12,10 @@ const GRUNT_FOOT: Vector2 = Vector2(32, 60)
 ## 줄마다 동작 → [첫 칸, 칸 수]
 const GRUNT: Dictionary = {"idle": [0, 2], "walk": [2, 4], "windup": [6, 2], "slash": [8, 2], "hurt": [10, 1], "dead": [11, 1]}
 const WISP: Dictionary = {"idle": [0, 4], "walk": [0, 4], "windup": [4, 2], "dash": [6, 1], "hurt": [7, 1], "dead": [8, 1]}
+## 손에 든 것을 몸과 같이 구운 졸개
+const BAKED: Array[String] = ["shield", "brute", "bomber", "shaman"]
+## 크기(거인)
+const SIZE: Dictionary = {"brute": 1.35}
 
 static var _sheet: Texture2D = null
 
@@ -56,13 +61,15 @@ func _setup_soldier() -> void:
 	_spr.centered = false
 	_spr.region_enabled = true
 	_spr.offset = -Vector2(float(foot[0]), float(foot[1]))
-	_art = WeaponArt.get_art(mob.kind)
-	_weapon = _weapon_sprite()
-	if mob.kind == "twin":
-		_off = _weapon_sprite()
-		add_child(_off)
 	add_child(_spr)
-	add_child(_weapon)
+	if not mob.kind in BAKED:
+		_art = WeaponArt.get_art(mob.kind)
+		_weapon = _weapon_sprite()
+		if mob.kind == "twin":
+			_off = _weapon_sprite()
+			add_child(_off)
+			move_child(_off, 0)
+		add_child(_weapon)
 	refresh(0.0)
 
 
@@ -77,7 +84,7 @@ func _weapon_sprite() -> Sprite2D:
 ## 가슴 높이(불똥·글 자리).
 func chest_y() -> float:
 	if _soldier:
-		return -30.0
+		return -30.0 * float(SIZE.get(mob.kind, 1.0))
 	return -14.0 if mob.kind == "grunt" else 0.0
 
 
@@ -91,8 +98,10 @@ func _soldier_anim() -> Array:
 			match mob.kind:
 				"spear":
 					return ["slash_thrust", k * 5.0]
-				"twin":
+				"twin", "shield", "brute":
 					return ["slash", k * 4.0]
+				"bomber", "shaman":
+					return ["windup", t]
 				_:
 					return ["aim", k * 44.0]
 		"slash":
@@ -101,6 +110,10 @@ func _soldier_anim() -> Array:
 					return ["slash_thrust", 5.0 + t * 21.0 / float(sp["strike"])]
 				"twin":
 					return ["slash", 4.0 + t * 16.0 / 12.0] if t < 12.0 else ["slash_side", (t - 12.0) * 18.0 / 12.0]
+				"shield", "brute":
+					return ["slash", 4.0 + t * 16.0 / float(sp["strike"])]
+				"bomber", "shaman":
+					return ["cast", t]
 				_:
 					return ["shoot", t]
 		"walk":
@@ -141,6 +154,8 @@ func _soldier_refresh() -> void:
 	_ang = lerpf(float(fa["sword"]), float(fb["sword"]), f)
 	var hb: Array = fa.get("hand_b", fa["hand"])
 	_hand_b = Vector2(float(hb[0]), float(hb[1])) - foot
+	if _weapon == null:
+		return
 	_weapon.position = _hand
 	_weapon.rotation = deg_to_rad(_ang)
 	if _off != null:
@@ -178,7 +193,8 @@ func refresh(delta: float) -> void:
 	else:
 		var row: int = 0 if mob.kind == "grunt" else 1
 		_spr.region_rect = Rect2(_frame() * CELL, row * CELL, CELL, CELL)
-	scale = Vector2(mob.face, 1)
+	var sz: float = float(SIZE.get(mob.kind, 1.0))
+	scale = Vector2(mob.face * sz, sz)
 	if mob.state == "hurt" and mob.state_t <= 1:
 		_flash = 1.0
 	_flash = maxf(0.0, _flash - delta * 6.0)
@@ -194,6 +210,13 @@ func refresh(delta: float) -> void:
 		var per: int = 3 if mob.fuse_t < 20 else 6
 		if (mob.fuse_t / per) % 2 == 0:
 			c = Color(2.2, 1.0, 0.5)
+	elif mob.kind == "bomber" and mob.state == "windup":
+		# 폭탄병: 심지가 타는 동안 주황으로 깜빡(점점 빨리)
+		var left: int = int(mob.spec()["windup"]) - mob.state_t
+		if (left / (3 if left < 15 else 6)) % 2 == 0:
+			c = Color(2.2, 1.2, 0.5)
+	elif mob.kind == "shaman" and mob.state == "windup":
+		c = Color(c.r * 0.8, c.g * (1.0 + 0.6 * float(mob.state_t) / 60.0), c.b * 0.8)
 	elif mob.state == "dead":
 		a = clampf(1.0 - (mob.state_t - 30) / 40.0, 0.0, 1.0)
 	modulate = Color(c.r + _flash * 3, c.g + _flash * 3, c.b + _flash * 3, a)

@@ -712,9 +712,26 @@ func _on_event(e: Dictionary) -> void:
 			_sfx.play("cast", -6.0, 0.6)
 		"mob_fuse":
 			_popup_at(v, "불씨!", Color("ff9a5a"), 0.7, 26.0)
+		"mob_guard":
+			# 방패병이 앞에서 막음: 쇳소리, 푸른 불똥
+			_popup_at(v, "막음", Color(0.6, 0.85, 1.0), 0.6)
+			_impact(v, Color(0.75, 0.9, 1.0), 0.8)
+			if String(e.get("by", "")) != "tower":
+				_kick(2, 0.08, 2.0)
+			_sfx.play("block", -6.0, 1.15)
+		"mob_heal":
+			var hp2: Vector2 = _world.to_global(Vector2(float(e["x"]), GROUND_Y + float(e["y"])))
+			for k: int in 4:
+				_fx.hit(hp2, Vector2(cos(k * 1.57), sin(k * 1.57)), Color("8affb0"), 1.2)
+			if int(e["n"]) > 0:
+				_popup_at(v, "+%d" % int(e["n"]), Color("8affb0"), 0.8)
+				for o: Mob in battle.mobs:
+					if o.alive() and o.id != int(e["id"]) and absf(o.x - float(e["x"])) <= float(e["r"]):
+						_fx.hit(_world.to_global(Vector2(o.x, GROUND_Y - 30.0)), Vector2(0, -1), Color("8affb0"), 0.8)
+			_sfx.play("cast", -8.0, 1.3)
 		"mob_burst":
 			var bp: Vector2 = _world.to_global(Vector2(float(e["x"]), GROUND_Y + float(e["y"])))
-			for k: int in 3:
+			for k: int in (6 if bool(e.get("bomb", false)) else 3):
 				_fx.hit(bp, Vector2(cos(k * 2.1), sin(k * 2.1)), Color("ff8a3a"), 1.6)
 			_kick(6, 0.2, 4.0)
 			_sfx.play("heavy", -3.0, 0.75)

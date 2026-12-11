@@ -740,16 +740,25 @@ func _mev(m: Mob, kind: String, extra: Dictionary = {}) -> void:
 	_events.append(e)
 
 
-func _hurt_mob(m: Mob, dmg: int, dir: int, by: String) -> void:
-	if m.state == "windup":
+## 졸개가 맞는다. 방패병이 앞에서 막으면 false(by "blast" = 폭발은 못 막는다).
+func _hurt_mob(m: Mob, dmg: int, dir: int, by: String) -> bool:
+	if by != "blast" and m.guards(dir):
+		m.iframe_t = MOB_IFRAMES
+		m.x = clampf(m.x + dir * 3.0, left_wall, right_wall)
+		_mev(m, "mob_guard", {"x": m.x, "y": _mob_body_y(m), "by": by})
+		return false
+	var armor: bool = bool(m.spec().get("armor", false))
+	if m.state == "windup" and not armor:
 		_mev(m, "interrupt")
 	m.hp = maxi(0, m.hp - dmg)
 	m.iframe_t = MOB_IFRAMES
-	m.vx = dir * 2.5
+	m.vx = 0.0 if armor else dir * 2.5
 	if m.alive():
-		m.set_state("hurt")
-		_mev(m, "hurt", {"dmg": dmg, "by": by})
-		return
+		# 거인: 맞아도 하던 것을 이어 한다
+		if not armor:
+			m.set_state("hurt")
+		_mev(m, "hurt", {"dmg": dmg, "by": by, "armor": armor})
+		return true
 	m.set_state("dead")
 	var tr: String = Biome.trait_of(biome)
 	if tr == "revive" and m.soldier() and not m.revived:
@@ -757,13 +766,14 @@ func _hurt_mob(m: Mob, dmg: int, dir: int, by: String) -> void:
 		m.revived = true
 		m.revive_t = Biome.REVIVE_TICKS
 		_mev(m, "mob_down", {"x": m.x, "y": _mob_body_y(m)})
-		return
+		return true
 	if tr == "burst" and m.soldier():
 		m.fuse_t = Biome.FUSE_TICKS
 		_mev(m, "mob_fuse", {"x": m.x, "y": _mob_body_y(m)})
 	var c: int = int(Mob.COINS.get(m.kind, 1))
 	coins += c
 	_mev(m, "mob_dead", {"coins": c, "x": m.x, "y": _mob_body_y(m)})
+	return true
 
 
 func _mobs_step() -> void:
@@ -779,7 +789,13 @@ func _mobs_step() -> void:
 			m.x = clampf(m.x, left_wall, right_wall)
 		if m.fire:
 			m.fire = false
-			_shoot(m)
+			if m.spec().has("heal"):
+				_mob_heal(m)
+			else:
+				_shoot(m)
+		if m.striking() and m.spec().has("blast"):
+			_mob_blast(m)
+			continue
 		if defense != null and m.at_goal and m.striking():
 			# 성문 지키기: 나 대신 성문·벽을 친다
 			m.hit_done = true
@@ -814,6 +830,39 @@ func _mobs_step() -> void:
 
 
 	_spread_soldiers()
+
+
+## 주술사: 둘레(aura) 졸개의 체력을 heal만큼 채운다(끝까지만). 자기는 빼고.
+func _mob_heal(m: Mob) -> void:
+	var sp: Dictionary = m.spec()
+	var n: int = 0
+	for o: Mob in mobs:
+		if o == m or not o.alive() or not o.soldier() or absf(o.x - m.x) > float(sp["aura"]) or o.hp >= o.max_hp:
+			continue
+		o.hp = mini(o.max_hp, o.hp + int(sp["heal"]))
+		n += 1
+	_mev(m, "mob_heal", {"x": m.x, "y": _mob_body_y(m), "r": float(sp["aura"]), "n": n})
+
+
+## 폭탄병: 둘레(blast) 모두 — 나·성문·벽 — 에 dmg를 주고 사라진다(동전 없음).
+func _mob_blast(m: Mob) -> void:
+	var sp: Dictionary = m.spec()
+	var r: float = float(sp["blast"])
+	var by: float = _mob_body_y(m)
+	m.hit_done = true
+	_mev(m, "mob_burst", {"x": m.x, "y": by, "r": r, "bomb": true})
+	if defense != null and m.at_goal:
+		defense.hit_block(self, m.goal_slot, int(sp["dmg"]))
+	if me.alive() and Vector2(me.x - m.x, (me.y - 22.0) - by).length() <= r:
+		if me.invulnerable():
+			_ev(me, "dodge", {"by": "burst"})
+		elif me.shield_t > 0:
+			_ev(me, "block", {"by": "burst"})
+		else:
+			_hurt_dir(1 if me.x >= m.x else -1, me, int(sp["dmg"]), "burst", float(sp["knock"]))
+	m.hp = 0
+	m.set_state("dead")
+	_mev(m, "mob_gone", {"x": m.x, "y": by})
 
 
 ## 졸개끼리 한 자리에 겹치지 않게 조금씩 민다.
@@ -1024,7 +1073,7 @@ func _endless_step() -> void:
 	waves.append(Endless.wave(n, rng))
 	_next_wave()
 	for i: int in range(from, mobs.size()):
-		mobs[i].hp += Endless.mob_hp_bonus(n)
+		mobs[i].add_hp(Endless.mob_hp_bonus(n))
 
 
 ## 남은 졸개 수(화면용).

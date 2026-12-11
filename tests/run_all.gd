@@ -44,6 +44,7 @@ func _init() -> void:
 		test_tower_duel,
 		test_endless,
 		test_defense,
+		test_gate_soldiers,
 		test_shop,
 		test_ai_json_ok,
 		test_ai_json_bad,
@@ -1036,7 +1037,7 @@ func test_soldiers() -> void:
 
 func test_codex() -> void:
 	var es: Array[Dictionary] = Codex.entries()
-	check(es.size() == 3 + EnemySwords.FILES.size(), "도감: 졸개 3 + 보스 %d" % EnemySwords.FILES.size())
+	check(es.size() == Codex.SOLDIER_DESC.size() + EnemySwords.FILES.size(), "도감: 졸개 %d + 보스 %d" % [Codex.SOLDIER_DESC.size(), EnemySwords.FILES.size()])
 	for e: Dictionary in es:
 		check(ResourceLoader.exists(String(e["sprite"])) and String(e["name"]) != "", "도감 그림·이름 %s" % e["id"])
 	# 판 기록 세기: 콤보·화살·졸개·마무리
@@ -1467,6 +1468,78 @@ func _defense_battle(seed: int = 21) -> Battle:
 
 func _evs(evs: Array[Dictionary], kind: String) -> Array[Dictionary]:
 	return evs.filter(func(e: Dictionary) -> bool: return e["kind"] == kind)
+
+
+## 성문 무리: 방패병·거인·폭탄병·주술사, 무리 섞임.
+func test_gate_soldiers() -> void:
+	for k: String in ["shield", "brute", "bomber", "shaman"]:
+		check(ResourceLoader.exists("res://assets/swordsman/soldier_%s.png" % k) and Codex.SOLDIER_DESC.has(k) and Mob.COINS.has(k), "%s 그림·도감·동전" % k)
+	# 방패병: 앞에서 오면 막고(동전·체력 그대로), 뒤·휘두를 때·폭발은 맞는다
+	var b: Battle = soldier_duel("shield", 30.0)
+	var m: Mob = b.mobs[0]
+	m.face = -1
+	check(not b._hurt_mob(m, 1, 1, "slash") and m.hp == 6, "방패병 앞 막기")
+	m.iframe_t = 0
+	check(b._hurt_mob(m, 1, -1, "slash") and m.hp == 5, "방패병 뒤는 맞음")
+	m.set_state("idle")
+	m.face = -1
+	check(b._hurt_mob(m, 1, 1, "blast") and m.hp == 4, "방패병 폭발은 맞음")
+	m.set_state("windup")
+	check(b._hurt_mob(m, 1, 1, "slash") and m.hp == 3, "방패병 휘두를 때는 맞음")
+	# 내가 앞에서 베면 막는다(mob_guard)
+	b = soldier_duel("shield", 34.0)
+	b.mobs[0].set_state("rest")
+	b.mobs[0].rest_t = 100
+	var guarded: bool = false
+	for t: int in 20:
+		for e: Dictionary in b.step({"slash": t == 0}):
+			guarded = guarded or e["kind"] == "mob_guard"
+	check(guarded and b.mobs[0].hp == 6, "방패병이 칼을 막음")
+	# 거인: 맞아도 예고를 이어 간다
+	b = soldier_duel("brute", 40.0)
+	m = b.mobs[0]
+	m.set_state("windup")
+	m.state_t = 5
+	b._hurt_mob(m, 2, 1, "slash")
+	check(m.state == "windup" and m.state_t == 5 and m.hp == 12, "거인은 안 멈춤")
+	# 폭탄병: 붙어서 불을 붙이고 터진다(나 -4, 동전 없음)
+	b = soldier_duel("bomber", 20.0)
+	var burst: bool = false
+	var hp0: int = b.me.hp
+	for t: int in 80:
+		for e: Dictionary in b.step({}):
+			burst = burst or (e["kind"] == "mob_burst" and bool(e.get("bomb", false)))
+	check(burst and not b.mobs[0].alive() and b.me.hp == hp0 - int(Mob.SOLDIERS["bomber"]["dmg"]) and b.coins == 0, "폭탄병 터짐 (%d)" % b.me.hp)
+	# 불이 붙은 동안 쓰러뜨리면 안 터진다
+	b = soldier_duel("bomber", 20.0)
+	burst = false
+	for t: int in 80:
+		var inp: Dictionary = {"slash": b.mobs[0].state == "windup" and b.mobs[0].state_t == 4}
+		for e: Dictionary in b.step(inp):
+			burst = burst or e["kind"] == "mob_burst"
+	check(not burst and not b.mobs[0].alive() and b.coins == int(Mob.COINS["bomber"]), "폭탄병을 먼저 벰")
+	# 주술사: 둘레 졸개의 체력을 채운다(끝까지만)
+	b = soldier_duel("shaman", 260.0)
+	var sp: Mob = Mob.new(1, "spear", b.me.x + 320.0, 0.0)
+	sp.hp = 1
+	b.mobs.append(sp)
+	var healed: int = 0
+	for t: int in 200:
+		for e: Dictionary in b.step({}):
+			if e["kind"] == "mob_heal":
+				healed += int(e["n"])
+	check(healed >= 1 and sp.hp > 1 and sp.hp <= sp.max_hp, "주술사 채움 %d/%d" % [sp.hp, sp.max_hp])
+	sp.add_hp(2)
+	check(sp.max_hp == int(Mob.SOLDIERS["spear"]["hp"]) + 2, "무리 체력은 끝도 올림")
+	# 무리 섞임: 갈수록 새 졸개, 거인은 7부터
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = 11
+	var seen: Dictionary = {}
+	for n: int in range(1, 16):
+		for k: String in Defense.wave(n, r):
+			seen[k] = mini(int(seen.get(k, 99)), n)
+	check(int(seen.get("shield", 99)) >= 3 and int(seen.get("bomber", 99)) >= 4 and int(seen.get("shaman", 99)) >= 6 and int(seen.get("brute", 99)) == 7, "무리 섞임 %s" % str(seen))
+	check(Defense.wave(12, r).count("brute") == 2 and Defense.wave(6, r).count("brute") == 0, "거인 수")
 
 
 func test_defense() -> void:

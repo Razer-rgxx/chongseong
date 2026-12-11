@@ -8,16 +8,16 @@ extends RefCounted
 
 const GATE_X: float = 70.0
 const GATE_HALF: float = 26.0
-const GATE_HP: int = 30
+const GATE_HP: int = 24
 const START_ME: float = 300.0
 const SLOTS: Array[float] = [200.0, 360.0, 520.0, 680.0, 840.0]
-const START_GOLD: int = 40
-const WAVE_GOLD: int = 10
+const START_GOLD: int = 35
+const WAVE_GOLD: int = 8
 const MAX_LV: int = 3
 ## 무리 사이 쉬는(세우는) 틱. "go"를 누르면 바로 다음 무리.
 const BUILD_TICKS: int = 600
-const SPAWN_GAP: int = 40
-const MAX_PER_WAVE: int = 12
+const SPAWN_GAP: int = 30
+const MAX_PER_WAVE: int = 16
 const BOSS_EVERY: int = 5
 ## 내가 이만큼 가까우면 졸개가 성문 대신 나를 친다.
 const AGGRO: float = 150.0
@@ -71,19 +71,26 @@ static func is_boss(n: int) -> bool:
 
 
 ## n번째 무리(1부터)의 졸개 종류들. 3마리에서 시작해 한 무리마다 하나씩(최대 MAX_PER_WAVE). 궁수는 2번째부터.
+## 무리가 갈수록 많아지고 섞이는 졸개가 늘어난다: 2 궁수 · 3 방패병 · 4 폭탄병 · 6 주술사 · 7 거인(맨 뒤), 12부터 거인 둘.
 static func wave(n: int, rng: RandomNumberGenerator) -> Array[String]:
+	n = maxi(1, n)
 	var pool: Array[String] = ["spear", "twin"]
-	if n >= 2:
-		pool.append("archer")
+	for k: Array in [[2, "archer"], [3, "shield"], [4, "bomber"], [6, "shaman"]]:
+		if n >= int(k[0]):
+			pool.append(String(k[1]))
 	var out: Array[String] = []
-	for i: int in mini(2 + maxi(1, n), MAX_PER_WAVE):
+	for i: int in mini(2 + n + n / 3, MAX_PER_WAVE):
 		out.append(pool[rng.randi_range(0, pool.size() - 1)])
+	if n >= 7:
+		out[out.size() - 1] = "brute"
+	if n >= 12:
+		out[out.size() - 2] = "brute"
 	return out
 
 
-## n번째 무리 졸개에 더하는 체력(세 무리마다 +1).
+## n번째 무리 졸개에 더하는 체력(두 무리마다 +1).
 static func mob_hp_bonus(n: int) -> int:
-	return (maxi(1, n) - 1) / 3
+	return (maxi(1, n) - 1) / 2
 
 
 ## 세우기(lv 1) 또는 강화(lv+1) 값: 지금 단 × 처음 값.
@@ -310,7 +317,7 @@ func _waves(b: Battle) -> void:
 func _spawn(b: Battle, kind: String) -> void:
 	var m: Mob = Mob.new(b.mobs.size(), kind, b.right_wall - 10.0, 0.0)
 	m.face = -1
-	m.hp += mob_hp_bonus(wave_no)
+	m.add_hp(mob_hp_bonus(wave_no))
 	var bl: Array = blocker(m.x)
 	m.goal = float(bl[0])
 	m.goal_slot = int(bl[1])
@@ -425,10 +432,12 @@ func _bolt_hit(b: Battle, bo: Dictionary, p: Vector2) -> void:
 		_hit_boss(b, dmg)
 
 
-func _hit_mob(b: Battle, m: Mob, dmg: int, stun: int, from_x: float) -> void:
+func _hit_mob(b: Battle, m: Mob, dmg: int, stun: int, from_x: float, by: String = "tower") -> void:
 	if not m.alive():
 		return
-	b._hurt_mob(m, dmg, 1 if m.x >= from_x else -1, "tower")
+	# 방패병이 앞에서 막으면 얼지도 않는다
+	if not b._hurt_mob(m, dmg, 1 if m.x >= from_x else -1, by):
+		return
 	if stun > 0 and m.alive():
 		m.stun_t = maxi(m.stun_t, stun)
 		b._mev(m, "frozen", {"x": m.x})
@@ -446,7 +455,7 @@ func _hit_boss(b: Battle, dmg: int) -> void:
 func _splash(b: Battle, p: Vector2, r: float, dmg: int, stun: int) -> void:
 	for m: Mob in b.mobs:
 		if m.alive() and m.soldier() and Vector2(m.x - p.x, b._mob_body_y(m) - p.y).length() <= r + 10.0:
-			_hit_mob(b, m, dmg, stun, p.x)
+			_hit_mob(b, m, dmg, stun, p.x, "blast")
 	if b.foe_awake and b.foe.alive() and Vector2(b.foe.x - p.x, b.foe.y - 22.0 - p.y).length() <= r + 10.0:
 		_hit_boss(b, dmg)
 

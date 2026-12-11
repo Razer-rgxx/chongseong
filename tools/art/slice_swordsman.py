@@ -9,10 +9,15 @@ from pathlib import Path
 from PIL import Image
 
 ROWS = ["player", "enemy_ash_knight", "enemy_frost_widow", "enemy_bone_choir", "soldier_spear", "soldier_twin", "soldier_archer"]
+# 성문 무리(swordsman.js ?set=3)만 따로: python3 tools/art/slice_swordsman.py <저장소 뿌리> --set3 <판0.png> ...
+SET3 = ["soldier_shield", "soldier_brute", "soldier_bomber", "soldier_shaman"]
 # 폰 GPU는 4096칸보다 넓은 그림을 못 읽는 일이 많아, 한 사람 그림을 COLS칸씩 여러 줄로 접는다(frames.json의 cols와 같게).
 COLS = 11
 
 root = Path(sys.argv[1])
+if len(sys.argv) > 2 and sys.argv[2] == "--set3":
+    ROWS = SET3
+    sys.argv = sys.argv[:2] + sys.argv[3:]
 # 판 묶음: "--" 로 나눈다(swordsman.js ?set=0 검객 4줄, ?set=1 졸개 3줄). 묶음마다 옆으로 잇고 위아래로 쌓는다.
 groups = [[]]
 for a in sys.argv[2:]:
@@ -54,7 +59,8 @@ def fold(strip):
 
 for row, name in enumerate(ROWS):
     fold(im.crop((0, row * cell, im.size[0], row * cell + cell))).save(out / f"{name}.png")
-fold(im.crop((0, cell, im.size[0], cell * 2))).save(out / "enemy.png")
+if ROWS[0] == "player":
+    fold(im.crop((0, cell, im.size[0], cell * 2))).save(out / "enemy.png")
 if hi:
     # 주인공 두 배 그림: 192칸으로 이어 붙여 같은 차례로 접는다
     hc = cell * 2

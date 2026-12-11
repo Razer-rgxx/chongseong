@@ -7,6 +7,11 @@ extends RefCounted
 ##   spear  창병: 긴 창으로 멀리서 한 번 크게 찌른다(예고가 길다).
 ##   twin   쌍검: 빠르게 붙어서 두 번 연달아 벤다.
 ##   archer 궁수: 거리를 두고 활을 당겼다가(예고) 화살을 쏜다(Battle이 화살을 날린다: fire).
+## 성문 무리(성문 지키기에 섞여 온다):
+##   shield 방패병: 앞에서 오는 베기·탄은 방패로 막는다(guard). 휘두르는 동안·기절·뒤·폭발은 막지 못한다.
+##   brute  거인: 아주 단단하고 맞아도 멈추지 않는다(armor). 느리지만 한 방이 크다(성문·벽에도).
+##   bomber 폭탄병: 빠르게 달려와 심지에 불을 붙이고(예고) 터진다(blast, 둘레 모두). 터지기 전에 쓰러뜨리면 그만.
+##   shaman 주술사: 거리를 두고 주문을 외워(예고) 둘레 졸개의 체력을 채운다(heal, Battle: fire).
 ## 움직임은 Battle이 고정 틱으로 부르고, 랜덤은 Battle의 rng만 쓴다.
 
 const GRUNT_HP: int = 3
@@ -27,13 +32,17 @@ const WISP_DASH_SPEED: float = 5.0
 const WISP_REST: int = 60
 const DMG: int = 2
 const HURT_TICKS: int = 12
-const COINS: Dictionary = {"grunt": 3, "wisp": 2, "spear": 3, "twin": 3, "archer": 3}
+const COINS: Dictionary = {"grunt": 3, "wisp": 2, "spear": 3, "twin": 3, "archer": 3, "shield": 4, "brute": 6, "bomber": 2, "shaman": 4}
 ## 졸개 무리. reach 닿는 거리 · windup 예고 · strike 휘두름 전체 · hits 맞는 구간들 [[from, to], ...]
 ## keep 궁수가 두려는 거리 [가깝게, 멀게].
 const SOLDIERS: Dictionary = {
 	"spear": {"name": "창병", "hp": 4, "speed": 1.0, "reach": 96.0, "windup": 32, "strike": 18, "hits": [[4, 10]], "dmg": 2, "knock": 4.5, "rest": 55, "sight": 520.0},
 	"twin": {"name": "쌍검", "hp": 3, "speed": 1.7, "reach": 32.0, "windup": 14, "strike": 24, "hits": [[3, 7], [13, 17]], "dmg": 1, "knock": 2.0, "rest": 40, "sight": 520.0},
 	"archer": {"name": "궁수", "hp": 3, "speed": 1.2, "reach": 0.0, "windup": 44, "strike": 16, "hits": [], "dmg": 2, "knock": 3.0, "rest": 64, "sight": 700.0, "keep": [170.0, 300.0]},
+	"shield": {"name": "방패병", "hp": 6, "speed": 0.8, "reach": 34.0, "windup": 30, "strike": 16, "hits": [[4, 9]], "dmg": 2, "knock": 3.0, "rest": 50, "sight": 520.0, "guard": true},
+	"brute": {"name": "거인", "hp": 14, "speed": 0.6, "reach": 50.0, "windup": 48, "strike": 22, "hits": [[6, 12]], "dmg": 4, "knock": 7.0, "rest": 70, "sight": 520.0, "armor": true},
+	"bomber": {"name": "폭탄병", "hp": 2, "speed": 2.2, "reach": 28.0, "windup": 40, "strike": 2, "hits": [[1, 1]], "dmg": 4, "knock": 5.0, "rest": 0, "sight": 620.0, "blast": 70.0},
+	"shaman": {"name": "주술사", "hp": 4, "speed": 1.0, "reach": 0.0, "windup": 60, "strike": 20, "hits": [], "dmg": 0, "knock": 0.0, "rest": 70, "sight": 700.0, "keep": [200.0, 340.0], "heal": 2, "aura": 200.0},
 }
 const ARROW_SPEED: float = 5.5
 
@@ -46,6 +55,8 @@ var vx: float = 0.0
 var vy: float = 0.0
 var face: int = -1
 var hp: int = 3
+## 채울 수 있는 끝(주술사). 무리 체력 덧셈도 같이 올린다(add_hp).
+var max_hp: int = 3
 ## idle, walk, windup, slash, dash, rest, hurt, stun, dead
 var state: String = "idle"
 var state_t: int = 0
@@ -78,6 +89,23 @@ func _init(p_id: int, p_kind: String, p_x: float, p_y: float) -> void:
 	hp = WISP_HP if kind == "wisp" else GRUNT_HP
 	if SOLDIERS.has(kind):
 		hp = int(SOLDIERS[kind]["hp"])
+	max_hp = hp
+
+
+## 무리가 단단해진다(체력과 끝을 같이).
+func add_hp(n: int) -> void:
+	hp += n
+	max_hp += n
+
+
+## 방패병: 이쪽(dir = 맞아서 밀리는 쪽)에서 온 것을 막는가. 앞(보는 쪽)에서 오면 dir == -face.
+## 휘두르는 중·기절 중에는 막지 못한다.
+func guards(dir: int) -> bool:
+	if not bool(spec().get("guard", false)) or not alive():
+		return false
+	if state == "windup" or state == "slash" or stun_t > 0:
+		return false
+	return dir == -face
 
 
 func soldier() -> bool:
@@ -167,7 +195,7 @@ func _soldier(dx: float, dy: float, me: Fighter, rng: RandomNumberGenerator) -> 
 			if state_t >= int(sp["windup"]):
 				set_state("slash")
 				hit_done = false
-				if kind == "archer":
+				if sp.has("keep"):
 					fire = true
 			return
 		"slash":
@@ -196,7 +224,7 @@ func _soldier(dx: float, dy: float, me: Fighter, rng: RandomNumberGenerator) -> 
 	face = 1 if dx >= 0.0 else -1
 	var dist: float = absf(dx)
 	var move: float = 0.0
-	if kind == "archer":
+	if sp.has("keep"):
 		var keep: Array = sp["keep"]
 		var back_x: float = x - face * 20.0
 		if dist < float(keep[0]) and back_x > wall_l and back_x < wall_r:
