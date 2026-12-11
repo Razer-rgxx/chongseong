@@ -475,7 +475,8 @@ func _sword_page() -> void:
 		g1.add_child(_swatch("glow:" + String(g["id"]), String(g["name"]), Color.from_hsv(float(g["hue"]) / 360.0, 0.72, 1.0)))
 	_body.add_child(UiTheme.label("검 오라", 24, UiTheme.TEXT, false))
 	var g2: GridContainer = _swatch_grid()
-	var aura_cols: Array[Color] = [Color(0.3, 0.3, 0.35), Color("ff8a3a"), Color("fff27a"), Color("9fe0ff"), Color("4a3a5a"), Color("ffe9b0")]
+	var aura_cols: Array[Color] = [Color(0.3, 0.3, 0.35), Color("ff8a3a"), Color("fff27a"), Color("9fe0ff"), Color("4a3a5a"), Color("ffe9b0"),
+		Color("ff9cc8"), Color("c8b8ff"), Color("6cb8ff"), Color("8ce04a"), Color("bff0e0")]
 	for n: int in SwordDesign.AURAS.size():
 		g2.add_child(_swatch("aura:%d" % n, SwordDesign.AURAS[n], aura_cols[n % aura_cols.size()]))
 

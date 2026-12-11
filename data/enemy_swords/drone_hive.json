@@ -1,0 +1,328 @@
+{
+	"desc": "작은 날개들이 너를 따라다닌다.",
+	"design": {
+		"aura": 2,
+		"blade": 15,
+		"curve": 0,
+		"fuller": 1,
+		"glow_hue": 190,
+		"grip": 7,
+		"guard": 10,
+		"hilt_mat": 4,
+		"length": 3,
+		"mat": 7,
+		"ornament": 9,
+		"tip": 3,
+		"width": 2
+	},
+	"engrave": "벌집 공방에서 깎은 칼",
+	"from_ai": true,
+	"fx": "번개 드론",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "벌집 드론의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"날개에 베임",
+				"조종 중",
+				"소리에 놀람"
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					},
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 2,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "번개 드론",
+			"name": "드론 띄우기",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 6.0,
+				"guard": 2.0,
+				"score": 9.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": -120.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"every": {
+						"sec": 1.2,
+						"steps": [
+							{
+								"at": {
+									"dx": 0.0,
+									"dy": 10.0,
+									"rel": "it",
+									"side": "front"
+								},
+								"do": "spawn",
+								"hp": 0,
+								"life": 3.0,
+								"look": "번개 화살",
+								"size": 0.6,
+								"speed": 7.0,
+								"touch": {
+									"once": true,
+									"steps": [
+										{
+											"do": "damage",
+											"n": 1,
+											"who": "hit"
+										}
+									],
+									"who": "foe"
+								},
+								"toward": "foe",
+								"vx": 0.0,
+								"vy": 0.0
+							}
+						]
+					},
+					"hp": 2,
+					"life": 8.0,
+					"look": "번개 드론",
+					"size": 1.0,
+					"speed": 1.2,
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "드론이 따라붙어 쏜다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"칼이 스침",
+				"칼을 다 보냄",
+				"정신을 모음"
+			],
+			"costs": [
+				[
+					{
+						"n": 3,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "강철 떠도는 검",
+			"name": "떠도는 검",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 1.0,
+				"guard": 3.0,
+				"score": 5.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": -60.0,
+						"dy": -90.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 1,
+					"life": 6.0,
+					"look": "강철 떠도는 검",
+					"size": 0.9,
+					"speed": 2.5,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				},
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": -140.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 1,
+					"life": 6.0,
+					"look": "강철 떠도는 검",
+					"size": 0.9,
+					"speed": 2.2,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				},
+				{
+					"at": {
+						"dx": 60.0,
+						"dy": -90.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 1,
+					"life": 6.0,
+					"look": "강철 떠도는 검",
+					"size": 0.9,
+					"speed": 2.8,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"toward": "foe",
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "칼 셋이 떠서 너를 쫓는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"숨 고름",
+				"어지러움",
+				"날개를 접음"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "no_move"
+					},
+					{
+						"n": 4,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "stun"
+					},
+					{
+						"n": 3,
+						"w": "no_move"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 5,
+						"w": "no_move"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "바람 파문",
+			"name": "벌떼 회피",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 6.3,
+				"score": 9.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "set",
+					"field": "invuln",
+					"value": 0.8,
+					"who": "me"
+				},
+				{
+					"blink": false,
+					"do": "move",
+					"speed": 10.0,
+					"to": {
+						"dx": -200.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"who": "me"
+				}
+			],
+			"text": "날개 소리 속에 숨는다."
+		}
+	]
+}

@@ -188,15 +188,57 @@ FORMS = {
     "잔상": ("move", {"n": 5, "trail": 1, "ground": 1}, "self", "move"), "사라짐": ("move", {"n": 18, "vanish": 1, "ground": 1}, "self", "move"),
     "나타남": ("move", {"n": 18, "appear": 1, "ground": 1}, "self", "move"),
 }
+# 소환물(포탑·드론·떠도는 검 …): 대본 spawn 물체의 모습으로 쓰기 좋게 되풀이해도 자연스럽다. 2000개 뒤에 원소마다 붙인다.
+#   하는 일 summon(부림), 블랙홀은 bind, 벽은 guard, 깃발은 aura.
+SUMMON_FORMS = {
+    "포탑": ("summon", {"kind": "turret", "ground": 1}, "self", "summon"),
+    "쌍포탑": ("summon", {"kind": "turret", "twin": 1, "ground": 1}, "self", "summon"),
+    "대포": ("summon", {"kind": "cannon", "ground": 1}, "self", "summon"),
+    "마탑": ("summon", {"kind": "tower", "ground": 1}, "self", "summon"),
+    "드론": ("summon", {"kind": "drone"}, "self", "summon"),
+    "떠도는 검": ("summon", {"kind": "swords", "n": 3}, "self", "summon"),
+    "토템": ("summon", {"kind": "totem", "ground": 1}, "self", "summon"),
+    "지뢰": ("summon", {"kind": "mine", "ground": 1}, "self", "summon"),
+    "수호령": ("summon", {"kind": "spirit"}, "self", "summon"),
+    "소환진": ("summon", {"kind": "circle", "ground": 1}, "self", "summon"),
+    "수정탑": ("summon", {"kind": "crystal", "ground": 1}, "self", "summon"),
+    "분신": ("summon", {"kind": "mirror", "ground": 1}, "self", "summon"),
+    "블랙홀": ("summon", {"kind": "hole"}, "hit", "bind"),
+    "벽": ("summon", {"kind": "wall", "ground": 1}, "self", "guard"),
+    "깃발": ("summon", {"kind": "banner", "ground": 1}, "self", "aura"),
+}
 # 그리는 꼴마다 그림 칸(가로·세로)과 기준점(땅이면 아래 가운데, 아니면 가운데)
 SHAPE_BOX = {"ring": (180, 120), "pillar": (160, 240), "burst": (170, 170), "beam": (260, 90), "rain": (180, 240),
              "arc": (170, 150), "orb": (120, 60), "spiral": (150, 190), "spike": (200, 150), "wave": (260, 120),
-             "aura": (130, 170), "dome": (150, 150), "bind": (140, 170), "flash": (160, 160), "heal": (130, 170), "move": (150, 160)}
+             "aura": (130, 170), "dome": (150, 150), "bind": (140, 170), "flash": (160, 160), "heal": (130, 170), "move": (150, 160),
+             "summon": (130, 130)}
+
+
+def summon_effects() -> list:
+    out = []
+    for fi, (fname, (shape, par, role, act)) in enumerate(SUMMON_FORMS.items()):
+        for ei, el in enumerate(ELEMS):
+            out.append({"ko": f"{el} {fname}", "proc": {"shape": shape, **par}, "elem": el, "act": act, "role": role,
+                        "seed": 5000 + fi * 31 + ei})
+    return out
+
+
+def extend(path: Path) -> None:
+    """그린 시트 없이도: 이미 있는 catalog.json의 앞 TOTAL개는 그대로 두고 소환물만 다시 붙인다."""
+    cat = json.loads(path.read_text())
+    cat["effects"] = cat["effects"][:TOTAL] + summon_effects()
+    cat["shapes"]["summon"] = {"w": SHAPE_BOX["summon"][0], "h": SHAPE_BOX["summon"][1]}
+    assert len({e["ko"].replace(" ", "") for e in cat["effects"]}) == len(cat["effects"])
+    path.write_text(json.dumps(cat, ensure_ascii=False, separators=(",", ":")))
+    print(f"effects {len(cat['effects'])}")
 
 
 def main() -> None:
     if sys.argv[1:] == ["--ids"]:
         print(" ".join(BASES))
+        return
+    if sys.argv[1:2] == ["--extend"]:
+        extend(Path(sys.argv[2]))
         return
     from PIL import Image
     src = Path(sys.argv[1])
@@ -240,6 +282,7 @@ def main() -> None:
     effects += [p for p in procs if p["ko"] not in drop]
     assert len(effects) == TOTAL, len(effects)
     assert len({e["ko"].replace(" ", "") for e in effects}) == TOTAL
+    effects += summon_effects()
     elems_out = {k: {"pal": v[0], "style": v[1]} for k, v in ELEMS.items()}
     cat = {"source": "patch-gg/pixelfx (MIT) + fx_proc.gd — tools/art/fx_pack.py", "elems": elems_out,
            "shapes": {k: {"w": w, "h": h} for k, (w, h) in SHAPE_BOX.items()}, "bases": bases, "effects": effects}

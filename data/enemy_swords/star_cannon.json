@@ -1,0 +1,276 @@
+{
+	"desc": "멀리서 별을 쏘아 올린다.",
+	"design": {
+		"aura": 8,
+		"blade": 12,
+		"curve": 0,
+		"fuller": 7,
+		"glow_hue": 50,
+		"grip": 7,
+		"guard": 10,
+		"hilt_mat": 6,
+		"length": 3,
+		"mat": 8,
+		"ornament": 2,
+		"tip": 2,
+		"width": 5
+	},
+	"engrave": "별 떨어진 언덕의 포수 칼",
+	"from_ai": true,
+	"fx": "별 대포",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "별 대포의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"반동에 다침",
+				"장전 중",
+				"귀가 울림"
+			],
+			"costs": [
+				[
+					{
+						"n": 4,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 4,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "별 대포",
+			"name": "별 대포",
+			"probe": {
+				"bind": 0.0,
+				"dist": 220.0,
+				"dmg": 6.0,
+				"guard": 1.0,
+				"score": 7.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": -70.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"every": {
+						"sec": 2.0,
+						"steps": [
+							{
+								"at": {
+									"dx": 30.0,
+									"dy": -20.0,
+									"rel": "it",
+									"side": "front"
+								},
+								"do": "spawn",
+								"hp": 0,
+								"life": 3.0,
+								"look": "별 구슬",
+								"size": 1.2,
+								"speed": 5.0,
+								"touch": {
+									"once": true,
+									"steps": [
+										{
+											"do": "damage",
+											"n": 2,
+											"who": "hit"
+										}
+									],
+									"who": "foe"
+								},
+								"toward": "foe",
+								"vx": 0.0,
+								"vy": 0.0
+							}
+						]
+					},
+					"hp": 3,
+					"life": 8.0,
+					"look": "별 대포",
+					"size": 1.2,
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "대포가 큰 별을 쏜다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"별가루에 긁힘",
+				"주문을 욈",
+				"하늘을 봄"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "별 마탑",
+			"name": "별 마탑",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.3,
+				"guard": 1.0,
+				"score": 1.8,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": -30.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"every": {
+						"sec": 1.2,
+						"steps": [
+							{
+								"at": {
+									"dx": 0.0,
+									"dy": -230.0,
+									"rel": "foe",
+									"side": "front"
+								},
+								"do": "spawn",
+								"hp": 0,
+								"life": 2.0,
+								"look": "별 화살",
+								"size": 0.6,
+								"touch": {
+									"once": true,
+									"steps": [
+										{
+											"do": "damage",
+											"n": 1,
+											"who": "hit"
+										}
+									],
+									"who": "foe"
+								},
+								"vx": 0.0,
+								"vy": 9.0
+							}
+						]
+					},
+					"hp": 3,
+					"life": 7.0,
+					"look": "별 마탑",
+					"size": 1.1,
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "마탑이 별비를 내린다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"기도함",
+				"넋을 나눔",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "빛 수호령",
+			"name": "수호령",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 2.7,
+				"score": 4.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": -60.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"every": {
+						"sec": 1.5,
+						"steps": [
+							{
+								"do": "set",
+								"field": "shield",
+								"value": 1.0,
+								"who": "me"
+							}
+						]
+					},
+					"hp": 0,
+					"life": 6.0,
+					"look": "빛 수호령",
+					"size": 1.0,
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "수호령이 곁에서 막아 준다."
+		}
+	]
+}

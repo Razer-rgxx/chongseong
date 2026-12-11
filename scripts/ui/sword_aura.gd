@@ -1,6 +1,6 @@
 class_name SwordAura
 extends Node2D
-## 검 둘레에 떠도는 오라: 1 불티, 2 번개, 3 서리, 4 검은 연기, 5 빛줄기.
+## 검 둘레에 떠도는 오라: 1 불티, 2 번개, 3 서리, 4 검은 연기, 5 빛줄기, 6 꽃잎, 7 별가루, 8 물방울, 9 독 거품, 10 바람결.
 ## 칸 단위로 그리고(검 그림과 같은 칸), 초당 12번만 바뀐다. 난수 대신 번호 해시라 같은 시간이면 같은 그림.
 
 const FPS: float = 12.0
@@ -95,3 +95,57 @@ func _draw() -> void:
 				var c: Color = color
 				c.a = 0.35 + 0.55 * h01(i, frame / 2 + 9)
 				draw_line(p.floor(), (p + Vector2(side * len * 0.5, -len)).floor(), c, 1.0)
+		6:  # 꽃잎: 날에서 떨어져 흔들리며 흩날린다
+			for i: int in 10 + more:
+				var period: float = 1.8 + h01(i, 1) * 1.2
+				var ph: float = fposmod(st / period + h01(i, 2), 1.0)
+				var side: float = -1.0 if i % 2 == 0 else 1.0
+				var p: Vector2 = spine_at(0.2 + h01(i, 3) * 0.8) + Vector2(side * (half + 1) + roundf(sin(ph * 7.0 + i) * 3.0) + side * ph * 6.0, roundf(ph * 16.0))
+				var c: Color = Color(1.0, 0.62, 0.8, 1.0 - ph * 0.9)
+				_dot(p, c)
+				if int(ph * 8.0) % 2 == 0:
+					_dot(p + Vector2(side, 0), Color(1.0, 0.82, 0.9, c.a))
+		7:  # 별가루: 날 둘레를 천천히 돌며 반짝
+			for i: int in 9 + more:
+				var u: float = fposmod(h01(i, 1) + st * (0.08 + 0.05 * h01(i, 2)), 1.0)
+				var side: float = sin(st * 2.0 + i * 1.7)
+				var p: Vector2 = spine_at(u) + Vector2(roundf(side * (half + 3.0)), 0)
+				var tw: float = h01(i, frame / 2 + 3)
+				var c: Color = color.lerp(Color.WHITE, 0.6)
+				c.a = 0.4 + 0.6 * tw
+				_dot(p, c)
+				if tw > 0.75:
+					_dot(p + Vector2(-1, 0), c)
+					_dot(p + Vector2(1, 0), c)
+					_dot(p + Vector2(0, -1), c)
+					_dot(p + Vector2(0, 1), c)
+		8:  # 물방울: 날 끝에서 맺혀 떨어진다
+			for i: int in 7 + more:
+				var period: float = 1.1 + h01(i, 1) * 0.8
+				var ph: float = fposmod(st / period + h01(i, 2), 1.0)
+				var p: Vector2 = spine_at(0.1 + h01(i, 3) * 0.85) + Vector2((h01(i, 4) - 0.5) * half * 2.0, roundf(ph * ph * 22.0))
+				var c: Color = Color(0.55, 0.8, 1.0, 1.0 - ph * 0.7)
+				_dot(p, c)
+				_dot(p + Vector2(0, -1), Color(0.85, 0.95, 1.0, c.a * 0.8))
+		9:  # 독 거품: 부풀어 오르다 터진다
+			for i: int in 9 + more:
+				var period: float = 1.3 + h01(i, 1) * 1.0
+				var ph: float = fposmod(st / period + h01(i, 2), 1.0)
+				var p: Vector2 = spine_at(h01(i, 3)) + Vector2((h01(i, 4) - 0.5) * half * 2.6, -roundf(ph * 12.0))
+				var r: float = 1.0 + ph * 2.0
+				var c: Color = Color(0.55, 0.95, 0.3, 0.9 * (1.0 - ph))
+				if ph < 0.85:
+					draw_arc(p.floor() + Vector2(0.5, 0.5), r, 0.0, TAU, 8, c, 1.0)
+				else:
+					_dot(p + Vector2(-2, 0), c)
+					_dot(p + Vector2(2, 0), c)
+					_dot(p + Vector2(0, -2), c)
+		10:  # 바람결: 날을 따라 휙휙 스치는 가는 줄
+			for i: int in 5 + more:
+				var period: float = 0.7 + h01(i, 1) * 0.5
+				var ph: float = fposmod(st / period + h01(i, 2), 1.0)
+				var side: float = -1.0 if i % 2 == 0 else 1.0
+				var u0: float = clampf(ph * 1.2 - 0.1, 0.0, 1.0)
+				var a: Vector2 = spine_at(u0) + Vector2(side * (half + 2 + h01(i, 3) * 3.0), 0)
+				var b: Vector2 = spine_at(clampf(u0 - 0.15, 0.0, 1.0)) + Vector2(side * (half + 2 + h01(i, 3) * 3.0), 0)
+				draw_line(a.floor(), b.floor(), Color(0.85, 1.0, 0.95, 0.75 * sin(ph * PI)), 1.0)

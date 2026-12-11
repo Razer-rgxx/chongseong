@@ -4,20 +4,21 @@ extends RefCounted
 ## AI가 고른 숫자에, 플레이어가 쓴 글로 만든 씨앗이 마지막 비틀기를 더한다(같은 입력이라도 글이 다르면 조금씩 다르다).
 ## 그림은 SwordPainter(scripts/ui)가 그린다. 여기는 숫자만.
 
-const BLADES: PackedStringArray = ["곧은 장검", "넓은 대검", "굽은 도", "톱날", "물결날", "쪼개진 쌍날", "끝이 갈라진 날", "수정 조각 날", "뼈 날", "각진 판 날"]
-const FULLERS: PackedStringArray = ["없음", "한 줄", "두 줄", "빛나는 홈", "뚫린 홈", "사슬무늬"]
-const GUARDS: PackedStringArray = ["십자", "날개", "초승달", "해살(가시 고리)", "해골", "뿔", "고리 여러 겹", "상자형"]
-const ORNAMENTS: PackedStringArray = ["없음", "고리 달기", "가시 띠", "사슬", "천 자락", "떠 있는 조각", "후광", "보석"]
-const GRIPS: PackedStringArray = ["짧은 손잡이·둥근 끝", "긴 양손 손잡이", "쇠줄 손잡이·보석 끝", "발톱이 쥔 구슬", "구슬 줄", "뼈 손잡이·가시 끝"]
-const MATERIALS: PackedStringArray = ["쇠", "금", "검정", "뼈", "수정", "핏빛"]
-const AURAS: PackedStringArray = ["없음", "불티", "번개", "서리", "검은 연기", "빛줄기"]
+const BLADES: PackedStringArray = ["곧은 장검", "넓은 대검", "굽은 도", "톱날", "물결날", "쪼개진 쌍날", "끝이 갈라진 날", "수정 조각 날", "뼈 날", "각진 판 날",
+	"낫날", "불꽃날", "이빨날", "도끼날", "깃털날", "번개날", "창날", "열쇠날"]
+const FULLERS: PackedStringArray = ["없음", "한 줄", "두 줄", "빛나는 홈", "뚫린 홈", "사슬무늬", "룬 새김", "물결 홈"]
+const GUARDS: PackedStringArray = ["십자", "날개", "초승달", "해살(가시 고리)", "해골", "뿔", "고리 여러 겹", "상자형", "톱니바퀴", "박쥐 날개", "S자 꼬임", "방패형", "나뭇가지"]
+const ORNAMENTS: PackedStringArray = ["없음", "고리 달기", "가시 띠", "사슬", "천 자락", "떠 있는 조각", "후광", "보석", "깃털 달기", "방울", "룬 고리", "부적 종이"]
+const GRIPS: PackedStringArray = ["짧은 손잡이·둥근 끝", "긴 양손 손잡이", "쇠줄 손잡이·보석 끝", "발톱이 쥔 구슬", "구슬 줄", "뼈 손잡이·가시 끝", "붕대 손잡이·술", "비늘 손잡이·용머리", "검은 가죽·고리 끝"]
+const MATERIALS: PackedStringArray = ["쇠", "금", "검정", "뼈", "수정", "핏빛", "청동", "옥", "흑요석", "얼음"]
+const AURAS: PackedStringArray = ["없음", "불티", "번개", "서리", "검은 연기", "빛줄기", "꽃잎", "별가루", "물방울", "독 거품", "바람결"]
 
 ## 키마다 [작은 값, 큰 값]. glow_hue는 0~359를 돈다.
 const RANGE: Dictionary = {
-	"blade": Vector2i(0, 9), "fuller": Vector2i(0, 5), "guard": Vector2i(0, 7), "ornament": Vector2i(0, 7),
-	"grip": Vector2i(0, 5), "length": Vector2i(1, 5), "width": Vector2i(1, 5), "curve": Vector2i(-3, 3),
-	"tip": Vector2i(0, 4), "mat": Vector2i(0, 5), "hilt_mat": Vector2i(0, 5), "glow_hue": Vector2i(0, 359),
-	"aura": Vector2i(0, 5),
+	"blade": Vector2i(0, 17), "fuller": Vector2i(0, 7), "guard": Vector2i(0, 12), "ornament": Vector2i(0, 11),
+	"grip": Vector2i(0, 8), "length": Vector2i(1, 5), "width": Vector2i(1, 5), "curve": Vector2i(-3, 3),
+	"tip": Vector2i(0, 4), "mat": Vector2i(0, 9), "hilt_mat": Vector2i(0, 9), "glow_hue": Vector2i(0, 359),
+	"aura": Vector2i(0, 10),
 }
 const KEYS: PackedStringArray = ["blade", "fuller", "guard", "ornament", "grip", "length", "width", "curve", "tip", "mat", "hilt_mat", "glow_hue", "aura"]
 

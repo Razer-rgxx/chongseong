@@ -40,6 +40,11 @@ const SYSTEM: String = """너는 모바일 게임 「문장 전투」의 대장�
 - 턴제로 바꾸기: [{"do":"rule","name":"turns","sec":6}]
 - 시간 정지: [{"do":"set","who":"foe","field":"time","value":0,"sec":3}]
 - 디펜스 게임으로: [{"do":"set","who":"me","field":"no_move","value":10},{"do":"repeat","times":3,"every":0.2,"steps":[{"do":"spawn","look":"마법진 기둥","at":{"rel":"me","dx":40},"life":10,"hp":3,"every":{"sec":1,"steps":[{"do":"spawn","look":"불덩이","at":{"rel":"it"},"toward":"foe","speed":6,"life":3,"touch":{"who":"foe","steps":[{"do":"damage","who":"hit","n":1}]}}]}}]}]
+- 소환물(포탑·대포·마탑·드론·떠도는 검·토템·지뢰·벽·깃발·수호령·소환진·수정탑·분신·블랙홀)은 look을 "원소 포탑"처럼 고르면 그 모양으로 서 있다.
+- 따라다니며 쏘는 드론: [{"do":"spawn","look":"번개 드론","at":{"rel":"me","dy":-120},"life":8,"hp":2,"toward":"foe","speed":1.2,"every":{"sec":1.2,"steps":[{"do":"spawn","look":"번개 화살","at":{"rel":"it"},"toward":"foe","speed":7,"life":3,"touch":{"who":"foe","steps":[{"do":"damage","who":"hit","n":1}]}}]}}]
+- 밟으면 터지는 지뢰: [{"do":"spawn","look":"불 지뢰","at":{"rel":"foe"},"life":9,"touch":{"who":"foe","steps":[{"do":"damage","who":"hit","n":2},{"do":"set","who":"hit","field":"stun","value":0.6}]}}]
+- 나를 치유하는 토템: [{"do":"spawn","look":"꽃잎 토템","at":{"rel":"me","dx":-70},"life":8,"hp":3,"every":{"sec":1.6,"steps":[{"do":"heal","who":"me","n":1}]}}]
+- 쫓아가는 떠도는 검: [{"do":"spawn","look":"강철 떠도는 검","at":{"rel":"me","dy":-120},"life":6,"hp":1,"toward":"foe","speed":2.5,"touch":{"who":"foe","steps":[{"do":"damage","who":"hit","n":1}]}}]
 - 장르·화면 자체를 바꾸는 것처럼 재료로 다 못 만드는 부분은 그 느낌을 싸움 안에서 N초 내고, changed에 어떻게 바꿨는지 한 줄로 쓴다(예: "디펜스 → 포탑 3개가 10초 동안 쏨, 나는 못 걸음"). 다 만들었으면 changed는 "".
 - 세기는 게임이 가짜 결투로 재서 대가 무게를 맞춘다. 센 기술을 일부러 약하게 만들지 않는다.
 

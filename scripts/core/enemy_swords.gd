@@ -31,6 +31,13 @@ const FILES: PackedStringArray = [
 	"res://data/enemy_swords/twin_moon.json",
 	"res://data/enemy_swords/lava_smith.json",
 	"res://data/enemy_swords/root_warden.json",
+	# 포탑·드론·토템·지뢰 같은 소환물로 싸우는 검
+	"res://data/enemy_swords/turret_smith.json",
+	"res://data/enemy_swords/drone_hive.json",
+	"res://data/enemy_swords/totem_shaman.json",
+	"res://data/enemy_swords/mine_sapper.json",
+	"res://data/enemy_swords/crystal_spire.json",
+	"res://data/enemy_swords/star_cannon.json",
 ]
 
 

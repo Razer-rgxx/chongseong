@@ -1158,6 +1158,15 @@ func test_enemy_swords() -> void:
 			for cand: Variant in sk.costs:
 				check(absf(Balance.cost_score(cand, T) - target) <= T.tolerance, "적 검도 무게가 맞음")
 	check(EnemySwords.FILES.size() >= 20, "적 검 20자루 넘게")
+	# 소환물 검: 첫 기술이 서 있는 소환물(every)이고, 그 모양이 소환 이펙트다
+	for id: String in ["turret_smith", "drone_hive", "totem_shaman", "crystal_spire", "star_cannon"]:
+		var ss: SwordData = EnemySwords.load_file("res://data/enemy_swords/%s.json" % id)
+		check(ss != null and FxMatch.act_of_skill(ss.skills[0]) == "summon", "소환물 검 %s → 소환" % id)
+		var look: String = String((ss.skills[0].steps[0] as Dictionary).get("look", "")) if ss != null else ""
+		check(FxCatalog.act_of(FxCatalog.find(look)) == "summon", "소환물 모양 %s" % look)
+	var ms: SwordData = EnemySwords.load_file("res://data/enemy_swords/mine_sapper.json")
+	check(FxCatalog.act_of(FxCatalog.find(String((ms.skills[0].steps[0]["steps"][0] as Dictionary)["look"]))) == "summon", "지뢰도 소환 모양")
+	check(ForgePrompt.system().contains("불 지뢰") and ForgePrompt.system().contains("번개 드론"), "대장간 예: 드론·지뢰")
 	# 이름은 모두 다르고, 대본 검은 싸우는 법(쓰는 동작·규칙)이 검마다 다르다
 	var names: Dictionary = {}
 	var kinds: Dictionary = {}
@@ -1605,7 +1614,7 @@ func test_shop() -> void:
 func good_json() -> Dictionary:
 	return {
 		"sword": {"name": "새벽 칼", "desc": "해 뜨는 쪽을 가리키는 칼.",
-			"design": {"blade": 12, "fuller": 3, "guard": 1, "ornament": 7, "grip": 2, "length": 9, "width": 0,
+			"design": {"blade": 99, "fuller": 3, "guard": 1, "ornament": 7, "grip": 2, "length": 9, "width": 0,
 				"curve": -8, "tip": 3, "mat": 4, "hilt_mat": 1, "glow_hue": 400, "aura": 5},
 			"fx": {"kind": "beam", "hue": 45}},
 		"skills": [
@@ -1629,7 +1638,7 @@ func test_ai_json_ok() -> void:
 		return
 	var s: SwordData = r["sword"]
 	var dz: Dictionary = s.design
-	check(dz["blade"] == 9 and dz["length"] == 5 and dz["width"] == 1 and dz["curve"] == -3 and dz["glow_hue"] == 40, "디자인 숫자 자름 %s" % str(dz))
+	check(dz["blade"] == SwordDesign.BLADES.size() - 1 and dz["length"] == 5 and dz["width"] == 1 and dz["curve"] == -3 and dz["glow_hue"] == 40, "디자인 숫자 자름 %s" % str(dz))
 	check(s.engrave == "", "표 글 없으면 새긴 글 없음")
 	check(s.skills[2].costs.size() == 3, "대가 후보가 1개면 코드가 3개로 채움")
 	check(s.skills[1].cost_names[1] == "칼날 금", "대가 이름 이어짐")
@@ -1847,7 +1856,7 @@ func test_slash_reach_matches_tip() -> void:
 
 
 func test_fx_catalog() -> void:
-	check(FxCatalog.count() == 2000, "이펙트 2000개 (%d)" % FxCatalog.count())
+	check(FxCatalog.count() == 2300, "이펙트 2300개 (%d)" % FxCatalog.count())
 	var names: Dictionary = {}
 	var procs: int = 0
 	var shapes: Dictionary = {}
@@ -1861,12 +1870,12 @@ func test_fx_catalog() -> void:
 			if not FxCatalog.elems().has(FxCatalog.elem_of(i)) or not FxCatalog.name_of(i).begins_with(FxCatalog.elem_of(i) + " "):
 				check(false, "게임이 그리는 것 이름 = 원소 모양: " + FxCatalog.name_of(i))
 				break
-		if not ["attack", "bind", "guard", "heal", "aura", "move"].has(FxCatalog.act_of(i)) or not ["dir", "shot", "hit", "self"].has(FxCatalog.role_of(i)):
+		if not ["attack", "bind", "guard", "heal", "aura", "move", "summon"].has(FxCatalog.act_of(i)) or not ["dir", "shot", "hit", "self"].has(FxCatalog.role_of(i)):
 			check(false, "하는 일·자리: " + FxCatalog.name_of(i))
 			break
 	check(names.size() == FxCatalog.count(), "이펙트 이름 겹침 없음(띄어쓰기 빼고도)")
 	check(procs >= 1800 and FxCatalog.count() - procs == (FxCatalog.data()["bases"] as Array).size(), "그린 것 %d + 게임이 그리는 것 %d" % [FxCatalog.count() - procs, procs])
-	check(FxCatalog.elems().size() == 20 and shapes.size() == 16, "원소 %d가지, 그리는 꼴 %d가지" % [FxCatalog.elems().size(), shapes.size()])
+	check(FxCatalog.elems().size() == 20 and shapes.size() == 17, "원소 %d가지, 그리는 꼴 %d가지" % [FxCatalog.elems().size(), shapes.size()])
 	var missing: int = 0
 	for b: Variant in FxCatalog.data()["bases"]:
 		if not ResourceLoader.exists(FxSheet.DIR + String(b["key"]) + ".png"):
@@ -2626,7 +2635,7 @@ func test_wardrobe() -> void:
 	check(not Wardrobe.wear(st, "cape:navy"), "안 산 것은 못 입음")
 	check(Wardrobe.buy(st, "cape:navy") and st.coins == 40 and Wardrobe.wear(st, "cape:navy") and st.cape == "navy", "망토 사고 입기")
 	check(Wardrobe.why_not(st, "cape:navy") == "이미 있음" and Wardrobe.why_not(st, "cape:white") == "동전 모자람", "못 사는 까닭")
-	check(Wardrobe.price("cape:nope") < 0 and Wardrobe.price("aura:9") < 0 and Wardrobe.price("aura:0") == 0, "없는 것")
+	check(Wardrobe.price("cape:nope") < 0 and Wardrobe.price("aura:%d" % SwordDesign.AURAS.size()) < 0 and Wardrobe.price("aura:0") == 0, "없는 것")
 	st.coins = 200
 	check(Wardrobe.buy(st, "glow:jade") and Wardrobe.wear(st, "glow:jade") and int(st.sword.design["glow_hue"]) == 140, "검 빛 색")
 	check(Wardrobe.buy(st, "aura:3") and Wardrobe.wear(st, "aura:3") and int(st.sword.design["aura"]) == 3, "검 오라")

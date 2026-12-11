@@ -31,6 +31,21 @@ const JOSA: String = "을를이가의로에과와은는도만처"
 ## 모양 → [글 낱말들, 이펙트 모양 이름들]. 글에 낱말이 있으면 그 모양을 먼저 고른다.
 ## 모양 이름은 게임이 그리는 것은 모양 부분, 그린 것은 이름 전체와 견준다(한 글자는 똑같아야, 두 글자 이상은 들어 있으면).
 const SHAPES: Array = [
+	[["쌍포탑", "두 포탑"], ["쌍포탑"]],
+	[["포탑", "터렛", "포대"], ["포탑", "쌍포탑"]],
+	[["대포", "포격"], ["대포"]],
+	[["마탑", "탑을 세"], ["마탑"]],
+	[["드론", "기계 새"], ["드론"]],
+	[["비검", "검을 띄", "떠도는 검", "날아다니는 검"], ["떠도는 검"]],
+	[["토템", "장승"], ["토템"]],
+	[["지뢰", "설치", "함정"], ["지뢰", "덫"]],
+	[["수호령", "정령", "혼을 부"], ["수호령"]],
+	[["소환진", "마법진"], ["소환진"]],
+	[["수정탑"], ["수정탑"]],
+	[["분신", "환영", "그림자 분"], ["분신"]],
+	[["블랙홀", "빨아들"], ["블랙홀", "소용돌이"]],
+	[["벽을", "장벽", "성벽"], ["벽"]],
+	[["깃발", "군기"], ["깃발"]],
 	[["내려치", "내려베", "내려찍", "내리친", "내리쳐", "내려친", "내려벤"], ["내려"]],
 	[["올려치", "올려베", "올려", "치켜"], ["올려"]],
 	[["찌르", "찌른", "찔러", "꿰뚫", "관통", "찌름"], ["찌르기", "창", "화살"]],
@@ -52,6 +67,7 @@ const SHAPES: Array = [
 ]
 ## 하는 일 → 낱말(대본으로 못 정할 때)
 const ACT_WORDS: Dictionary = {
+	"summon": ["소환", "포탑", "터렛", "드론", "토템", "지뢰", "설치", "불러", "부른", "분신", "비검"],
 	"guard": ["막", "방패", "방벽", "보호", "결계", "수호", "버티"],
 	"heal": ["치유", "회복", "치료", "재생", "숨 돌리"],
 	"bind": ["묶", "속박", "사슬", "멈추", "얼려", "가두", "옭아", "봉인", "기절"],
@@ -98,10 +114,12 @@ static func elem_of_text(text: String) -> String:
 	return best
 
 
-## 기술이 하는 일: attack · shot(날려 때림) · bind · guard · heal · move · aura.
+## 기술이 하는 일: summon(가만히 있으며 되풀이하는 물체: 포탑·토템 …) · attack · shot(날려 때림) · bind · guard · heal · move · aura.
 static func act_of_skill(sk: SwordData.Skill) -> String:
 	var f: Dictionary = {}
 	_scan(sk.run_steps(), f)
+	if f.has("summon"):
+		return "summon"
 	if f.has("shot"):
 		return "shot"
 	if f.has("attack"):
@@ -147,6 +165,9 @@ static func _scan(steps: Array, f: Dictionary) -> void:
 				else:
 					f["bind"] = true
 			"spawn":
+				# 스스로 무언가를 하는 물체(쏘는 포탑·따라다니는 드론·치유 토템)는 소환
+				if typeof(d.get("every")) == TYPE_DICTIONARY:
+					f["summon"] = true
 				if d.has("toward") or absf(float(d.get("vx", 0.0))) > 0.0:
 					var sub: Dictionary = {}
 					if typeof(d.get("touch")) == TYPE_DICTIONARY:
@@ -200,6 +221,8 @@ static func fits(idx: int, act: String) -> bool:
 			return a == "guard"
 		"bind":
 			return a == "bind"
+		"summon":
+			return a == "summon"
 		_:
 			return a == "aura"
 

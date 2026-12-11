@@ -1,0 +1,303 @@
+{
+	"desc": "밟는 곳마다 터진다.",
+	"design": {
+		"aura": 0,
+		"blade": 11,
+		"curve": 0,
+		"fuller": 0,
+		"glow_hue": 10,
+		"grip": 4,
+		"guard": 11,
+		"hilt_mat": 7,
+		"length": 2,
+		"mat": 1,
+		"ornament": 9,
+		"tip": 0,
+		"width": 4
+	},
+	"engrave": "무너진 굴을 판 공병의 칼",
+	"from_ai": true,
+	"fx": "불 지뢰",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "지뢰 공병의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"화약이 튐",
+				"심지를 감음",
+				"귀가 멍함"
+			],
+			"costs": [
+				[
+					{
+						"n": 4,
+						"w": "self_hp"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 4,
+						"w": "no_attack"
+					},
+					{
+						"n": 5,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 3,
+						"w": "stun"
+					},
+					{
+						"n": 5,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "불 지뢰",
+			"name": "지뢰 깔기",
+			"probe": {
+				"bind": 1.1,
+				"dist": 40.0,
+				"dmg": 6.0,
+				"guard": 6.7,
+				"score": 17.8,
+				"win": false
+			},
+			"steps": [
+				{
+					"do": "repeat",
+					"every": 0.25,
+					"steps": [
+						{
+							"at": {
+								"dx": 0.0,
+								"dy": 0.0,
+								"rel": "foe",
+								"side": "front"
+							},
+							"do": "spawn",
+							"hp": 0,
+							"life": 9.0,
+							"look": "불 지뢰",
+							"size": 0.9,
+							"touch": {
+								"once": true,
+								"steps": [
+									{
+										"do": "damage",
+										"n": 2,
+										"who": "hit"
+									},
+									{
+										"do": "set",
+										"field": "stun",
+										"value": 0.6,
+										"who": "hit"
+									}
+								],
+								"who": "foe"
+							},
+							"vx": 0.0,
+							"vy": 0.0
+						}
+					],
+					"times": 3
+				}
+			],
+			"text": "네 발밑에 지뢰 셋."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"힘을 씀",
+				"손이 까짐",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 3,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 5,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "바위 벽",
+			"name": "바위 벽",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 4.7,
+				"guard": 3.3,
+				"score": 9.7,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 90.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 4,
+					"life": 6.0,
+					"look": "바위 벽",
+					"size": 1.2,
+					"touch": {
+						"once": false,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							},
+							{
+								"do": "add",
+								"field": "vx",
+								"value": 8.0,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "벽이 솟아 길을 막는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"손이 얼음",
+				"덫을 놓음",
+				"냉기"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "서리 지뢰",
+			"name": "서리 지뢰",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 0.3,
+				"guard": 0.7,
+				"score": 1.3,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 80.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 9.0,
+					"look": "서리 지뢰",
+					"size": 1.0,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							},
+							{
+								"do": "set",
+								"field": "no_move",
+								"value": 1.5,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"vx": 0.0,
+					"vy": 0.0
+				},
+				{
+					"at": {
+						"dx": -80.0,
+						"dy": 0.0,
+						"rel": "foe",
+						"side": "front"
+					},
+					"do": "spawn",
+					"hp": 0,
+					"life": 9.0,
+					"look": "서리 지뢰",
+					"size": 1.0,
+					"touch": {
+						"once": true,
+						"steps": [
+							{
+								"do": "damage",
+								"n": 1,
+								"who": "hit"
+							},
+							{
+								"do": "set",
+								"field": "no_move",
+								"value": 1.5,
+								"who": "hit"
+							}
+						],
+						"who": "foe"
+					},
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "밟으면 얼어붙는다."
+		}
+	]
+}

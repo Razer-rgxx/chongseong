@@ -22,11 +22,11 @@ const CURVE_PX: float = 3.0
 ## 손이 쥐는 곳: 날밑 가운데에서 아래로.
 const HAND_DY: int = 6
 ## 장식이 붙는 곳(0 없음), 날 뒤에 그리는 장식.
-const ORN_AT: PackedStringArray = ["", "guard", "base", "guard", "guard", "mid", "guard", "guard"]
-const ORN_BEHIND: Array[int] = [5, 6]
+const ORN_AT: PackedStringArray = ["", "guard", "base", "guard", "guard", "mid", "guard", "guard", "guard", "guard", "mid", "guard"]
+const ORN_BEHIND: Array[int] = [5, 6, 10]
 const GLYPH_STEP: int = 6
 
-## 재질마다 어두움 → 밝음 6색(쇠, 금, 검정, 뼈, 수정, 핏빛).
+## 재질마다 어두움 → 밝음 6색(쇠, 금, 검정, 뼈, 수정, 핏빛, 청동, 옥, 흑요석, 얼음).
 const RAMPS: Array = [
 	[Color("1c2028"), Color("3a4250"), Color("66727f"), Color("9eaab6"), Color("d4dee8"), Color("ffffff")],
 	[Color("2c1a06"), Color("6c4610"), Color("ae7c22"), Color("dcae40"), Color("f8e494"), Color("fffbe4")],
@@ -34,6 +34,10 @@ const RAMPS: Array = [
 	[Color("2c2418"), Color("5e5240"), Color("968a6e"), Color("c8bc9c"), Color("ebe2c8"), Color("fffaf0")],
 	[Color("1c1244"), Color("343c92"), Color("5480d0"), Color("84c2f2"), Color("c4f0ff"), Color("ffffff")],
 	[Color("1c0408"), Color("4c0c16"), Color("861a28"), Color("c03242"), Color("ee6e70"), Color("ffd2d0")],
+	[Color("1e1008"), Color("4e2c12"), Color("8a5424"), Color("b87c38"), Color("6fae94"), Color("d8f0dc")],
+	[Color("06200e"), Color("14482a"), Color("2a7a4a"), Color("52b07a"), Color("9ee0b8"), Color("e8fff0")],
+	[Color("050308"), Color("120c1c"), Color("231a36"), Color("3c2e5c"), Color("8a6cd0"), Color("e6dcff")],
+	[Color("123050"), Color("2a5c8a"), Color("5c9cc8"), Color("9cd2ee"), Color("d8f4ff"), Color("ffffff")],
 ]
 
 const MARK_GLOW: int = 0x00ff00ff
@@ -224,8 +228,8 @@ static func recolor(img: Image, mat: int, glow: Color, glow_img: Image, at: Vect
 					continue
 				var idx: int = clampi(roundi((l - 0.1) / 0.8 * 5.0), 0, 5)
 				var nc: Color = ramp[idx]
-				if mat == 4:
-					nc.a = 0.9
+				if mat == 4 or mat == 9:
+					nc.a = 0.9 if mat == 4 else 0.84
 				out.set_pixel(x, y, nc)
 			elif c.g > c.r + 0.2 and c.g > c.b + 0.12:
 				out.set_pixel(x, y, Color.from_hsv(glow.h, clampf(c.s, 0.4, 0.95), c.v, c.a))

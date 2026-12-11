@@ -5,7 +5,7 @@ extends Node2D
 ## 보이기만 한다: 알갱이 자리는 이 노드만의 rng(이펙트 번호로 씨앗)로 처음에 정해 둔다.
 
 const DUR: Dictionary = {"rain": 1.15, "pillar": 1.05, "aura": 1.2, "bind": 1.2, "dome": 1.2, "heal": 1.2, "spiral": 1.15,
-	"orb": 0.6, "flash": 0.7, "arc": 0.6, "move": 0.8}
+	"orb": 0.6, "flash": 0.7, "arc": 0.6, "move": 0.8, "summon": 1.4}
 const ADD_STYLES: PackedStringArray = ["flame", "glow", "spark", "bolt", "star", "wisp"]
 
 var t: float = 0.0
@@ -154,6 +154,7 @@ func _draw() -> void:
 		"flash": _flash(u)
 		"heal": _heal(u)
 		"move": _move(u)
+		"summon": _summon(u)
 
 
 func _out(x: float) -> float:
@@ -714,3 +715,315 @@ func _move(u: float) -> void:
 		part(at, -dv if vanish else dv, u, 4.0)
 	var core: float = (u if vanish else 1.0 - u)
 	draw_rect(Rect2(-2.0, -100.0 * core, 4.0, 100.0 * core), col(1.0, 0.5 * core))
+
+
+# ---------- 소환물(포탑·드론·떠도는 검 …): 되풀이해도 자연스럽게 ----------
+
+func _metal(h: float = 0.0) -> Color:
+	return Color("2a2d38").lerp(col(0.25), 0.35).lightened(h)
+
+
+## 떠오르는 원소 알갱이(소환물 둘레).
+func _motes(u: float, c: Vector2, w: float, h: float, n: int) -> void:
+	for i: int in mini(n, _parts.size()):
+		var q: Array = _parts[i]
+		var f: float = fposmod(u * float(q[1]) + float(q[2]), 1.0)
+		part(c + Vector2(float(q[4]) * w, -f * h + float(q[5]) * 4.0), Vector2.UP, f, 3.0 * float(q[3]))
+
+
+func _summon(u: float) -> void:
+	match String(p.get("kind", "turret")):
+		"turret": _turret(u, num("twin") > 0.0)
+		"cannon": _cannon(u)
+		"tower": _tower(u)
+		"drone": _drone(u)
+		"swords": _swords(u)
+		"totem": _totem(u)
+		"mine": _mine(u)
+		"spirit": _spirit(u)
+		"circle": _circle(u)
+		"crystal": _crystal(u)
+		"mirror": _mirror(u)
+		"hole": _hole(u)
+		"wall": _wall(u)
+		"banner": _banner(u)
+
+
+## 쏘는 불꽃: 총구 at, 쏜 뒤 f(0~1).
+func _muzzle(at: Vector2, f: float, big: float = 1.0) -> void:
+	if f < 0.16:
+		var k: float = 1.0 - f / 0.16
+		draw_circle(at, (5.0 + 6.0 * k) * big, col(0.7, 0.45 * k))
+		draw_circle(at, (2.0 + 4.0 * k) * big, col(1.0, k))
+		for r: int in 5:
+			var a: float = -0.9 + r * 0.45
+			draw_line(at, at + Vector2.from_angle(a) * (8.0 + 8.0 * k) * big, col(0.95, k), 2.0)
+	if f < 0.55:
+		var b: Vector2 = at + Vector2(f * 150.0, 0)
+		draw_line(b - Vector2(10, 0), b, col(0.7, 0.6 * (1.0 - f)), 3.0 * big)
+		px(b, 5.0 * big, col(1.0, 1.0 - f))
+
+
+func _turret(u: float, twin: bool) -> void:
+	var m: Color = _metal()
+	draw_colored_polygon(PackedVector2Array([Vector2(-22, 0), Vector2(22, 0), Vector2(15, -13), Vector2(-15, -13)]), m)
+	draw_line(Vector2(-15, -13), Vector2(15, -13), _metal(0.25), 2.0)
+	draw_rect(Rect2(-18, -4, 36, 3), _metal(-0.1))
+	var hc: Vector2 = Vector2(0, -24)
+	var fires: Array = [0.0, 0.5] if twin else [0.0]
+	for b: int in fires.size():
+		var dy: float = (-4.0 if b == 0 else 4.0) if twin else 0.0
+		var f: float = fposmod(u - float(fires[b]), 1.0)
+		var rec: float = 5.0 * (1.0 - f / 0.2) if f < 0.2 else 0.0
+		var w: float = 5.0 if twin else 7.0
+		draw_rect(Rect2(hc.x + 4.0 - rec, hc.y + dy - w * 0.5, 26.0, w), _metal(0.05))
+		draw_line(Vector2(hc.x + 4.0 - rec, hc.y + dy - w * 0.5), Vector2(hc.x + 30.0 - rec, hc.y + dy - w * 0.5), _metal(0.3), 1.0)
+		draw_rect(Rect2(hc.x + 26.0 - rec, hc.y + dy - w * 0.5 - 1.0, 5.0, w + 2.0), _metal(0.15))
+		_muzzle(Vector2(hc.x + 33.0 - rec, hc.y + dy), f)
+	draw_circle(hc, 12.0, m)
+	draw_arc(hc, 12.0, PI * 1.1, PI * 1.9, 12, _metal(0.3), 2.0)
+	var pulse: float = 0.5 + 0.5 * sin(u * TAU * 2.0)
+	draw_circle(hc, 8.0, col(0.6, 0.3 + 0.2 * pulse))
+	draw_circle(hc, 3.5 + pulse, col(1.0))
+	_motes(u, Vector2(0, -6), 14.0, 30.0, 6)
+
+
+func _cannon(u: float) -> void:
+	var f: float = u
+	var rec: float = 7.0 * (1.0 - f / 0.25) if f < 0.25 else 0.0
+	var dir: Vector2 = Vector2.from_angle(-0.32)
+	var root: Vector2 = Vector2(-4, -16) - dir * rec
+	var nrm: Vector2 = dir.orthogonal()
+	var tip: Vector2 = root + dir * 38.0
+	draw_colored_polygon(PackedVector2Array([root + nrm * 7.0 - dir * 6.0, tip + nrm * 5.5, tip - nrm * 5.5, root - nrm * 7.0 - dir * 6.0]), _metal(0.05))
+	draw_line(root - nrm * 7.0 - dir * 6.0, tip - nrm * 5.5, _metal(0.3), 2.0)
+	draw_colored_polygon(PackedVector2Array([tip + nrm * 7.0, tip + nrm * 7.0 + dir * 4.0, tip - nrm * 7.0 + dir * 4.0, tip - nrm * 7.0]), _metal(0.2))
+	draw_colored_polygon(PackedVector2Array([Vector2(-20, -6), Vector2(14, -6), Vector2(6, -20), Vector2(-14, -20)]), _metal(-0.05))
+	for wx: float in [-12.0, 8.0]:
+		var c: Vector2 = Vector2(wx, -7)
+		draw_circle(c, 7.0, _metal(-0.15))
+		draw_arc(c, 7.0, 0.0, TAU, 16, _metal(0.25), 2.0)
+		for k: int in 3:
+			var a: float = k * PI / 3.0 + u * 2.0
+			draw_line(c - Vector2.from_angle(a) * 6.0, c + Vector2.from_angle(a) * 6.0, _metal(0.2), 1.0)
+	draw_circle(root, 4.0, col(0.9, 0.6 + 0.4 * sin(u * TAU)))
+	_muzzle(tip + dir * 6.0, f, 1.6)
+	if f < 0.6:
+		for i: int in 6:
+			var q: Array = _parts[i]
+			var g: float = f / 0.6
+			draw_circle(tip + dir * 8.0 + Vector2(float(q[4]) * 10.0 + g * 8.0, -g * 18.0 + float(q[5]) * 6.0), 4.0 + 6.0 * g, Color(col(0.3), 0.5 * (1.0 - g)))
+
+
+func _tower(u: float) -> void:
+	var m: Color = _metal(0.05)
+	draw_colored_polygon(PackedVector2Array([Vector2(-14, 0), Vector2(14, 0), Vector2(10, -54), Vector2(-10, -54)]), m)
+	for r: int in 6:
+		var y: float = -8.0 - r * 8.0
+		draw_line(Vector2(-13 + r * 0.5, y), Vector2(13 - r * 0.5, y), _metal(-0.12), 1.0)
+		var off: float = 4.0 if r % 2 == 0 else -3.0
+		draw_line(Vector2(off, y), Vector2(off, y + 8.0), _metal(-0.12), 1.0)
+	draw_rect(Rect2(-4, -40, 8, 11), col(0.85, 0.7 + 0.3 * sin(u * TAU * 3.0)))
+	draw_colored_polygon(PackedVector2Array([Vector2(-14, -54), Vector2(14, -54), Vector2(0, -70)]), _metal(0.2))
+	var orb: Vector2 = Vector2(0, -78 + sin(u * TAU) * 2.0)
+	draw_circle(orb, 10.0, col(0.6, 0.3))
+	draw_circle(orb, 5.5, col(1.0))
+	var f: float = fposmod(u - 0.1, 1.0)
+	if f < 0.25:
+		var k: float = 1.0 - f / 0.25
+		var end: Vector2 = orb + Vector2(70, 40)
+		var mid: Vector2 = orb.lerp(end, 0.5) + Vector2(0, -8)
+		draw_polyline(PackedVector2Array([orb, mid, end]), col(0.8, 0.5 * k), 6.0)
+		draw_polyline(PackedVector2Array([orb, mid, end]), col(1.0, k), 2.0)
+		draw_circle(end, 6.0 * k, col(1.0, k))
+	_motes(u, Vector2(0, -60), 12.0, 26.0, 6)
+
+
+func _drone(u: float) -> void:
+	var c: Vector2 = Vector2(0, sin(u * TAU) * 4.0)
+	for i: int in 4:
+		var q: Array = _parts[i]
+		var f: float = fposmod(u * 2.0 + float(q[2]), 1.0)
+		part(c + Vector2(float(q[4]) * 6.0, 8.0 + f * 16.0), Vector2.DOWN, f, 3.0)
+	draw_line(c + Vector2(0, -7), c + Vector2(0, -12), _metal(0.2), 2.0)
+	var l: float = 18.0 * absf(cos(u * TAU * 7.0)) + 4.0
+	draw_line(c + Vector2(-l, -13), c + Vector2(l, -13), Color(_metal(0.45), 0.8), 2.0)
+	draw_line(c + Vector2(-18, -13), c + Vector2(18, -13), Color(_metal(0.45), 0.15), 3.0)
+	draw_colored_polygon(ellipse(c, 15.0, 7.0), _metal())
+	draw_polyline(ellipse(c, 15.0, 7.0, PI, TAU, 12), _metal(0.3), 1.5)
+	draw_rect(Rect2(c + Vector2(-13, 5), Vector2(4, 4)), _metal(-0.1))
+	draw_rect(Rect2(c + Vector2(9, 5), Vector2(4, 4)), _metal(-0.1))
+	var blink: float = 1.0 if fposmod(u * 3.0, 1.0) < 0.8 else 0.3
+	draw_circle(c + Vector2(9, 0), 5.0, col(0.6, 0.35 * blink))
+	draw_circle(c + Vector2(9, 0), 2.5, col(1.0, blink))
+	var f2: float = fposmod(u - 0.3, 1.0)
+	if f2 < 0.3:
+		var k: float = 1.0 - f2 / 0.3
+		draw_line(c + Vector2(12, 1), c + Vector2(80, 26), col(1.0, k), 2.0)
+		draw_line(c + Vector2(12, 1), c + Vector2(80, 26), col(0.7, 0.4 * k), 5.0)
+
+
+func _swords(u: float) -> void:
+	var n: int = maxi(1, int(num("n", 3.0)))
+	for i: int in n:
+		var ph: float = u * TAU + i * TAU / n
+		var base: Vector2 = Vector2(-20.0 + i * 20.0, -8.0 + sin(ph) * 6.0 - (8.0 if i == 1 else 0.0))
+		var a: float = -0.35 + 0.12 * sin(ph + 1.0)
+		var d: Vector2 = Vector2.from_angle(a)
+		var nn: Vector2 = d.orthogonal()
+		draw_line(base - d * 10.0, base - d * 2.0, col(0.6, 0.25), 6.0)
+		var tip: Vector2 = base + d * 24.0
+		draw_colored_polygon(PackedVector2Array([base + nn * 2.5, tip, base - nn * 2.5]), Color("d8dde8").lerp(col(0.85), 0.35))
+		draw_line(base, tip, col(1.0, 0.9), 1.0)
+		draw_line(base + nn * 6.0, base - nn * 6.0, _metal(0.3), 2.5)
+		draw_line(base, base - d * 7.0, _metal(-0.05), 3.0)
+		draw_circle(base - d * 8.0, 2.0, col(1.0))
+
+
+func _totem(u: float) -> void:
+	for b: int in 3:
+		var y0: float = -b * 15.0
+		var w: float = 11.0 - b
+		draw_rect(Rect2(-w, y0 - 15.0, w * 2.0, 15.0), Color("3a2a1c").lerp(col(0.3), 0.3).lightened(b * 0.05))
+		draw_line(Vector2(-w, y0 - 15.0), Vector2(w, y0 - 15.0), Color("6a5034").lerp(col(0.5), 0.3), 2.0)
+		var on: float = 0.5 + 0.5 * sin(u * TAU * 2.0 + b * 1.7)
+		px(Vector2(-4, y0 - 9.0), 3.0, col(1.0, 0.4 + 0.6 * on))
+		px(Vector2(4, y0 - 9.0), 3.0, col(1.0, 0.4 + 0.6 * on))
+		draw_line(Vector2(-4, y0 - 4.0), Vector2(4, y0 - 4.0), Color(0, 0, 0, 0.5), 2.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(-16, -45), Vector2(16, -45), Vector2(0, -54)]), Color("4a3422").lerp(col(0.35), 0.3))
+	var r: float = 8.0 + 14.0 * u
+	band(ellipse(Vector2(0, -58), r, r * 0.35), 3.0, 1.0 - u, true)
+	_motes(u, Vector2(0, -50), 12.0, 24.0, 8)
+
+
+func _mine(u: float) -> void:
+	for k: int in 6:
+		var a: float = PI + k * PI / 5.0
+		draw_line(Vector2(0, -4) + Vector2(cos(a) * 12.0, sin(a) * 5.0), Vector2(0, -4) + Vector2(cos(a) * 17.0, sin(a) * 8.0), _metal(0.2), 2.0)
+	draw_colored_polygon(ellipse(Vector2(0, -3), 15.0, 7.0, PI, TAU, 14) + PackedVector2Array([Vector2(15, 0), Vector2(-15, 0)]), _metal())
+	draw_line(Vector2(-15, 0), Vector2(15, 0), _metal(-0.15), 2.0)
+	var on: bool = fposmod(u * 2.0, 1.0) < 0.35
+	draw_circle(Vector2(0, -9), 3.0, col(1.0) if on else col(0.3))
+	if on:
+		draw_circle(Vector2(0, -9), 9.0, col(0.8, 0.3))
+		band(ellipse(Vector2(0, -2), 22.0, 6.0), 2.0, 0.35, true)
+
+
+func _spirit(u: float) -> void:
+	var c: Vector2 = Vector2(0, sin(u * TAU) * 5.0)
+	var tail: PackedVector2Array = []
+	for i: int in 9:
+		var k: float = i / 8.0
+		tail.append(c + Vector2(-k * 26.0, 6.0 + k * 10.0 + sin(u * TAU * 2.0 + k * 5.0) * 4.0 * k))
+	for i: int in tail.size() - 1:
+		draw_line(tail[i], tail[i + 1], col(0.6, 0.5 * (1.0 - i / 8.0)), 12.0 * (1.0 - i / 9.0))
+	draw_circle(c, 15.0, col(0.55, 0.3))
+	draw_circle(c, 11.0, col(0.75, 0.75))
+	draw_circle(c + Vector2(-3, -3), 5.0, col(0.95, 0.6))
+	var blink: bool = fposmod(u * 1.5, 1.0) > 0.92
+	for ex: float in [2.0, 8.0]:
+		if blink:
+			draw_line(c + Vector2(ex - 2.0, 0), c + Vector2(ex + 2.0, 0), Color(0.05, 0.05, 0.1), 2.0)
+		else:
+			draw_rect(Rect2(c + Vector2(ex - 1.5, -3), Vector2(3, 5)), Color(0.05, 0.05, 0.1))
+	_motes(u, c + Vector2(0, 10), 10.0, 20.0, 5)
+
+
+func _circle(u: float) -> void:
+	var c: Vector2 = Vector2(0, -6)
+	band(ellipse(c, 44.0, 12.0), 3.0, 0.9, true)
+	band(ellipse(c, 32.0, 8.5), 2.0, 0.7, true)
+	for k: int in 10:
+		var a: float = k * TAU / 10.0 + u * TAU * 0.5
+		var q: Vector2 = c + Vector2(cos(a) * 38.0, sin(a) * 10.3)
+		px(q, 4.0, col(1.0, 0.6 + 0.4 * sin(a * 3.0 + u * TAU)))
+	for k: int in 3:
+		var a: float = k * TAU / 3.0 - u * TAU * 0.5
+		var a2: float = a + TAU / 3.0
+		draw_line(c + Vector2(cos(a) * 32.0, sin(a) * 8.5), c + Vector2(cos(a2) * 32.0, sin(a2) * 8.5), col(0.8, 0.6), 1.5)
+	for i: int in 12:
+		var q: Array = _parts[i]
+		var f: float = fposmod(u * float(q[1]) * 1.4 + float(q[2]), 1.0)
+		part(c + Vector2(float(q[4]) * 36.0, float(q[5]) * 6.0 - f * 46.0), Vector2.UP, f, 3.0 * float(q[3]))
+
+
+func _crystal(u: float) -> void:
+	var pulse: float = 0.5 + 0.5 * sin(u * TAU)
+	draw_circle(Vector2(0, -30), 22.0 + pulse * 4.0, col(0.6, 0.15 + 0.1 * pulse))
+	var pts: PackedVector2Array = [Vector2(0, 0), Vector2(11, -26), Vector2(0, -60), Vector2(-11, -26)]
+	draw_colored_polygon(pts, col(0.45))
+	draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(11, -26), Vector2(0, -60), Vector2(2, -26)]), col(0.75))
+	draw_line(Vector2(0, -60), Vector2(2, -26), col(1.0), 1.5)
+	draw_line(Vector2(2, -26), Vector2(0, 0), col(0.95, 0.7), 1.0)
+	for k: int in 3:
+		var a: float = u * TAU + k * TAU / 3.0
+		var q: Vector2 = Vector2(cos(a) * 22.0, -30.0 + sin(a) * 6.0)
+		var front: bool = sin(a) > 0.0
+		var cc: Color = col(0.9 if front else 0.55)
+		draw_colored_polygon(PackedVector2Array([q + Vector2(0, -6), q + Vector2(3, 0), q + Vector2(0, 6), q + Vector2(-3, 0)]), cc)
+	_motes(u, Vector2(0, -20), 14.0, 40.0, 6)
+
+
+func _mirror(u: float) -> void:
+	var flick: float = 0.45 + 0.25 * sin(u * TAU * 3.0) + (0.2 if fposmod(u * 5.0, 1.0) < 0.1 else 0.0)
+	var c: Color = col(0.7, flick)
+	draw_circle(Vector2(0, -54), 7.0, c)
+	draw_colored_polygon(PackedVector2Array([Vector2(-10, -45), Vector2(10, -45), Vector2(8, -22), Vector2(-8, -22)]), c)
+	draw_line(Vector2(-10, -44), Vector2(-14, -26), c, 4.0)
+	draw_line(Vector2(10, -44), Vector2(18, -34), c, 4.0)
+	draw_line(Vector2(18, -34), Vector2(34, -48), col(1.0, flick), 2.0)
+	draw_line(Vector2(-5, -22), Vector2(-7, 0), c, 5.0)
+	draw_line(Vector2(5, -22), Vector2(8, 0), c, 5.0)
+	for y: int in range(-62, 2, 4):
+		draw_line(Vector2(-16, y + fposmod(u * 16.0, 4.0)), Vector2(36, y + fposmod(u * 16.0, 4.0)), Color(0, 0, 0, 0.18), 1.0)
+	draw_polyline(ellipse(Vector2(0, -54), 7.0, 7.0), col(1.0, flick * 0.8), 1.0)
+
+
+func _hole(u: float) -> void:
+	for i: int in 18:
+		var q: Array = _parts[i]
+		var f: float = fposmod(u * float(q[1]) * 1.3 + float(q[2]), 1.0)
+		var a: float = float(q[0]) + f * 3.0
+		var r: float = 44.0 * (1.0 - f) + 10.0
+		part(Vector2(cos(a) * r, sin(a) * r * 0.6), -Vector2(cos(a), sin(a)), 1.0 - f, 3.5 * float(q[3]))
+	draw_circle(Vector2.ZERO, 22.0, col(0.5, 0.25))
+	band(ellipse(Vector2.ZERO, 30.0, 9.0, u * TAU, u * TAU + PI * 1.6, 20), 3.0, 0.9)
+	draw_circle(Vector2.ZERO, 13.0, Color(0.02, 0.01, 0.03))
+	draw_arc(Vector2.ZERO, 13.0, 0.0, TAU, 24, col(0.95, 0.9), 2.0)
+
+
+func _wall(u: float) -> void:
+	for r: int in 5:
+		var y: float = -r * 11.0
+		var off: float = 0.0 if r % 2 == 0 else 6.0
+		for k: int in 3:
+			var x: float = -18.0 + off + k * 12.0
+			var w: float = minf(11.0, 18.0 - x)
+			if w <= 2.0:
+				continue
+			draw_rect(Rect2(x, y - 10.0, w, 10.0), Color("3c3a40").lerp(col(0.35), 0.45).lightened(0.05 * ((r + k) % 2)))
+			draw_line(Vector2(x, y - 10.0), Vector2(x + w, y - 10.0), Color("6a6870").lerp(col(0.6), 0.4), 1.0)
+	var sh: float = 0.5 + 0.5 * sin(u * TAU * 2.0)
+	draw_line(Vector2(18, 0), Vector2(18, -55), col(0.9, 0.4 + 0.4 * sh), 3.0)
+	draw_line(Vector2(22, 2), Vector2(22, -58), col(0.7, 0.2 + 0.2 * sh), 4.0)
+	_motes(u, Vector2(0, -52), 16.0, 16.0, 6)
+
+
+func _banner(u: float) -> void:
+	draw_line(Vector2(-8, 0), Vector2(-8, -66), _metal(0.15), 3.0)
+	draw_circle(Vector2(-8, -68), 3.0, col(1.0))
+	var top: PackedVector2Array = []
+	var bot: PackedVector2Array = []
+	for i: int in 9:
+		var x: float = i * 4.0
+		var wv: float = sin(x * 0.18 - u * TAU * 1.5) * 3.0 * (x / 32.0)
+		top.append(Vector2(-7.0 + x, -64.0 + wv))
+		bot.append(Vector2(-7.0 + x, -40.0 + wv + (4.0 if i == 8 else 0.0)))
+	bot.reverse()
+	draw_colored_polygon(top + bot, col(0.55))
+	draw_polyline(top, col(0.85), 2.0)
+	var mid: Vector2 = Vector2(9, -52 + sin(16.0 * 0.18 - u * TAU * 1.5) * 1.5)
+	draw_circle(mid, 5.0, col(1.0, 0.9))
+	var r: float = 10.0 + 22.0 * u
+	band(ellipse(Vector2(-8, -1), r, r * 0.3), 2.0, 0.8 * (1.0 - u), true)
+	_motes(u, Vector2(-8, -8), 18.0, 30.0, 8)

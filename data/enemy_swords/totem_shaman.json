@@ -1,0 +1,283 @@
+{
+	"desc": "토템을 세우면 숲이 편을 든다.",
+	"design": {
+		"aura": 6,
+		"blade": 17,
+		"curve": -1,
+		"fuller": 6,
+		"glow_hue": 120,
+		"grip": 6,
+		"guard": 12,
+		"hilt_mat": 5,
+		"length": 3,
+		"mat": 5,
+		"ornament": 8,
+		"tip": 2,
+		"width": 3
+	},
+	"engrave": "숲 무당이 지팡이 대신 쥔 칼",
+	"from_ai": true,
+	"fx": "꽃잎 토템",
+	"fx_hue": 200,
+	"fx_kind": "slash",
+	"name": "토템 무당의 검",
+	"skills": [
+		{
+			"changed": "",
+			"cost_names": [
+				"춤을 춤",
+				"주문을 욈",
+				""
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "no_attack"
+					}
+				],
+				[
+					{
+						"n": 2,
+						"w": "self_hp"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "꽃잎 토템",
+			"name": "치유 토템",
+			"probe": {
+				"bind": 0.0,
+				"dist": 110.0,
+				"dmg": 0.0,
+				"guard": 2.3,
+				"score": 3.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": -70.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"every": {
+						"sec": 1.6,
+						"steps": [
+							{
+								"do": "heal",
+								"n": 1,
+								"who": "me"
+							}
+						]
+					},
+					"hp": 3,
+					"life": 8.0,
+					"look": "꽃잎 토템",
+					"size": 1.1,
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "토템이 숨을 불어넣는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"독이 튐",
+				"주문을 욈",
+				"독에 취함"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					},
+					{
+						"n": 5,
+						"w": "self_hp"
+					},
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					},
+					{
+						"n": 1,
+						"w": "self_hp"
+					},
+					{
+						"n": 5,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "독 토템",
+			"name": "독 토템",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 5.0,
+				"guard": 6.3,
+				"score": 14.5,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 90.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"every": {
+						"sec": 1.3,
+						"steps": [
+							{
+								"at": {
+									"dx": 10.0,
+									"dy": -30.0,
+									"rel": "it",
+									"side": "front"
+								},
+								"do": "spawn",
+								"hp": 0,
+								"life": 3.0,
+								"look": "독 구슬",
+								"size": 0.6,
+								"speed": 5.0,
+								"touch": {
+									"once": true,
+									"steps": [
+										{
+											"do": "damage",
+											"n": 1,
+											"who": "hit"
+										},
+										{
+											"do": "set",
+											"field": "speed",
+											"sec": 1.0,
+											"value": 0.6,
+											"who": "hit"
+										}
+									],
+									"who": "foe"
+								},
+								"toward": "foe",
+								"vx": 0.0,
+								"vy": 0.0
+							}
+						]
+					},
+					"hp": 2,
+					"life": 7.0,
+					"look": "독 토템",
+					"size": 1.0,
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "독 토템이 독침을 뱉는다."
+		},
+		{
+			"changed": "",
+			"cost_names": [
+				"숨이 가쁨",
+				"깃발을 꽂음",
+				"손이 바쁨"
+			],
+			"costs": [
+				[
+					{
+						"n": 1,
+						"w": "self_hp"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "stun"
+					}
+				],
+				[
+					{
+						"n": 1,
+						"w": "no_attack"
+					}
+				]
+			],
+			"effects": [],
+			"fx": "바람 깃발",
+			"name": "바람 깃발",
+			"probe": {
+				"bind": 0.0,
+				"dist": 40.0,
+				"dmg": 0.0,
+				"guard": 0.0,
+				"score": 0.0,
+				"win": false
+			},
+			"steps": [
+				{
+					"at": {
+						"dx": 0.0,
+						"dy": 0.0,
+						"rel": "me",
+						"side": "front"
+					},
+					"do": "spawn",
+					"every": {
+						"sec": 1.0,
+						"steps": [
+							{
+								"do": "set",
+								"field": "speed",
+								"sec": 1.1,
+								"value": 1.5,
+								"who": "me"
+							}
+						]
+					},
+					"hp": 0,
+					"life": 5.0,
+					"look": "바람 깃발",
+					"size": 1.0,
+					"vx": 0.0,
+					"vy": 0.0
+				}
+			],
+			"text": "깃발 아래서 발이 가볍다."
+		}
+	]
+}
