@@ -89,9 +89,6 @@ var biome: String = "castle"
 var arena: String = ""
 var _arena_next: int = -1
 var _held_in: Dictionary = {}
-## 보스 호위·증원(Escort): 처음 호위 수(0이면 없음), 남은 증원 문턱(보스 체력 몫).
-var escort_start: int = 0
-var _escort_calls: Array[float] = []
 ## 검의 시련(Gauntlet): 있으면 적 세기·바이옴·내 기술 강화 단을 거기서 받고, 판 밖 대가(금·다음 판 기절)는 시련 안에만 남긴다.
 var gauntlet: Gauntlet = null
 
@@ -138,7 +135,7 @@ func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p
 			var cd: Dictionary = layout.coins[i]
 			pickups.append({"id": i, "x": cd["x"], "y": cd["y"], "taken": false})
 	if p_gauntlet != null:
-		# 검의 시련: 졸개 무리 없이 결투(보스 호위·증원만), 판마다 조금 세지는 적
+		# 검의 시련: 졸개 없이 결투만, 판마다 조금 세지는 적
 		gauntlet = p_gauntlet
 		foe.max_hp = Gauntlet.foe_hp(gauntlet.round_no)
 		foe.hp = foe.max_hp
@@ -149,13 +146,8 @@ func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p
 		arena = gauntlet.arena_rule()
 	elif layout == null and not endless and ArenaRule.on_floor(p_floor):
 		arena = ArenaRule.pick(rng)
-	# 보스 호위·증원
-	if gauntlet != null:
-		escort_start = Escort.start_count(0, gauntlet.round_no)
-	elif layout == null and not endless and Escort.on_floor(p_floor):
-		escort_start = Escort.start_count(p_floor, 0)
 	if foe_awake:
-		_boss_engage()
+		_arena_begin()
 	# 지난 판에서 이어진 대가(시련이면 시련 안의 것)
 	start_stun_sec = gauntlet.take_stun_sec() if gauntlet != null else RuleWords.seconds("next_fight_stun", save.take_pending_stun())
 	me.stun_t = secs(start_stun_sec)
@@ -308,7 +300,6 @@ func step(input: Dictionary) -> Array[Dictionary]:
 	_pickups()
 	_gate()
 	_waves_step()
-	_escort_step()
 	_check_end()
 	history.append_array(_events)
 	return _events
@@ -941,42 +932,7 @@ func _waves_step() -> void:
 		return
 	foe_awake = true
 	_ev(foe, "boss", {"name": foe.sword.name})
-	_boss_engage()
-
-
-## 보스와 맞붙는 순간: 판 규칙을 켜고 호위를 데리고 나온다.
-func _boss_engage() -> void:
 	_arena_begin()
-	if escort_start <= 0:
-		return
-	_escort_calls.assign(Escort.CALLS)
-	_spawn_escort(escort_start, false)
-
-
-## 호위(보스 뒤쪽에서) 또는 증원(한 명은 내 등 뒤, 나머지는 앞쪽 끝에서).
-func _spawn_escort(n: int, call: bool) -> void:
-	var pool: Array[String] = Escort.pool(biome)
-	for i: int in n:
-		var behind: bool = call and i == 0
-		var x0: float
-		if behind:
-			x0 = maxf(left_wall + 20.0, me.x - 300.0)
-		elif call:
-			x0 = minf(right_wall - 20.0 - i * 10.0, me.x + 320.0 + i * 50.0)
-		else:
-			x0 = minf(right_wall - 20.0 - i * 10.0, foe.x + 60.0 + i * 45.0)
-		var m: Mob = Mob.new(mobs.size(), pool[rng.randi_range(0, pool.size() - 1)], x0, 0.0)
-		m.face = 1 if behind else -1
-		mobs.append(m)
-	_ev(foe, "escort", {"n": n, "call": call})
-
-
-func _escort_step() -> void:
-	if _escort_calls.is_empty() or not foe_awake or not foe.alive() or over:
-		return
-	if float(foe.hp) <= _escort_calls[0] * float(foe.max_hp):
-		_escort_calls.pop_front()
-		_spawn_escort(Escort.call_count(escort_start), true)
 
 
 ## 판 규칙을 켠다: 늘 가는 것은 판 끝까지, 때때로 켜지는 것은 off의 절반 뒤 처음.

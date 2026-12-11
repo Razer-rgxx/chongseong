@@ -73,7 +73,6 @@ func _init() -> void:
 		test_biomes,
 		test_gauntlet,
 		test_arena_rules,
-		test_escort,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -836,50 +835,6 @@ func test_arena_rules() -> void:
 	check(is_equal_approx(bw.right_wall - bw.left_wall, 560.0) and bw.scripts.rules.has("walls"), "기술 벽이 끝나면 판 규칙 벽으로")
 
 
-func test_escort() -> void:
-	# 시련: 보스가 호위를 데리고 나오고, 체력 66%·33% 아래에서 한 번씩 증원(한 명은 내 등 뒤)
-	var g: Gauntlet = Gauntlet.new(DefaultSword.make(T), 5)
-	var b: Battle = g.make_battle(SaveState.new(), DATE, T)
-	check(b.escort_start == Escort.start_count(0, 1) and b.mobs.size() == b.escort_start, "시련 1판: 호위 %d" % b.escort_start)
-	for m: Mob in b.mobs:
-		check(m.x > b.foe.x and Escort.pool(b.biome).has(m.kind), "호위는 보스 뒤쪽, 바이옴 졸개")
-	b.ai = IdleAi.new()
-	var n0: int = b.mobs.size()
-	b.foe.hp = int(b.foe.max_hp * 0.6)
-	var evs: Array[Dictionary] = b.step({})
-	var called: bool = false
-	for e: Dictionary in evs:
-		called = called or (e["kind"] == "escort" and bool(e["call"]))
-	var add: int = Escort.call_count(b.escort_start)
-	check(called and b.mobs.size() == n0 + add, "66%% 아래: 증원 %d" % add)
-	check(b.mobs[n0].x < b.me.x and b.mobs[n0].face == 1, "증원 한 명은 내 등 뒤에서")
-	run(b, 5)
-	check(b.mobs.size() == n0 + add, "같은 문턱에서 다시 부르지 않음")
-	b.foe.hp = int(b.foe.max_hp * 0.3)
-	b.step({})
-	check(b.mobs.size() == n0 + add * 2, "33% 아래: 한 번 더")
-	b.foe.hp = 1
-	run(b, 5)
-	check(b.mobs.size() == n0 + add * 2, "증원은 두 번까지")
-	# 보스가 쓰러지면 호위가 남아도 이긴다
-	b.foe.hp = 0
-	b.step({})
-	check(b.over and b.won, "보스를 쓰러뜨리면 승리")
-	check(Escort.start_count(0, 7) > Escort.start_count(0, 1), "뒤 판일수록 호위가 많다")
-	# 탑: 1층은 없음, 2층부터 무리를 다 쓰러뜨리고 보스가 깨어날 때 호위
-	check(Battle.new(DefaultSword.make(T), SaveState.new(), 4, DATE, null, null, 1).escort_start == 0, "1층: 호위 없음")
-	var bt: Battle = Battle.new(DefaultSword.make(T), SaveState.new(), 4, DATE, null, null, 3)
-	check(bt.escort_start > 0 and not bt.foe_awake, "3층: 호위는 보스가 깨어날 때")
-	var before: int = bt.mobs.size()
-	for m: Mob in bt.mobs:
-		m.hp = 0
-	bt.waves.clear()
-	bt.ai = IdleAi.new()
-	run(bt, 3)
-	check(bt.foe_awake and bt.mobs.size() == before + bt.escort_start, "보스가 깨어나며 호위 %d" % bt.escort_start)
-	check(Battle.new(DefaultSword.make(T), SaveState.new(), 4, DATE, null, null, 0, true).escort_start == 0, "끝없는 무리: 호위 없음")
-
-
 func test_gauntlet() -> void:
 	var sw: SwordData = make_sword([{"w": "enemy_hp", "n": 4}], [{"w": "no_attack", "n": 2}])
 	var before: String = JSON.stringify(sw.to_dict())
@@ -929,7 +884,7 @@ func test_gauntlet() -> void:
 	check(absf(b3.cooldown_sec(b3.me, 0) - cool0 * 0.7) < 0.001, "2단: 재사용 대기 -30%")
 	check(absi(b3.me.no_attack_t - roundi(na0 * 0.6)) <= 1 and b3.me.no_attack_t < na0, "3단: 대가 시간 -40%% (%d → %d)" % [na0, b3.me.no_attack_t])
 	check(Gauntlet.foe_hp(2) > Gauntlet.foe_hp(1) and Gauntlet.ai_level(7) > Gauntlet.ai_level(1) and b0.foe.max_hp == Gauntlet.foe_hp(1), "판마다 적이 세진다")
-	check(b0.wave_total == 0 and b0.mobs.size() == b0.escort_start and b0.foe_awake and b0.biome == g.biome, "졸개 무리 없이 결투(보스 호위만), 시련 바이옴")
+	check(b0.mobs.is_empty() and b0.foe_awake and b0.biome == g.biome, "졸개 없이 결투만, 시련 바이옴")
 	# 새 기술 붙이기: 4·5번째(최대 2개), 쓸 수 있고, 내 검·저장은 그대로
 	var ga: Gauntlet = Gauntlet.new(sw, 3)
 	var got: int = 0

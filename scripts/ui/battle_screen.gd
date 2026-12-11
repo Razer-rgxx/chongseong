@@ -183,8 +183,6 @@ func _show_intro() -> void:
 	if battle.arena != "":
 		var ar: Dictionary = ArenaRule.info(battle.arena)
 		col.add_child(UiTheme.label("판 규칙: %s — %s%s" % [ar["name"], ar["note"], " (보스와 맞붙을 때부터)" if not battle.foe_awake else ""], 24, ARENA_COL, false))
-	if battle.escort_start > 0:
-		col.add_child(UiTheme.label("보스가 호위 %d명을 데리고 나오고, 체력이 줄면 졸개를 %d명씩 두 번 더 부른다." % [battle.escort_start, Escort.call_count(battle.escort_start)], 22, Color("ffb35a"), false))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	col.add_child(row)
@@ -516,13 +514,6 @@ func _on_event(e: Dictionary) -> void:
 		"slash":
 			var pitch: Dictionary = {"down": 0.95, "side": 1.08, "thrust": 0.8, "air": 1.18, "spin": 0.88}
 			_sfx.play("swing", -6.0 if e.get("style", "down") != "thrust" else -3.0, float(pitch.get(String(e.get("style", "down")), 0.95)) + 0.03 * (battle.tick % 3))
-		"escort":
-			_sync_mob_views()
-			if bool(e["call"]):
-				_banner("증원! 졸개 %d명" % int(e["n"]), 1.6, Color("ffb35a"))
-				_popup_at(_foe_view, "덤벼라!", UiTheme.BAD, 1.2)
-				_kick(0, 0.3, 3.0)
-				_sfx.play("heavy", -6.0, 0.9)
 		"wave":
 			_sync_mob_views()
 			_banner(("무리 %d" % int(e["no"])) if battle.endless else ("졸개 무리 %d / %d" % [int(e["no"]), int(e["total"])]), 1.6, Color("ffd27a"))
