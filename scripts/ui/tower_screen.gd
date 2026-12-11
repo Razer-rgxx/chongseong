@@ -3,6 +3,7 @@ extends Control
 ## 한 판 = 한 층(결투장에서 그 층 적 검객과 결투). 보상·상점 규칙은 Tower·Shop(scripts/core)에 있다.
 
 const BATTLE_SCENE: String = "res://scenes/battle.tscn"
+const TURN_SCENE: String = "res://scenes/turn.tscn"
 const FORGE_SCENE: String = "res://scenes/forge.tscn"
 const TOP_H: float = 84.0
 const TAB_H: float = 140.0
@@ -26,7 +27,7 @@ var _notes: Label
 var _go_btn: Button
 var _mode_btns: Dictionary = {}
 ## 싸움 방식 카드: id, 이름(시련이 맨 앞 칸).
-const MODES: Array = [["trial", "검의 시련"], ["tower", "검의 탑"], ["endless", "끝없는 무리"]]
+const MODES: Array = [["trial", "검의 시련"], ["tower", "검의 탑"], ["endless", "끝없는 무리"], ["turn", "턴제 결투"]]
 var _mode_help: Label
 var _card_box: HBoxContainer
 # 상점
@@ -237,7 +238,7 @@ func _battle_page() -> Control:
 	body.add_child(_notes)
 	_go_btn = UiTheme.button("", 33)
 	_go_btn.custom_minimum_size = Vector2(0, 96)
-	_go_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(BATTLE_SCENE))
+	_go_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(TURN_SCENE if Game.mode == "turn" else BATTLE_SCENE))
 	body.add_child(_go_btn)
 	# 싸움 방식 카드(2열 격자): 검의 시련 / 검의 탑 / 끝없는 무리
 	var modes: GridContainer = GridContainer.new()
@@ -593,10 +594,11 @@ func _refresh_battle() -> void:
 		"trial": ("이어서: %d/%d판 · 목숨 %d" % [trial.round_no, Gauntlet.ROUNDS, trial.lives]) if trial != null else "목숨 3 · 결투 7판 · 최고 %d판" % st.trial_best,
 		"tower": "%d층 · %s" % [st.floor_no, Biome.name_of(Biome.for_floor(st.floor_no))],
 		"endless": "최고 %d무리" % st.best_waves,
+		"turn": ("이어서: %d연승 중" % Game.turn_run.wins) if Game.turn_run != null and not Game.turn_run.over else "최고 %d연승" % st.turn_best,
 	}
 	for id: String in _mode_btns:
 		((_mode_btns[id] as Button).get_meta("sub") as Label).text = String(subs[id])
-	var head_biome: String = "castle" if endless else Biome.for_floor(st.floor_no)
+	var head_biome: String = "castle" if endless or Game.mode == "turn" else Biome.for_floor(st.floor_no)
 	if Game.mode == "trial":
 		head_biome = trial.biome if trial != null else "castle"
 	var head_path: String = BiomeLook.arena_path(head_biome, "far")
@@ -609,6 +611,12 @@ func _refresh_battle() -> void:
 		else:
 			_go_btn.text = "시련에 들어간다"
 		_mode_help.text = "목숨 3개로 적 검객과 결투를 %d판 연달아 한다(졸개 없음). 지면 목숨 -1, 0이 되면 끝. 이길 때마다 카드 3장 중 하나: 이긴 적 검의 기술을 내 4·5번째 기술로 붙이거나, 내 기술 강화(1단 위력 +30%%, 2단 재사용 대기 -30%%, 3단 대가 시간 -40%%). 마지막 판은 바이옴 보스 검. 시련에서 얻은 건 끝나면 사라진다." % Gauntlet.ROUNDS
+	elif Game.mode == "turn":
+		var tr: TurnRun = Game.turn_run if Game.turn_run != null and not Game.turn_run.over else null
+		_floor_label.text = "턴제 결투"
+		_best_label.text = "최고 %d연승" % st.turn_best
+		_go_btn.text = ("이어서 (%d연승 중)" % tr.wins) if tr != null else "결투를 신청한다"
+		_mode_help.text = "한 턴씩 주고받는 결투. 적이 다음 행동을 먼저 보여 주면 맞받아칠 행동을 고른다: 베기는 막아서 튕겨내고, 강베기·기술은 구르고(두 턴 연달아 X), 모으는 기술은 쳐서 끊는다. 튕겨지거나 막을 때 자세가 쌓여 꽉 차면 무너져 한 턴 쉬고 피해 2배. 내 기술도 턴 효과(피해·막기·묶기·회복)와 대가(쉬는 턴 등)로 바뀐다. 질 때까지 연승, 이긴 판마다 동전 %d." % TurnRun.COINS_PER_WIN
 	elif endless:
 		_floor_label.text = "끝없는 무리"
 		_best_label.text = "가장 많이 버틴 무리 %d · 깬 가장 높은 층 %d" % [st.best_waves, st.best_floor]
