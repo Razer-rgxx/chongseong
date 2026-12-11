@@ -75,6 +75,9 @@ var _combo_tick: int = -999
 var _combo_lb: Label
 var _combo_left: float = 0.0
 var _obj_views: Dictionary = {}   # 대본 물체 id → FxSheet
+## 성문 지키기(Game.mode == "defense"): 성문·자리·세운 것 그림과 세우기 손잡이.
+var _def_view: DefenseView
+var _def_hud: DefenseHud
 var _rules: Label
 var _walls: Array[ColorRect] = [null, null]
 var _dark: ColorRect
@@ -124,6 +127,9 @@ func _ready() -> void:
 		_sword = _trial.sword
 		battle = _trial.make_battle(Game.state, Game.today(), Game.table)
 		_foe_tex_path = _trial.foe_sprite()
+	elif Game.mode == "defense":
+		battle = Battle.new(_sword, Game.state, seed, Game.today(), EnemySwords.pick(seed, Game.table), null, 0, false, null, Defense.new())
+		_foe_tex_path = EnemySwords.sprite_for_pick(seed)
 	elif Game.mode == "endless":
 		battle = Battle.new(_sword, Game.state, seed, Game.today(), EnemySwords.pick(seed, Game.table), null, 0, true)
 		_foe_tex_path = EnemySwords.sprite_for_pick(seed)
@@ -134,7 +140,9 @@ func _ready() -> void:
 	Game.save()
 	_build()
 	_cam_x = _camera_target(size.x / WORLD_SCALE) if battle.foe_awake else 0.0
-	if battle.layout == null:
+	if battle.defense != null:
+		_begin()
+	elif battle.layout == null:
 		_show_intro()
 	else:
 		_begin()
@@ -142,7 +150,9 @@ func _ready() -> void:
 
 ## 싸움 시작 알림(층, 지난 판에서 이어진 기절).
 func _begin() -> void:
-	if battle.endless:
+	if battle.defense != null:
+		_popup_at(_me_view, "성문 지키기", UiTheme.ACCENT, 2.2)
+	elif battle.endless:
 		_popup_at(_me_view, "끝없는 무리", UiTheme.ACCENT, 2.2)
 		_banner("무리 %d" % battle.wave_no, 1.6, Color("ffd27a"))
 	elif _trial != null:
@@ -248,6 +258,10 @@ func _build() -> void:
 	_terrain = StageTerrain.new()
 	_terrain.setup(battle, GROUND_Y)
 	_world.add_child(_terrain)
+	if battle.defense != null:
+		_def_view = DefenseView.new()
+		_def_view.setup(battle, GROUND_Y)
+		_world.add_child(_def_view)
 	_mob_layer = Node2D.new()
 	_world.add_child(_mob_layer)
 	_sync_mob_views()
@@ -384,6 +398,12 @@ func _build() -> void:
 	for i: int in _sword.skills.size():
 		_controls.skill_names[i] = _sword.skills[i].name
 
+	if battle.defense != null:
+		# 이동 막대보다 먼저 손가락을 받는다(뒤에 붙은 것이 먼저 받는다)
+		_def_hud = DefenseHud.new()
+		_def_hud.setup(battle, _def_view)
+		add_child(_def_hud)
+
 	_end_box = PanelContainer.new()
 	_end_box.set_anchors_preset(Control.PRESET_CENTER)
 	_end_box.offset_left = -300
@@ -474,7 +494,10 @@ func _physics_process(_delta: float) -> void:
 		_hitstop -= 1
 		return
 	_jitter = null
-	var evs: Array[Dictionary] = battle.step(_controls.take_input())
+	var inp: Dictionary = _controls.take_input()
+	if _def_hud != null:
+		inp.merge(_def_hud.take())
+	var evs: Array[Dictionary] = battle.step(inp)
 	for e: Dictionary in evs:
 		_on_event(e)
 
@@ -515,14 +538,75 @@ func _on_event(e: Dictionary) -> void:
 		"slash":
 			var pitch: Dictionary = {"down": 0.95, "side": 1.08, "thrust": 0.8, "air": 1.18, "spin": 0.88}
 			_sfx.play("swing", -6.0 if e.get("style", "down") != "thrust" else -3.0, float(pitch.get(String(e.get("style", "down")), 0.95)) + 0.03 * (battle.tick % 3))
+		"mob_in":
+			_sync_mob_views()
+		"tw_build", "tw_up":
+			var tp: Vector2 = _world.to_global(Vector2(float(e["x"]), GROUND_Y - 20.0))
+			for k: int in 4:
+				_fx.hit(tp, Vector2(cos(k * 1.6), -absf(sin(k * 1.6))), UiTheme.ACCENT, 1.2)
+			_sfx.play("cast", -5.0, 1.1 if e["kind"] == "tw_up" else 0.9)
+			_kick(0, 0.12, 2.0)
+		"tw_poor":
+			_sfx.play("block", -8.0, 0.6)
+			if _def_hud != null:
+				_def_hud.poor()
+		"tw_fire":
+			_sfx.play("swing", -12.0, 1.6 if e["kind"] != "cannon" else 0.7)
+		"bolt_hit":
+			var bp2: Vector2 = _world.to_global(Vector2(float(e["x"]), GROUND_Y + float(e["y"])))
+			var bc: Color = DefenseView.BOLT_COL.get(String(e["kind"]), Color.WHITE)
+			_fx.hit(bp2, Vector2(0, -1), bc, 1.6 if float(e["r"]) > 0.0 else 0.8)
+			if float(e["r"]) > 0.0:
+				_kick(0, 0.12, 2.5)
+				_sfx.play("heavy", -8.0, 1.2)
+		"mine_boom":
+			var mp: Vector2 = _world.to_global(Vector2(float(e["x"]), GROUND_Y - 10.0))
+			for k: int in 5:
+				_fx.hit(mp, Vector2(cos(k * 1.3), -absf(sin(k * 1.3))), Color("ff8a3a"), 1.8)
+			_kick(4, 0.25, 4.0)
+			_sfx.play("heavy", -3.0, 0.8)
+		"gate_hit":
+			if _def_view != null:
+				_def_view.gate_hit()
+			_sfx.play("hit", -6.0, 0.6)
+		"gate_break":
+			_kick(10, 0.6, 7.0)
+			_sfx.play("heavy", 0.0, 0.5)
+		"wall_hit":
+			if _def_view != null:
+				_def_view.wall_hit(int(e["slot"]))
+			_sfx.play("block", -9.0, 0.8)
+		"wall_break":
+			var wp: Vector2 = _world.to_global(Vector2(float(e["x"]), GROUND_Y - 24.0))
+			for k: int in 4:
+				_fx.hit(wp, Vector2(cos(k * 1.6), -absf(sin(k * 1.6))), Color("c8a070"), 1.4)
+			_kick(3, 0.2, 3.0)
+			_sfx.play("heavy", -4.0, 0.9)
+		"totem":
+			_fx.hit(_world.to_global(Vector2(float(e["x"]), GROUND_Y - 40.0)), Vector2(0, -1), Color("8affb0"), 1.0)
+		"down":
+			_banner("%d" % roundi(float(e["sec"])), float(e["sec"]), UiTheme.BAD)
+			_sfx.play("heavy", -2.0, 0.7)
+		"revive":
+			_fx.hit(_world.to_global(Vector2(battle.me.x, GROUND_Y - 30.0)), Vector2(0, -1), UiTheme.GOOD, 1.6)
+			_popup_at(_me_view, "+%d" % int(e["hp"]), UiTheme.GOOD, 1.0)
+			_sfx.play("cast", -4.0, 1.2)
 		"wave":
 			_sync_mob_views()
+			if battle.defense != null:
+				_banner("무리 %d" % int(e["no"]), 1.6, Color("ff6a5a") if bool(e.get("boss", false)) else Color("ffd27a"))
+				_sfx.play("block", -6.0, 0.7)
+				return
 			_banner(("무리 %d" % int(e["no"])) if battle.endless else ("졸개 무리 %d / %d" % [int(e["no"]), int(e["total"])]), 1.6, Color("ffd27a"))
 			_sfx.play("block", -6.0, 0.7)
 		"wave_clear":
+			if battle.defense != null:
+				_popup_at(_me_view, "+%d" % int(e["gold"]), UiTheme.ACCENT, 1.2)
+				_sfx.play("coin", -4.0, 0.9)
+				return
 			_popup_at(_me_view, "버틴 무리 %d" % int(e["cleared"]), UiTheme.GOOD, 1.2)
 		"boss_down":
-			_banner("보스 격파! 더 세져서 돌아온다", 2.0, UiTheme.GOOD)
+			_banner("보스 격파!" if battle.defense != null else "보스 격파! 더 세져서 돌아온다", 2.0, UiTheme.GOOD)
 			_kick(0, 0.3, 4.0)
 		"boss":
 			var arn: String = (" · 판 규칙: %s" % ArenaRule.info(battle.arena)["name"]) if battle.arena != "" else ""
@@ -573,6 +657,10 @@ func _on_event(e: Dictionary) -> void:
 		"hurt":
 			var mine: bool = e["who"] == "me"
 			var by: String = String(e.get("by", ""))
+			if by == "tower":
+				# 포탑이 맞힘: 숫자만 가볍게(멈춤·흔들림 없이)
+				_popup_at(v, "-%d" % int(e["dmg"]), Color("ffd27a"), 0.5)
+				return
 			var heavy: bool = by == "skill" or String(e.get("style", "")) in ["thrust", "spin"]
 			# 내가 적을 이어 때리면 콤보 수(1초 안에 다음 타)
 			if not mine and by == "slash" and (v == _foe_view or e["who"] == "mob"):
@@ -652,6 +740,9 @@ func _on_event(e: Dictionary) -> void:
 
 ## 판이 끝남: 보상을 저장에 넣고 결과 판을 띄운다.
 func _finish() -> void:
+	if battle.defense != null:
+		_finish_defense()
+		return
 	if battle.endless:
 		_finish_endless()
 		return
@@ -705,6 +796,28 @@ func _finish_endless() -> void:
 		lines.append("업적 「%s」! %s" % [String(ach["name"]), ("동전 +%d" % int(rw["coins"])) if rw.has("coins") else ("새김 변경권 +%d" % int(rw.get("tickets", 0)))])
 	lines.append_array(Level.lines(lv))
 	lines.append("가진 동전 %d" % Game.state.coins)
+	_end_detail.text = "\n".join(lines)
+	_again.text = "다시 도전"
+	LevelCard.pop(self, lv)
+
+
+## 성문 지키기가 끝남(성문이 부서짐): 막은 무리 수가 기록, 막은 무리·보스만큼 동전.
+func _finish_defense() -> void:
+	var d: Defense = battle.defense
+	var r: Dictionary = Defense.finish(Game.state, d.cleared, d.bosses)
+	var got: Array[Dictionary] = Codex.record(Game.state, battle, 0)
+	var lv: Dictionary = Level.gain(Game.state, Level.for_defense(d.cleared, d.bosses))
+	Game.save()
+	_end_box.visible = true
+	_end_label.text = "무리 %d 막음!" % d.cleared
+	_end_label.add_theme_color_override("font_color", UiTheme.GOOD if bool(r["new_best"]) else UiTheme.ACCENT)
+	var lines: PackedStringArray = []
+	lines.append("새 기록!" if bool(r["new_best"]) else "최고 기록 %d" % int(r["best"]))
+	lines.append("동전 +%d" % int(r["bonus"]))
+	for ach: Dictionary in got:
+		var rw: Dictionary = ach["reward"]
+		lines.append("업적 「%s」! %s" % [String(ach["name"]), ("동전 +%d" % int(rw["coins"])) if rw.has("coins") else ("새김 변경권 +%d" % int(rw.get("tickets", 0)))])
+	lines.append_array(Level.lines(lv))
 	_end_detail.text = "\n".join(lines)
 	_again.text = "다시 도전"
 	LevelCard.pop(self, lv)
@@ -1124,6 +1237,8 @@ func _process(delta: float) -> void:
 			v.modulate = Color(0.7, 0.88, 1.2, a)
 	_sync_objects()
 	_show_rules()
+	if _def_view != null:
+		_def_view.refresh(delta)
 	for mv: MobView in _mob_views:
 		mv.position = Vector2(roundf(mv.mob.x), roundf(GROUND_Y + mv.mob.y))
 		mv.refresh(delta)
@@ -1157,6 +1272,9 @@ func _process(delta: float) -> void:
 	if battle.endless:
 		var now: String = ("보스 「%s」" % battle.foe.sword.name) if battle.foe_awake else ("졸개 %d 남음" % battle.soldiers_left())
 		_purse.text = "무리 %d · 버팀 %d · 동전 %d · %s" % [battle.wave_no, battle.waves_cleared, battle.coins, now]
+	elif battle.defense != null:
+		var dd: Defense = battle.defense
+		_purse.text = ("무리 %d · 막음 %d" % [dd.wave_no, dd.cleared]) + ((" · 보스 「%s」" % battle.foe.sword.name) if battle.foe_awake else "")
 	elif _trial != null:
 		_purse.text = "검의 시련 %d/%d판 · %d번 이김" % [_trial.round_no, Gauntlet.ROUNDS, _trial.wins]
 	else:

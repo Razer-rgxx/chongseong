@@ -30,7 +30,7 @@ var _notes: Label
 var _go_btn: Button
 var _mode_btns: Dictionary = {}
 ## 싸움 방식 카드: id, 이름(시련이 맨 앞 칸).
-const MODES: Array = [["trial", "검의 시련"], ["tower", "검의 탑"], ["endless", "끝없는 무리"], ["turn", "턴제 결투"]]
+const MODES: Array = [["trial", "검의 시련"], ["tower", "검의 탑"], ["endless", "끝없는 무리"], ["turn", "턴제 결투"], ["defense", "성문 지키기"]]
 var _mode_help: Label
 var _card_box: HBoxContainer
 # 상점
@@ -645,11 +645,12 @@ func _refresh_battle() -> void:
 		"trial": ("이어서: %d/%d판 · 목숨 %d" % [trial.round_no, Gauntlet.ROUNDS, trial.lives]) if trial != null else "목숨 3 · 결투 7판 · 최고 %d판" % st.trial_best,
 		"tower": "%d층 · %s" % [st.floor_no, Biome.name_of(Biome.for_floor(st.floor_no))],
 		"endless": "최고 %d무리" % st.best_waves,
+		"defense": "최고 %d무리" % st.best_defense,
 		"turn": ("이어서: %d연승 중" % Game.turn_run.wins) if Game.turn_run != null and not Game.turn_run.over else "최고 %d연승" % st.turn_best,
 	}
 	for id: String in _mode_btns:
 		((_mode_btns[id] as Button).get_meta("sub") as Label).text = String(subs[id])
-	var head_biome: String = "castle" if endless or Game.mode == "turn" else Biome.for_floor(st.floor_no)
+	var head_biome: String = "castle" if endless or Game.mode in ["turn", "defense"] else Biome.for_floor(st.floor_no)
 	if Game.mode == "trial":
 		head_biome = trial.biome if trial != null else "castle"
 	var head_path: String = BiomeLook.arena_path(head_biome, "far")
@@ -668,6 +669,11 @@ func _refresh_battle() -> void:
 		_best_label.text = "최고 %d연승" % st.turn_best
 		_go_btn.text = ("이어서 (%d연승 중)" % tr.wins) if tr != null else "결투를 신청한다"
 		_mode_help.text = "한 턴씩 주고받는 결투. 나와 적이 몰래 행동을 하나씩 고르고 동시에 드러난다: 막기는 베기를 튕겨내고, 베기는 느린 강베기를 끊고, 강베기는 막기를 부순다. 구르기는 다 피하지만 두 턴 연달아 못 한다. 적은 내 버릇을 읽으니 섞어 써라. 자세가 꽉 차면 무너져 한 턴 쉬고 피해 2배. 모으는 기술은 쳐서 끊는다. 질 때까지 연승, 이긴 판마다 동전 %d." % TurnRun.COINS_PER_WIN
+	elif Game.mode == "defense":
+		_floor_label.text = "성문 지키기"
+		_best_label.text = "가장 많이 막은 무리 %d" % st.best_defense
+		_go_btn.text = "성문으로"
+		_mode_help.text = "몰려오는 무리에게서 성문을 지킨다. 쓰러뜨린 졸개의 금화로 자리에 포탑·대포·서리탑·지뢰·벽·토템을 세우고 강화한다. %d번째 무리마다 보스." % Defense.BOSS_EVERY
 	elif endless:
 		_floor_label.text = "끝없는 무리"
 		_best_label.text = "가장 많이 버틴 무리 %d · 깬 가장 높은 층 %d" % [st.best_waves, st.best_floor]
