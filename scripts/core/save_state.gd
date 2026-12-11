@@ -30,6 +30,8 @@ var best_waves: int = 0
 ## 검의 시련(Gauntlet): 한 번에 이긴 판 수 최고, 7판 다 깬 횟수.
 var trial_best: int = 0
 var trial_clears: int = 0
+## 턴제 결투: 한 번에 이긴 판 수 최고.
+var turn_best: int = 0
 var coins: int = 0
 ## 새김 변경권 조각(Tower.SHARDS_PER_TICKET개면 변경권 1장).
 var shards: int = 0
@@ -106,6 +108,7 @@ func to_dict() -> Dictionary:
 		"best_waves": best_waves,
 		"trial_best": trial_best,
 		"trial_clears": trial_clears,
+		"turn_best": turn_best,
 		"coins": coins,
 		"shards": shards,
 		"potions": potions,
@@ -154,6 +157,7 @@ static func from_dict(d: Dictionary) -> SaveState:
 	s.best_waves = maxi(0, int(d.get("best_waves", 0)))
 	s.trial_best = clampi(int(d.get("trial_best", 0)), 0, Gauntlet.ROUNDS)
 	s.trial_clears = maxi(0, int(d.get("trial_clears", 0)))
+	s.turn_best = maxi(0, int(d.get("turn_best", 0)))
 	s.coins = maxi(0, int(d.get("coins", 0)))
 	s.shards = maxi(0, int(d.get("shards", 0)))
 	s.potions = maxi(0, int(d.get("potions", 0)))

@@ -73,6 +73,8 @@ func _init() -> void:
 		test_biomes,
 		test_gauntlet,
 		test_arena_rules,
+		test_turn_duel,
+		test_turn_run,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -2322,3 +2324,230 @@ func test_request_body() -> void:
 	check(ForgePrompt.headers("KEY", true).has("anthropic-dangerous-direct-browser-access: true"), "웹판은 브라우저 직접 부르기 머리말")
 	var sp: String = ForgePrompt.sample_prompt(cells)
 	check(sp.contains("긴 외날") and sp.contains("\"skills\"") and sp.contains("JSON"), "웹 아티팩트용 한 덩이 글: 지시·스키마·칸 글")
+
+
+# ---------- 턴제 결투 ----------
+
+## 적 의도를 손으로 정하고 한 턴.
+func turn_with(d: TurnDuel, foe_act: Dictionary, my_act: String, i: int = -1) -> Array[Dictionary]:
+	d.intent = foe_act
+	d.shown = [foe_act]
+	return d.play(my_act, i)
+
+
+func has_ev(ev: Array[Dictionary], who: String, kind: String) -> bool:
+	for e: Dictionary in ev:
+		if e["who"] == who and e["kind"] == kind:
+			return true
+	return false
+
+
+func new_turn_duel(seed: int = 5, stage: int = 1) -> TurnDuel:
+	return TurnDuel.new(DefaultSword.make(T), make_sword([{"w": "enemy_hp", "n": 4}], [{"w": "no_attack", "n": 1}]), seed, stage)
+
+
+## 간단한 정책: 베기는 막고(튕겨내기), 강베기·기술은 구르고, 모으기에는 바로 나가는 기술(없으면 베기), 그 밖엔 기술·베기.
+func turn_policy(d: TurnDuel) -> Array:
+	if d.forced() != "":
+		return ["guard", -1]
+	var best_sk: int = -1
+	var best_dmg: int = 0
+	for i: int in d.me.cd.size():
+		if d.can("skill", i):
+			var e: Dictionary = TurnDuel.effect_of(d.me.sword.skills[i])
+			if int(e["charge"]) == 0 and int(e["dmg"]) > best_dmg:
+				best_dmg = int(e["dmg"])
+				best_sk = i
+	if d.shown.size() > 1:
+		return ["guard", -1]
+	match String(d.intent["act"]):
+		"slash":
+			return ["guard", -1]
+		"heavy", "skill":
+			return ["roll", -1] if d.can("roll") else ["guard", -1]
+	if best_sk >= 0:
+		return ["skill", best_sk]
+	if d.can("slash"):
+		return ["slash", -1]
+	return ["rest", -1]
+
+
+func test_turn_duel() -> void:
+	# 같은 시드 = 같은 결투
+	var logs: Array[String] = []
+	for k: int in 2:
+		var d: TurnDuel = new_turn_duel(42, 3)
+		var guard: int = 0
+		while not d.over and guard < 300:
+			var p: Array = turn_policy(d)
+			d.play(p[0], p[1])
+			guard += 1
+		check(d.over, "결투가 끝난다 (%d턴)" % d.turn)
+		logs.append(JSON.stringify(d.history))
+	check(logs[0] == logs[1], "같은 시드 = 같은 결투")
+	# 판이 오를수록 적이 세다
+	check(TurnDuel.foe_hp(5) > TurnDuel.foe_hp(1) and TurnDuel.foe_heavy(5) > TurnDuel.foe_heavy(1), "판마다 적이 세짐")
+	# 베기를 막으면 튕겨내기: 벤 쪽이 피해·자세
+	var d1: TurnDuel = new_turn_duel()
+	var foe_hp0: int = d1.foe.hp
+	var ev: Array[Dictionary] = turn_with(d1, {"act": "slash"}, "guard")
+	check(has_ev(ev, "me", "parry") and d1.foe.hp == foe_hp0 - TurnDuel.PARRY_DMG and d1.me.hp == d1.me.max_hp, "베기를 막으면 튕겨내기")
+	check(d1.foe.posture == TurnDuel.PARRY_POSTURE, "튕겨내면 벤 쪽 자세 +%d" % TurnDuel.PARRY_POSTURE)
+	# 강베기는 막아도 절반, 막은 쪽 자세
+	var d2: TurnDuel = new_turn_duel()
+	turn_with(d2, {"act": "heavy"}, "guard")
+	check(d2.me.hp == d2.me.max_hp - ceili(d2.foe.heavy / 2.0), "강베기를 막으면 절반")
+	check(d2.me.posture == TurnDuel.GUARD_POSTURE, "막은 쪽 자세 +%d" % TurnDuel.GUARD_POSTURE)
+	# 그냥 맞으면 다 들어온다, 동시에 벤다
+	var d3: TurnDuel = new_turn_duel()
+	var f3: int = d3.foe.hp
+	turn_with(d3, {"act": "heavy"}, "slash")
+	check(d3.me.hp == d3.me.max_hp - d3.foe.heavy and d3.foe.hp == f3 - TurnDuel.ME_SLASH, "서로 벤다(동시)")
+	# 구르기: 다 피한다, 두 턴 연달아 못 한다, 발 묶이면 못 한다
+	var d4: TurnDuel = new_turn_duel()
+	ev = turn_with(d4, {"act": "heavy"}, "roll")
+	check(has_ev(ev, "me", "miss") and d4.me.hp == d4.me.max_hp, "구르면 강베기를 피함")
+	check(not d4.can("roll") and d4.can("guard"), "구르기는 두 턴 연달아 못 함")
+	turn_with(d4, {"act": "guard"}, "roll")
+	check(d4.me.last == "guard", "못 하는 행동은 막기로")
+	check(d4.can("roll"), "한 턴 쉬면 다시 구른다")
+	d4.me.no_move = 2
+	check(not d4.can("roll"), "발 묶이면 못 구른다")
+	# 모으는 중에 맞으면 끊긴다
+	var d5: TurnDuel = new_turn_duel()
+	d5.foe.charge = {"i": 0, "left": 1}
+	d5._plan()
+	check(d5.intent["act"] == "charge" and d5.intent_text(d5.intent).contains("끊긴다"), "모으는 중 의도가 보인다")
+	ev = d5.play("slash")
+	check(has_ev(ev, "foe", "interrupt") and d5.foe.charge.is_empty(), "모으는 중에 베면 끊긴다")
+	check(d5.foe.posture == TurnDuel.BREAK_POSTURE, "끊기면 자세 +%d" % TurnDuel.BREAK_POSTURE)
+	# 모으기가 안 끊기면 다 모은 다음 턴에 나간다
+	var d5b: TurnDuel = new_turn_duel()
+	d5b.foe.charge = {"i": 0, "left": 0}
+	d5b._plan()
+	check(d5b.intent["act"] == "skill", "다 모으면 기술이 나간다")
+	var me5: int = d5b.me.hp
+	turn_with(d5b, d5b.intent, "guard")
+	check(d5b.me.hp < me5 and d5b.foe.charge.is_empty(), "모은 기술이 들어온다(막으면 절반)")
+	# 자세가 무너지면 한 턴 쉬고, 그 턴 피해 2배
+	var d6: TurnDuel = new_turn_duel()
+	d6.foe.posture = TurnDuel.POSTURE_MAX - TurnDuel.PARRY_POSTURE
+	ev = turn_with(d6, {"act": "slash"}, "guard")
+	check(has_ev(ev, "foe", "break") and d6.foe.broken, "자세가 차면 무너진다")
+	d6._plan()
+	check(d6.intent["act"] == "stunned", "무너지면 다음 턴 쉼")
+	var f6: int = d6.foe.hp
+	d6.play("slash")
+	check(d6.foe.hp == f6 - TurnDuel.ME_SLASH * 2, "무너진 턴 피해 2배")
+	check(not d6.foe.broken and d6.foe.stun == 0 and d6.intent["act"] != "stunned", "한 턴 쉬고 일어난다")
+	# 쉬는 동안 내 행동은 못 고른다
+	var d7: TurnDuel = new_turn_duel()
+	d7.me.stun = 2
+	check(d7.forced() == "stunned" and not d7.can("slash"), "기절이면 못 고름")
+	# 숨 고르기: 회복·자세 내림
+	var d8: TurnDuel = new_turn_duel()
+	d8.me.hp = 10
+	d8.me.posture = 4
+	turn_with(d8, {"act": "guard"}, "rest")
+	check(d8.me.hp == 10 + TurnDuel.REST_HEAL and d8.me.posture == 1, "숨 고르기: 회복 · 자세 -2(턴 끝 -1 더)")
+	# 예전 효과 낱말 → 턴 효과
+	var leg: SwordData = make_sword([{"w": "enemy_hp", "n": 4}, {"w": "shield", "n": 2}, {"w": "enemy_skip", "n": 3}], [])
+	var e: Dictionary = TurnDuel.effect_of(leg.skills[0])
+	check(int(e["dmg"]) == 4 and int(e["guard"]) == 4 and int(e["bind"]) == 3 and not bool(e["evade"]), "피해·막기·묶기 %s" % str(e))
+	check(TurnDuel.effect_text(e).contains("피해 4") and TurnDuel.effect_text(e).contains("묶기 3턴"), "효과 글")
+	e = TurnDuel.effect_of(make_sword([{"w": "self_hp", "n": 3}], []).skills[0])
+	check(int(e["heal"]) == 3, "self_hp + → 회복")
+	e = TurnDuel.effect_of(make_sword([{"w": "teleport_behind", "n": 1}], []).skills[0])
+	check(bool(e["evade"]) and int(e["dmg"]) == 0, "뒤로 순간이동 → 피하기")
+	e = TurnDuel.effect_of(make_sword([{"w": "win_now", "n": 1}], []).skills[0])
+	check(bool(e["win"]) and int(e["charge"]) == 2, "즉시 승리는 2턴 모은다")
+	check(int(e["cool"]) >= 1 and int(e["cool"]) <= 6, "재사용 1~6턴")
+	# 적 검(대본 기술)도 모두 턴 효과가 있다
+	for f: String in EnemySwords.FILES:
+		var es: SwordData = EnemySwords.load_file(f)
+		for sk: SwordData.Skill in es.skills:
+			var ee: Dictionary = TurnDuel.effect_of(sk)
+			check(TurnDuel.effect_text(ee) != "", "%s %s: 턴 효과" % [es.name, sk.name])
+	# 묶기: 맞으면 그 턴 수만큼 쉰다
+	var d9: TurnDuel = TurnDuel.new(make_sword([{"w": "enemy_skip", "n": 2}], []), DefaultSword.make(T), 3)
+	d9.me.charge = {}
+	ev = turn_with(d9, {"act": "slash"}, "skill", 0)
+	if d9.me.charge.is_empty():
+		check(has_ev(ev, "foe", "bind") and d9.foe.stun == 2, "묶기 2턴 → 적이 2턴 쉼")
+	# 대가 → 턴: 기절 → 쉬는 턴, 금지, 판 밖
+	var st: TurnDuel = TurnDuel.new(make_sword([{"w": "enemy_hp", "n": 3}], [{"w": "stun", "n": 2}]), DefaultSword.make(T), 3)
+	ev = turn_with(st, {"act": "guard"}, "skill", 0)
+	check(has_ev(ev, "me", "cost") and st.forced() == "stunned", "기절 대가 → 다음 턴 쉼")
+	check(st.me.cd[0] > 0, "쓴 기술은 재사용 대기")
+	var na: TurnDuel = TurnDuel.new(make_sword([{"w": "enemy_hp", "n": 3}], [{"w": "no_attack", "n": 2}]), DefaultSword.make(T), 3)
+	turn_with(na, {"act": "guard"}, "skill", 0)
+	if na.forced() == "":
+		check(not na.can("slash") and na.can("guard"), "공격 금지 대가 → 베기 못 함")
+	var nx: TurnDuel = TurnDuel.new(make_sword([{"w": "enemy_hp", "n": 3}], [{"w": "next_fight_stun", "n": 3}, {"w": "sword_crack", "n": 1}]), DefaultSword.make(T), 3)
+	turn_with(nx, {"act": "guard"}, "skill", 0)
+	check(nx.next_stun == 2 and nx.crack[0] == 1, "판 밖 대가: 다음 판 쉼 %d턴 · 금 %d" % [nx.next_stun, nx.crack[0]])
+	var sh: TurnDuel = TurnDuel.new(make_sword([{"w": "enemy_hp", "n": 3}], [{"w": "self_hp", "n": 4}]), DefaultSword.make(T), 3)
+	turn_with(sh, {"act": "guard"}, "skill", 0)
+	check(sh.me.hp == sh.me.max_hp - 4, "반동 대가 → 체력")
+	# 높은 판: 의도가 둘 중 하나로 보이기도 한다(진짜가 늘 그 안에)
+	var two: int = 0
+	for sd: int in 60:
+		var dd: TurnDuel = new_turn_duel(sd, 8)
+		check(dd.shown.has(dd.intent), "보이는 후보 안에 진짜 의도")
+		if dd.shown.size() == 2:
+			two += 1
+	check(two > 0, "높은 판에서는 의도가 둘로 보이기도 (%d)" % two)
+	for sd: int in 30:
+		check(new_turn_duel(sd, 1).shown.size() == 1, "낮은 판은 의도가 하나")
+	# 간단한 정책이면 1판은 대부분 이긴다(밸런스 지킴)
+	var wins: int = 0
+	for sd: int in 30:
+		var d: TurnDuel = TurnDuel.new(DefaultSword.make(T), EnemySwords.load_file(EnemySwords.FILES[sd % EnemySwords.FILES.size()]), sd, 1)
+		var n: int = 0
+		while not d.over and n < 300:
+			var p: Array = turn_policy(d)
+			d.play(p[0], p[1])
+			n += 1
+		if d.won:
+			wins += 1
+	check(wins >= 24, "1판: 간단한 정책으로 대부분 이김 (%d/30)" % wins)
+
+
+func test_turn_run() -> void:
+	var sw: SwordData = make_sword([{"w": "enemy_hp", "n": 4}], [{"w": "sword_crack", "n": 1}])
+	var before: String = JSON.stringify(sw.to_dict())
+	var r1: TurnRun = TurnRun.new(sw, 9)
+	var r2: TurnRun = TurnRun.new(sw, 9)
+	check(r1.foe_file == r2.foe_file and r1.stage() == 1, "같은 시드 = 같은 첫 적")
+	var seen: Dictionary = {}
+	for k: int in EnemySwords.FILES.size():
+		check(not seen.has(r1.foe_file), "적 검이 한 바퀴 동안 겹치지 않음")
+		seen[r1.foe_file] = true
+		var d: TurnDuel = r1.make_duel(T)
+		check(d.stage == k + 1 and d.foe.max_hp == TurnDuel.foe_hp(k + 1), "%d판: 적 세기" % (k + 1))
+		d.over = true
+		d.won = true
+		d.next_stun = 1
+		r1.finish_duel(d)
+	check(r1.wins == EnemySwords.FILES.size() and seen.size() == EnemySwords.FILES.size(), "모든 적 검을 한 번씩")
+	check(r1.start_stun == 1 and r1.make_duel(T).me.stun == 1, "다음 판 쉼이 이어진다")
+	# 금은 사다리 안에만
+	var d2: TurnDuel = r2.make_duel(T)
+	d2.crack[0] = 2
+	d2.over = true
+	d2.won = true
+	r2.finish_duel(d2)
+	check(r2.crack[0] == 2 and r2.make_duel(T).crack[0] == 2, "금이 다음 판으로")
+	check(JSON.stringify(sw.to_dict()) == before, "원래 검은 그대로")
+	# 지면 끝, 기록·동전
+	var d3: TurnDuel = r2.make_duel(T)
+	d3.over = true
+	d3.won = false
+	r2.finish_duel(d3)
+	check(r2.over and r2.wins == 1, "지면 사다리 끝")
+	var save: SaveState = SaveState.new()
+	var coins0: int = save.coins
+	var res: Dictionary = r2.finish(save)
+	check(res["wins"] == 1 and save.coins == coins0 + TurnRun.COINS_PER_WIN and save.turn_best == 1 and res["new_best"], "동전·최고 기록")
+	check(not TurnRun.new(sw, 1).finish(save)["new_best"] and save.turn_best == 1, "기록보다 못하면 그대로")
+	check(SaveState.from_dict(save.to_dict()).turn_best == 1, "최고 연승 저장")
