@@ -1,13 +1,12 @@
 class_name DefenseHud
 extends Control
 ## 성문 지키기 손잡이(글 대신 그림): 위 가운데 금화·성문 체력, 쉬는 동안 오른쪽 위 ▶(바로 다음 무리, 둘레 = 남은 시간),
-## 자리의 +를 누르면 세울 것 6가지 카드(그림·값), 세운 것 위 ↑를 누르면 강화 카드.
+## 자리의 +를 누르면 세울 것 6가지 카드(그림·값), 세운 것(몸이나 위의 ↑ 값 단추)을 누르면 강화 카드. 모자란 값은 빨갛게.
 ## 누른 것은 모아 두었다가 take()로 Battle.step 입력에 넣는다. 여기서 받은 손가락은 이동 막대로 넘기지 않는다.
 
 const CARD: Vector2 = Vector2(104, 120)
 const GAP: float = 10.0
 const MENU_Y: float = 190.0
-const TAP_R: float = 36.0
 const GO_R: float = 44.0
 
 var battle: Battle
@@ -72,9 +71,9 @@ func _input(event: InputEvent) -> void:
 			_close()
 			get_viewport().set_input_as_handled()
 			return
+		var lp: Vector2 = view.get_global_transform().affine_inverse() * p
 		for i: int in Defense.SLOTS.size():
-			var sp: Vector2 = view.get_global_transform() * view.tap_point(i)
-			if p.distance_to(sp) <= TAP_R:
+			if view.hits(i, lp):
 				if _slot == i:
 					_close()
 				else:
@@ -147,6 +146,9 @@ func _draw() -> void:
 	var k: float = float(d.gate_hp) / float(Defense.GATE_HP)
 	draw_rect(Rect2(gx + 20, 93, 120, 14), Color(0.05, 0.04, 0.07, 0.85))
 	draw_rect(Rect2(gx + 22, 95, 116 * k, 10), UiTheme.ACCENT if k > 0.33 else UiTheme.BAD)
+	# 다시 일어날 수 있는 횟수(하트)
+	for h: int in Defense.REVIVES_MAX:
+		_heart(Vector2(gx + 162 + h * 26, 100), h < d.revives)
 	# 쉬는 동안: ▶ 둘레가 남은 시간
 	if d.resting() and not battle.over:
 		var gc: Vector2 = _go_center()
@@ -172,8 +174,9 @@ func _draw() -> void:
 		if String(c["act"]) == "up":
 			for s: int in int(c["lv"]):
 				_star(r.position + Vector2(CARD.x * 0.5 - (int(c["lv"]) - 1) * 9.0 + s * 18.0, 14.0))
-		_coin(r.position + Vector2(24, r.size.y - 14), 9.0)
-		_text(r.position + Vector2(38, r.size.y - 6), "%d" % int(c["cost"]), 22, UiTheme.ACCENT if ok else UiTheme.DIM)
+		# 값: 모자라면 동전·숫자가 빨갛다
+		_coin(r.position + Vector2(24, r.size.y - 14), 9.0, ok)
+		_text(r.position + Vector2(38, r.size.y - 6), "%d" % int(c["cost"]), 22, UiTheme.ACCENT if ok else UiTheme.BAD)
 
 
 func _text(at: Vector2, s: String, sz: int, col: Color) -> void:
@@ -181,10 +184,19 @@ func _text(at: Vector2, s: String, sz: int, col: Color) -> void:
 	draw_string(_font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
 
 
-func _coin(c: Vector2, r: float) -> void:
-	draw_circle(c, r, Color("b8862e"))
-	draw_circle(c + Vector2(-1, -1), r * 0.78, Color("e8c170"))
-	draw_rect(Rect2(c.x - r * 0.15, c.y - r * 0.45, r * 0.3, r * 0.9), Color("b8862e"))
+func _coin(c: Vector2, r: float, ok: bool = true) -> void:
+	var hi: Color = Color("e8c170") if ok else UiTheme.BAD
+	var lo: Color = hi.darkened(0.35)
+	draw_circle(c, r, lo)
+	draw_circle(c + Vector2(-1, -1), r * 0.78, hi)
+	draw_rect(Rect2(c.x - r * 0.15, c.y - r * 0.45, r * 0.3, r * 0.9), lo)
+
+
+func _heart(c: Vector2, full: bool) -> void:
+	var col: Color = UiTheme.BAD if full else Color(0.3, 0.27, 0.33, 0.8)
+	draw_circle(c + Vector2(-4.5, -3), 5.5, col)
+	draw_circle(c + Vector2(4.5, -3), 5.5, col)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-10, -1), c + Vector2(10, -1), c + Vector2(0, 10)]), col)
 
 
 func _gate_icon(c: Vector2) -> void:

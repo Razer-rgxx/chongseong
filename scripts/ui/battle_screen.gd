@@ -589,7 +589,10 @@ func _on_event(e: Dictionary) -> void:
 				_def_view.glow(int(e["slot"]))
 			_fx.hit(_world.to_global(Vector2(float(e["x"]), GROUND_Y - 40.0)), Vector2(0, -1), Color("8affb0"), 1.0)
 		"down":
-			_banner("%d" % roundi(float(e["sec"])), float(e["sec"]), UiTheme.BAD)
+			if bool(e.get("last", false)):
+				_banner("쓰러짐", 1.6, UiTheme.BAD)
+			else:
+				_banner("%d" % roundi(float(e["sec"])), float(e["sec"]), UiTheme.BAD)
 			_sfx.play("heavy", -2.0, 0.7)
 		"revive":
 			_fx.hit(_world.to_global(Vector2(battle.me.x, GROUND_Y - 30.0)), Vector2(0, -1), UiTheme.GOOD, 1.6)

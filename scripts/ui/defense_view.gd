@@ -18,6 +18,8 @@ var _kick: Dictionary = {}
 var _glow: Dictionary = {}
 var _t: float = 0.0
 static var _tex: Dictionary = {}
+static var _top: Dictionary = {}
+var _font: Font
 
 
 static func tex(name: String) -> Texture2D:
@@ -36,6 +38,29 @@ func setup(b: Battle, gy: float) -> void:
 	battle = b
 	ground_y = gy
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_font = load(UiTheme.FONT_PATH) if ResourceLoader.exists(UiTheme.FONT_PATH) else ThemeDB.fallback_font
+
+
+## 세운 것 그림의 높이(발밑에서 꼭대기까지, 빈 칸 빼고).
+static func tower_height(kind: String, lv: int) -> float:
+	var key: String = "%s_%d" % [kind, lv]
+	if not _top.has(key):
+		var t: Texture2D = tower_tex(kind, lv)
+		var h: float = 60.0
+		if t != null:
+			var used: Rect2i = t.get_image().get_used_rect()
+			h = FOOT.y - float(used.position.y)
+		_top[key] = h
+	return float(_top[key])
+
+
+## 강화 단추(세운 것 위, 세상 좌표): 가운데·크기.
+const PILL: Vector2 = Vector2(78, 30)
+
+
+func pill_center(i: int) -> Vector2:
+	var t: Dictionary = battle.defense.towers[i]
+	return Vector2(Defense.SLOTS[i], ground_y - tower_height(String(t["kind"]), int(t["lv"])) - 24.0)
 
 
 func gate_hit() -> void:
@@ -74,6 +99,7 @@ func _draw() -> void:
 		return
 	var d: Defense = battle.defense
 	_draw_gate(d)
+	_draw_spawn_zone()
 	var resting: bool = d.resting()
 	for i: int in Defense.SLOTS.size():
 		var x: float = Defense.SLOTS[i]
@@ -100,9 +126,9 @@ func _draw() -> void:
 			_draw_star(Vector2(x - (lv - 1) * 5.0 + s * 10.0, ground_y + 9.0))
 		if kind == "wall":
 			var mh: int = Defense.max_hp_of(t)
-			_bar(Vector2(x - 16, ground_y - 84 - 10 * (lv - 1)), 32.0, float(t["hp"]) / float(mh), Color("c8a070"))
-		elif resting:
-			_draw_up(Vector2(x, ground_y - 96.0 - 4.0 * (lv - 1)), d.price(i, "") >= 0)
+			_bar(Vector2(x - 16, ground_y - tower_height(kind, lv) - 7.0), 32.0, float(t["hp"]) / float(mh), Color("c8a070"))
+		if resting and d.price(i, "") >= 0:
+			_draw_pill(i, d.price(i, ""), d.gold(battle) >= d.price(i, ""))
 	for bo: Dictionary in d.bolts:
 		var p: Vector2 = Vector2(float(bo["x"]), ground_y + float(bo["y"]))
 		var bt: Texture2D = tex("bolt_" + String(bo["kind"]))
@@ -141,12 +167,35 @@ func _draw_plus(c: Vector2) -> void:
 	draw_rect(Rect2(c.x - 1.5, c.y - 6, 3, 12), Color("e8c170"))
 
 
-func _draw_up(c: Vector2, ok: bool) -> void:
-	if not ok:
-		return
-	var col: Color = Color("7fd1a8")
-	c.y += sin(_t * 4.0) * 2.0
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(7, 1), c + Vector2(3, 1), c + Vector2(3, 7), c + Vector2(-3, 7), c + Vector2(-3, 1), c + Vector2(-7, 1)]), col)
+## 졸개가 나오는 곳(나는 못 들어간다): 붉은 그늘과 점선.
+func _draw_spawn_zone() -> void:
+	var x0: float = Defense.ME_MAX_X + 14.0
+	var x1: float = battle.right_wall + Battle.EDGE
+	draw_rect(Rect2(x0, ground_y - 260.0, x1 - x0, 262.0), Color(0.45, 0.02, 0.05, 0.16))
+	var y: float = ground_y - 250.0
+	while y < ground_y:
+		draw_rect(Rect2(x0 - 1.0, y, 3.0, 10.0), Color(0.95, 0.25, 0.25, 0.55))
+		y += 18.0
+
+
+## 강화 단추: ↑ + 동전 + 값. 금화가 모자라면 테두리·값이 빨갛다.
+func _draw_pill(i: int, cost: int, ok: bool) -> void:
+	var c: Vector2 = pill_center(i) + Vector2(0, sin(_t * 4.0 + i) * 2.0)
+	var r: Rect2 = Rect2(c - PILL * 0.5, PILL)
+	var edge: Color = Color("7fd1a8") if ok else UiTheme.BAD
+	draw_rect(r, Color(0.07, 0.06, 0.1, 0.9))
+	draw_rect(r, edge, false, 2.0)
+	# ↑
+	var a: Vector2 = r.position + Vector2(13, 15)
+	draw_colored_polygon(PackedVector2Array([a + Vector2(0, -9), a + Vector2(8, 0), a + Vector2(3, 0), a + Vector2(3, 8), a + Vector2(-3, 8), a + Vector2(-3, 0), a + Vector2(-8, 0)]), edge)
+	# 동전 + 값
+	var cc: Vector2 = r.position + Vector2(33, 15)
+	var cc_col: Color = Color("e8c170") if ok else UiTheme.BAD
+	draw_circle(cc, 7.0, cc_col.darkened(0.35))
+	draw_circle(cc + Vector2(-0.5, -0.5), 5.4, cc_col)
+	var txt: String = "%d" % cost
+	draw_string_outline(_font, r.position + Vector2(43, 22), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 4, Color(0.05, 0.03, 0.08))
+	draw_string(_font, r.position + Vector2(43, 22), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("e8c170") if ok else UiTheme.BAD)
 
 
 func _draw_star(c: Vector2) -> void:
@@ -158,9 +207,20 @@ func _draw_star(c: Vector2) -> void:
 	draw_colored_polygon(pts, Color("e8c170"))
 
 
-## 자리 i의 화면 위 누를 곳(세상 좌표): 비었으면 +, 세웠으면 그 위.
+## 자리 i의 화면 위 누를 곳(세상 좌표): 비었으면 +, 세웠으면 강화 단추.
 func tap_point(i: int) -> Vector2:
 	var t: Dictionary = battle.defense.towers[i]
 	if t.is_empty():
 		return Vector2(Defense.SLOTS[i], ground_y - 40.0)
-	return Vector2(Defense.SLOTS[i], ground_y - 50.0)
+	return pill_center(i)
+
+
+## 자리 i를 눌렀는가(세상 좌표 p): +·강화 단추 둘레, 또는 세운 것 몸.
+func hits(i: int, p: Vector2) -> bool:
+	if p.distance_to(tap_point(i)) <= 40.0:
+		return true
+	var t: Dictionary = battle.defense.towers[i]
+	if t.is_empty():
+		return false
+	var h: float = tower_height(String(t["kind"]), int(t["lv"]))
+	return Rect2(Defense.SLOTS[i] - 30.0, ground_y - h, 60.0, h + 8.0).has_point(p)

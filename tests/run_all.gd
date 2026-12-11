@@ -45,6 +45,7 @@ func _init() -> void:
 		test_endless,
 		test_defense,
 		test_gate_soldiers,
+		test_defense_lives,
 		test_shop,
 		test_ai_json_ok,
 		test_ai_json_bad,
@@ -1542,6 +1543,38 @@ func test_gate_soldiers() -> void:
 	check(Defense.wave(12, r).count("brute") == 2 and Defense.wave(6, r).count("brute") == 0, "거인 수")
 
 
+## 성문 지키기: 다시 일어나는 횟수를 다 쓰면 끝, 점점 늦게 일어남, 보스가 하나 돌려줌.
+func test_defense_lives() -> void:
+	var b: Battle = _defense_battle()
+	var d: Defense = b.defense
+	var waits: Array[int] = []
+	for i: int in Defense.REVIVES:
+		b.me.hp = 0
+		var ev: Array[Dictionary] = run(b, 2)
+		waits.append(roundi(float(_evs(ev, "down")[0]["sec"]) * Battle.TICK_HZ))
+		run(b, waits[i] + 2)
+		check(b.me.alive() and not b.over, "%d번째 다시 일어남" % (i + 1))
+	check(waits[1] > waits[0] and d.revives == 0, "점점 늦게 %s" % str(waits))
+	b.me.hp = 0
+	var ev2: Array[Dictionary] = run(b, 3)
+	check(b.over and d.fallen and bool(_evs(ev2, "down")[0]["last"]) and bool(_evs(ev2, "end")[0]["fallen"]), "다 쓰고 쓰러지면 끝")
+	# 보스를 쓰러뜨리면 하나 돌려받음
+	b = _defense_battle()
+	d = b.defense
+	d.revives = 0
+	d.wave_no = 4
+	d.rest_t = 0
+	run(b, 2)
+	for i: int in 20:
+		_kill_soldiers(b)
+		b.me.hp = b.me.max_hp
+		run(b, Defense.SPAWN_GAP + 1)
+	_kill_soldiers(b)
+	b.foe.hp = 0
+	run(b, 3)
+	check(d.revives == 1, "보스 → 다시 일어나기 +1 (%d)" % d.revives)
+
+
 func test_defense() -> void:
 	# 세울 것의 모양은 소환 이펙트, 탄은 있는 이펙트
 	for k: String in Defense.ORDER:
@@ -1651,7 +1684,12 @@ func test_defense() -> void:
 	ev = run(b, 2)
 	check(not b.over and not _evs(ev, "down").is_empty(), "쓰러져도 안 끝남")
 	ev = run(b, Defense.REVIVE_TICKS + 2)
-	check(b.me.alive() and b.me.hp == b.me.max_hp / 2 and not _evs(ev, "revive").is_empty(), "다시 일어남")
+	check(b.me.alive() and b.me.hp == b.me.max_hp / 2 and not _evs(ev, "revive").is_empty() and d.revives == Defense.REVIVES - 1, "다시 일어남")
+	# 졸개가 나오는 곳으로는 못 간다
+	b.me.x = Defense.ME_MAX_X + 200.0
+	run(b, 1, {"move": 1.0})
+	check(b.me.x <= Defense.ME_MAX_X, "나오는 곳 막힘 %.0f" % b.me.x)
+	b.me.x = 500.0
 	# 5번째 무리: 보스도 온다, 쓰러뜨려도 계속
 	d.wave_no = 4
 	d.rest_t = 0

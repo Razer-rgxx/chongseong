@@ -1107,13 +1107,13 @@ func _check_end() -> void:
 	if over:
 		return
 	if defense != null:
-		# 성문 지키기: 성문이 부서져야 끝(나는 쓰러져도 다시 일어난다)
-		if defense.gate_hp > 0:
+		# 성문 지키기: 성문이 부서지거나, 다시 일어날 횟수를 다 쓰고 쓰러지면 끝
+		if defense.gate_hp > 0 and not defense.fallen:
 			return
 		over = true
 		won = false
 		save.battles += 1
-		_ev(me, "end", {"won": false, "waves": defense.cleared})
+		_ev(me, "end", {"won": false, "waves": defense.cleared, "fallen": defense.fallen})
 		return
 	if me.alive() and (foe.alive() or endless):
 		return

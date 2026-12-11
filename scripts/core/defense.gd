@@ -3,7 +3,8 @@ extends RefCounted
 ## 성문 지키기(디펜스): 졸개 무리가 오른쪽에서 몰려와 왼쪽 성문을 친다. 나는 직접 싸우고,
 ## 정해진 자리(SLOTS)에 금화로 포탑·대포·서리탑·지뢰·벽·토템을 세운다(같은 자리를 다시 누르면 강화).
 ## 금화 = 처음 금화 + 졸개를 쓰러뜨려 얻은 동전 + 막은 무리 보상 - 쓴 것. 판 안에서만 쓴다.
-## BOSS_EVERY번째 무리마다 보스 검객도 함께 온다. 성문이 부서지면 끝, 나는 쓰러져도 잠시 뒤 성문 앞에서 다시 일어난다.
+## BOSS_EVERY번째 무리마다 보스 검객도 함께 온다. 성문이 부서지면 끝. 나는 쓰러져도 잠시 뒤 성문 앞에서 다시 일어나지만
+## 횟수가 있고(REVIVES, 보스마다 +1), 다 쓰고 쓰러지면 끝. 나는 졸개가 나오는 곳(ME_MAX_X 오른쪽)에 못 간다.
 ## Battle이 고정 틱으로 부르고, 랜덤은 Battle의 시드 rng만 쓴다(무리 섞임).
 
 const GATE_X: float = 70.0
@@ -21,7 +22,14 @@ const MAX_PER_WAVE: int = 16
 const BOSS_EVERY: int = 5
 ## 내가 이만큼 가까우면 졸개가 성문 대신 나를 친다.
 const AGGRO: float = 150.0
-const REVIVE_TICKS: int = 300
+## 쓰러지면 다시 일어나기까지(일어날 때마다 REVIVE_ADD씩 길어진다). 일어날 수 있는 횟수는 REVIVES,
+## 보스를 쓰러뜨리면 하나 돌려받는다(REVIVES_MAX까지). 다 쓰고 쓰러지면 끝.
+const REVIVE_TICKS: int = 420
+const REVIVE_ADD: int = 180
+const REVIVES: int = 2
+const REVIVES_MAX: int = 3
+## 나는 여기보다 오른쪽(졸개가 나오는 곳)으로 못 간다: 나오는 자리에서 베기만 해서 넘기지 못하게.
+const ME_MAX_X: float = 960.0
 const BOLT_SPEED: float = 7.0
 const BOLT_LIFE: int = 100
 const WALL_HALF: float = 14.0
@@ -55,6 +63,10 @@ var _queue: Array = []
 var _spawn_t: int = 0
 var _bolt_id: int = 0
 var _down_t: int = -1
+## 남은 다시 일어나기 · 쓴 횟수 · 다 쓰고 쓰러짐(끝)
+var revives: int = REVIVES
+var revived: int = 0
+var fallen: bool = false
 
 
 func _init() -> void:
@@ -231,6 +243,9 @@ func step(b: Battle) -> void:
 	if b.over:
 		return
 	_revive(b)
+	if b.me.x > ME_MAX_X:
+		b.me.x = ME_MAX_X
+		b.me.vx = minf(b.me.vx, 0.0)
 	for m: Mob in b.mobs:
 		if m.alive() and m.soldier():
 			var bl: Array = blocker(m.x)
@@ -241,17 +256,30 @@ func step(b: Battle) -> void:
 	_waves(b)
 
 
-## 나는 쓰러지면 REVIVE_TICKS 뒤 성문 앞에서 체력 절반으로 다시 일어난다.
+## 지금 쓰러지면 다시 일어나기까지 틱.
+func revive_ticks() -> int:
+	return REVIVE_TICKS + REVIVE_ADD * revived
+
+
+## 나는 쓰러지면 revive_ticks() 뒤 성문 앞에서 체력 절반으로 다시 일어난다(남은 횟수가 있으면). 없으면 끝.
 func _revive(b: Battle) -> void:
 	var me: Fighter = b.me
 	if me.alive():
 		_down_t = -1
 		return
+	if fallen:
+		return
 	if _down_t < 0:
-		_down_t = REVIVE_TICKS
 		me.set_state("dead")
 		me.vx = 0.0
-		b._ev(me, "down", {"sec": float(REVIVE_TICKS) / Battle.TICK_HZ})
+		if revives <= 0:
+			fallen = true
+			b._ev(me, "down", {"sec": 0.0, "left": 0, "last": true})
+			return
+		revives -= 1
+		_down_t = revive_ticks()
+		revived += 1
+		b._ev(me, "down", {"sec": float(_down_t) / Battle.TICK_HZ, "left": revives, "last": false})
 		return
 	_down_t -= 1
 	if _down_t > 0:
@@ -284,7 +312,8 @@ func _waves(b: Battle) -> void:
 			b.foe.set_state("dead")
 			b.foe.vx = 0.0
 			bosses += 1
-			b._ev(b.foe, "boss_down", {"name": b.foe.sword.name, "no": wave_no})
+			revives = mini(REVIVES_MAX, revives + 1)
+			b._ev(b.foe, "boss_down", {"name": b.foe.sword.name, "no": wave_no, "revives": revives})
 		for m: Mob in b.mobs:
 			if (m.alive() or m.pending()) and m.soldier():
 				return
@@ -470,7 +499,7 @@ func _boom(b: Battle, slot: int, x: float) -> void:
 
 ## 같은 시드 비교용.
 func to_dict() -> Dictionary:
-	return {"gate": gate_hp, "spent": spent, "cleared": cleared, "wave": wave_no, "towers": towers, "bolts": bolts.size()}
+	return {"gate": gate_hp, "spent": spent, "cleared": cleared, "wave": wave_no, "towers": towers, "bolts": bolts.size(), "revives": revives}
 
 
 ## 판이 끝났을 때 저장에 넣는다. 돌려주는 것: {bonus, waves, best, new_best}(화면용).
