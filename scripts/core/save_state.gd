@@ -27,6 +27,8 @@ var floor_no: int = 1
 var best_floor: int = 0
 ## 끝없는 무리: 쓰러지기 전까지 버틴 가장 많은 무리 수.
 var best_waves: int = 0
+## 성문 지키기: 성문이 부서지기 전까지 막은 가장 많은 무리 수.
+var best_defense: int = 0
 ## 검의 시련(Gauntlet): 한 번에 이긴 판 수 최고, 7판 다 깬 횟수.
 var trial_best: int = 0
 var trial_clears: int = 0
@@ -115,6 +117,7 @@ func to_dict() -> Dictionary:
 		"floor": floor_no,
 		"best_floor": best_floor,
 		"best_waves": best_waves,
+		"best_defense": best_defense,
 		"trial_best": trial_best,
 		"trial_clears": trial_clears,
 		"turn_best": turn_best,
@@ -171,6 +174,7 @@ static func from_dict(d: Dictionary) -> SaveState:
 	s.floor_no = maxi(1, int(d.get("floor", 1)))
 	s.best_floor = maxi(0, int(d.get("best_floor", 0)))
 	s.best_waves = maxi(0, int(d.get("best_waves", 0)))
+	s.best_defense = maxi(0, int(d.get("best_defense", 0)))
 	s.trial_best = clampi(int(d.get("trial_best", 0)), 0, Gauntlet.ROUNDS)
 	s.trial_clears = maxi(0, int(d.get("trial_clears", 0)))
 	s.turn_best = maxi(0, int(d.get("turn_best", 0)))

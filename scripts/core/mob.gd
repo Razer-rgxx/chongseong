@@ -62,6 +62,11 @@ var wall_r: float = INF
 var fuse_t: int = -1
 var revive_t: int = -1
 var revived: bool = false
+## 성문 지키기(Defense): 가는 곳(막는 것의 앞면 x, 없으면 -INF)과 그 자리(-1 = 성문).
+## 내가 AGGRO 안에 없으면 나 대신 그곳을 친다. at_goal = 이번 휘두름은 막는 것을 친다.
+var goal: float = -INF
+var goal_slot: int = -1
+var at_goal: bool = false
 
 
 func _init(p_id: int, p_kind: String, p_x: float, p_y: float) -> void:
@@ -178,7 +183,13 @@ func _soldier(dx: float, dy: float, me: Fighter, rng: RandomNumberGenerator) -> 
 			if state_t >= rest_t:
 				set_state("idle")
 			return
-	if not me.alive() or absf(dx) > float(sp["sight"]):
+	at_goal = false
+	if goal > -INF and (not me.alive() or absf(dx) > Defense.AGGRO or absf(dy) >= 60.0):
+		# 성문 지키기: 나 대신 막는 것으로 간다
+		at_goal = true
+		dx = goal - x
+		dy = 0.0
+	elif not me.alive() or absf(dx) > float(sp["sight"]):
 		if state != "idle":
 			set_state("idle")
 		return

@@ -43,6 +43,7 @@ func _init() -> void:
 		test_tower_rewards,
 		test_tower_duel,
 		test_endless,
+		test_defense,
 		test_shop,
 		test_ai_json_ok,
 		test_ai_json_bad,
@@ -1458,6 +1459,158 @@ func _kill_soldiers(b: Battle) -> void:
 		if m.alive():
 			m.hp = 0
 			m.set_state("dead")
+
+
+func _defense_battle(seed: int = 21) -> Battle:
+	return Battle.new(DefaultSword.make(T), SaveState.new(), seed, DATE, EnemySwords.pick(seed, T), null, 0, false, null, Defense.new())
+
+
+func _evs(evs: Array[Dictionary], kind: String) -> Array[Dictionary]:
+	return evs.filter(func(e: Dictionary) -> bool: return e["kind"] == kind)
+
+
+func test_defense() -> void:
+	# 세울 것의 모양은 소환 이펙트, 탄은 있는 이펙트
+	for k: String in Defense.ORDER:
+		var inf: Dictionary = Defense.info(k)
+		check(FxCatalog.act_of(FxCatalog.find(String(inf["look"]))) in ["summon", "guard"], "디펜스 %s 모양 %s" % [k, inf["look"]])
+		if inf.has("bolt"):
+			check(FxCatalog.find(String(inf["bolt"])) >= 0, "탄 모양 %s" % inf["bolt"])
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = 4
+	check(Defense.wave(1, r).size() == 3 and Defense.wave(99, r).size() == Defense.MAX_PER_WAVE and not Defense.wave(1, r).has("archer"), "무리 수")
+	# 시작: 성문 앞, 무리 전에 세울 틈
+	var b: Battle = _defense_battle()
+	var d: Defense = b.defense
+	check(b.me.x == Defense.START_ME and b.mobs.is_empty() and not b.foe_awake and d.resting() and d.gold(b) == Defense.START_GOLD, "디펜스 시작")
+	run(b, 1, {"build": [0, "turret"]})
+	check(String(d.towers[0]["kind"]) == "turret" and d.gold(b) == Defense.START_GOLD - 15, "포탑 세움")
+	run(b, 1, {"build": [0, "cannon"]})
+	check(String(d.towers[0]["kind"]) == "turret", "찬 자리에는 못 세움")
+	var ev: Array[Dictionary] = run(b, 1, {"up": 0})
+	check(int(d.towers[0]["lv"]) == 1 and not _evs(ev, "tw_poor").is_empty(), "금화 모자라면 강화 못 함")
+	run(b, 1, {"build": [1, "cannon"]})
+	check(d.towers[1].is_empty(), "금화 모자라면 못 세움")
+	# 바로 시작: 졸개가 하나씩 오른쪽 끝에서
+	ev = run(b, 1, {"go": true})
+	ev.append_array(run(b, 2))
+	check(d.wave_no == 1 and not _evs(ev, "wave").is_empty() and b.mobs.size() == 1, "바로 시작")
+	run(b, Defense.SPAWN_GAP * 3)
+	check(b.mobs.size() == 3 and b.mobs[0].goal > -INF, "졸개 셋, 성문을 노림")
+	# 졸개 하나: 내가 멀면 성문으로 걸어가 친다
+	var m: Mob = Mob.new(0, "twin", 400.0, 0.0)
+	m.goal = 100.0
+	var far: Fighter = Fighter.new("나", DefaultSword.make(T), 1200.0, 1, 30)
+	var rr: RandomNumberGenerator = RandomNumberGenerator.new()
+	for i: int in 400:
+		m.think(far, null, rr)
+		if m.state == "windup":
+			break
+	check(m.state == "windup" and m.at_goal and m.x <= 100.0 + 34.0, "성문 앞에서 휘두름 (%.0f)" % m.x)
+	var near: Fighter = Fighter.new("나", DefaultSword.make(T), 200.0, 1, 30)
+	var m2: Mob = Mob.new(0, "twin", 300.0, 0.0)
+	m2.goal = 100.0
+	m2.think(near, null, rr)
+	check(not m2.at_goal and m2.face == -1, "내가 가까우면 나를 노림")
+	# 성문이 맞는다(나는 멀리)
+	b = _defense_battle()
+	d = b.defense
+	b.me.x = 1200.0
+	b.mobs.append(Mob.new(0, "twin", Defense.GATE_X + Defense.GATE_HALF + 30.0, 0.0))
+	ev = run(b, 200)
+	check(d.gate_hp < Defense.GATE_HP and not _evs(ev, "gate_hit").is_empty(), "성문이 맞음 (%d)" % d.gate_hp)
+	# 벽이 막는다
+	b = _defense_battle()
+	d = b.defense
+	b.me.x = 1200.0
+	run(b, 1, {"build": [1, "wall"]})
+	b.mobs.append(Mob.new(0, "spear", 600.0, 0.0))
+	ev = run(b, 600)
+	check(d.gate_hp == Defense.GATE_HP and not _evs(ev, "wall_hit").is_empty(), "벽이 막음")
+	check(b.mobs[0].x > Defense.SLOTS[1], "벽 앞에 멈춤")
+	# 포탑이 쏘아 쓰러뜨리고, 동전이 금화가 된다
+	b = _defense_battle()
+	d = b.defense
+	b.me.x = 1200.0
+	run(b, 1, {"build": [2, "turret"]})
+	var g0: int = d.gold(b)
+	b.mobs.append(Mob.new(0, "twin", 760.0, 0.0))
+	ev = run(b, 400)
+	check(not _evs(ev, "tw_fire").is_empty() and not _evs(ev, "bolt_hit").is_empty() and not b.mobs[0].alive(), "포탑이 쓰러뜨림")
+	check(d.gold(b) == g0 + int(Mob.COINS["twin"]), "쓰러뜨린 동전 = 금화")
+	# 지뢰: 밟으면 터지고 자리가 빈다
+	b = _defense_battle()
+	d = b.defense
+	b.me.x = 1200.0
+	run(b, 1, {"build": [3, "mine"]})
+	b.mobs.append(Mob.new(0, "twin", 760.0, 0.0))
+	ev = run(b, 200)
+	check(not _evs(ev, "mine_boom").is_empty() and d.towers[3].is_empty() and not b.mobs[0].alive(), "지뢰")
+	# 서리탑: 맞은 졸개가 멈춘다
+	b = _defense_battle()
+	d = b.defense
+	b.me.x = 1200.0
+	run(b, 1, {"build": [2, "frost"]})
+	b.mobs.append(Mob.new(0, "spear", 760.0, 0.0))
+	b.mobs[0].hp = 9
+	ev = run(b, 200)
+	check(not _evs(ev, "frozen").is_empty(), "서리탑이 얼림")
+	# 강화: 값이 오르고 세진다
+	b = _defense_battle()
+	d = b.defense
+	b.coins = 100
+	run(b, 1, {"build": [0, "turret"]})
+	var t0: Dictionary = d.towers[0].duplicate()
+	run(b, 1, {"up": 0})
+	check(int(d.towers[0]["lv"]) == 2 and Defense.dmg_of(d.towers[0]) > Defense.dmg_of(t0) and Defense.every_of(d.towers[0]) < Defense.every_of(t0), "강화")
+	check(d.price(0, "") == Defense.cost_of("turret", 3), "다음 강화 값")
+	run(b, 1, {"up": 0})
+	check(int(d.towers[0]["lv"]) == Defense.MAX_LV and d.price(0, "") == -1, "강화 끝")
+	# 토템: 성문을 고친다
+	run(b, 1, {"build": [4, "totem"]})
+	d.gate_hp = 20
+	run(b, 300)
+	check(d.gate_hp > 20, "토템이 성문을 고침")
+	# 나는 쓰러져도 다시 일어난다
+	b = _defense_battle()
+	d = b.defense
+	b.me.hp = 0
+	ev = run(b, 2)
+	check(not b.over and not _evs(ev, "down").is_empty(), "쓰러져도 안 끝남")
+	ev = run(b, Defense.REVIVE_TICKS + 2)
+	check(b.me.alive() and b.me.hp == b.me.max_hp / 2 and not _evs(ev, "revive").is_empty(), "다시 일어남")
+	# 5번째 무리: 보스도 온다, 쓰러뜨려도 계속
+	d.wave_no = 4
+	d.rest_t = 0
+	ev = run(b, 2)
+	check(d.wave_no == 5 and b.foe_awake and not _evs(ev, "boss").is_empty(), "5번째: 보스")
+	for i: int in 20:
+		_kill_soldiers(b)
+		run(b, Defense.SPAWN_GAP + 1)
+	_kill_soldiers(b)
+	b.foe.hp = 0
+	run(b, 2)
+	check(d.bosses == 1 and d.cleared == 1 and not b.over and d.resting(), "보스를 쓰러뜨리고 무리 막음")
+	check(d.gold(b) >= Defense.START_GOLD + Defense.WAVE_GOLD, "막은 무리 금화")
+	# 성문이 부서지면 끝
+	d.gate_hp = 1
+	d.hit_block(b, -1, 2)
+	ev = run(b, 1)
+	check(b.over and not b.won and int(_evs(ev, "end")[0]["waves"]) == 1, "성문이 부서지면 끝")
+	var sv: SaveState = SaveState.new()
+	var res: Dictionary = Defense.finish(sv, 6, 1)
+	check(sv.best_defense == 6 and bool(res["new_best"]) and sv.coins == Defense.COINS_PER_WAVE * 6 + Defense.COINS_PER_BOSS, "기록·동전")
+	check(not bool(Defense.finish(sv, 2, 0)["new_best"]) and SaveState.from_dict(sv.to_dict()).best_defense == 6, "기록 저장")
+	check(Level.for_defense(3, 1) == Level.for_endless(3, 1), "경험치")
+	# 같은 시드·같은 입력 = 같은 판
+	var x1: Battle = _defense_battle(33)
+	var x2: Battle = _defense_battle(33)
+	for x: Battle in [x1, x2]:
+		run(x, 1, {"build": [1, "turret"]})
+		run(x, 1, {"build": [3, "mine"]})
+		run(x, 1, {"go": true})
+		run(x, 900)
+	check(x1.log_text() == x2.log_text(), "디펜스도 결정적")
 
 
 func test_endless() -> void:

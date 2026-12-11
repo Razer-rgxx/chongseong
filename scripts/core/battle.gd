@@ -91,9 +91,11 @@ var _arena_next: int = -1
 var _held_in: Dictionary = {}
 ## 검의 시련(Gauntlet): 있으면 적 세기·바이옴·내 기술 강화 단을 거기서 받고, 판 밖 대가(금·다음 판 기절)는 시련 안에만 남긴다.
 var gauntlet: Gauntlet = null
+## 성문 지키기(Defense): 있으면 무리가 성문을 치고, 나는 자리마다 포탑 등을 세운다. 성문이 부서져야 끝난다.
+var defense: Defense = null
 
 
-func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null, p_layout: StageLayout = null, p_floor: int = 0, p_endless: bool = false, p_gauntlet: Gauntlet = null) -> void:
+func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p_foe_sword: SwordData = null, p_layout: StageLayout = null, p_floor: int = 0, p_endless: bool = false, p_gauntlet: Gauntlet = null, p_defense: Defense = null) -> void:
 	save = p_save
 	date = p_date
 	rng.seed = p_seed
@@ -105,7 +107,16 @@ func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p
 		me = Fighter.new("나", p_sword, START_ME, 1, MAX_HP + Growth.hp_bonus(p_sword))
 		foe = Fighter.new(foe_sword.name, foe_sword, START_FOE, -1, Tower.foe_hp(p_floor) if p_floor > 0 else MAX_HP)
 		ai.level = maxi(1, p_floor)
-		if p_endless:
+		if p_defense != null:
+			# 성문 지키기: 성문 앞에서 시작, 보스는 화면 밖에서 기다린다. 첫 무리 전에 세울 틈이 있다
+			defense = p_defense
+			me.x = Defense.START_ME
+			left_wall = Defense.GATE_X + EDGE
+			foe.hp = Endless.boss_hp(0)
+			foe.max_hp = foe.hp
+			foe_awake = false
+			foe.x = BOSS_WAIT_X
+		elif p_endless:
 			# 끝없는 무리: 보스는 화면 밖에서 기다리고, 첫 무리가 바로 몰려온다
 			endless = true
 			foe.hp = Endless.boss_hp(0)
@@ -144,7 +155,7 @@ func _init(p_sword: SwordData, p_save: SaveState, p_seed: int, p_date: String, p
 	# 결투 판 규칙: 시련은 판마다 시련이 뽑아 둔 것, 탑은 FROM_FLOOR층부터 이 판의 시드로
 	if gauntlet != null:
 		arena = gauntlet.arena_rule()
-	elif layout == null and not endless and ArenaRule.on_floor(p_floor):
+	elif layout == null and not endless and defense == null and ArenaRule.on_floor(p_floor):
 		arena = ArenaRule.pick(rng)
 	if foe_awake:
 		_arena_begin()
@@ -254,6 +265,8 @@ func step(input: Dictionary) -> Array[Dictionary]:
 		return []
 	_events = []
 	tick += 1
+	if defense != null:
+		defense.handle(self, input)
 	# 시간 흐름(대본의 time·턴제): 한 틱에 0~2걸음. 보통은 1걸음이라 예전과 똑같이 돈다.
 	var n_me: int = _substeps(me)
 	var n_foe: int = _substeps(foe)
@@ -767,6 +780,11 @@ func _mobs_step() -> void:
 		if m.fire:
 			m.fire = false
 			_shoot(m)
+		if defense != null and m.at_goal and m.striking():
+			# 성문 지키기: 나 대신 성문·벽을 친다
+			m.hit_done = true
+			defense.hit_block(self, m.goal_slot, int(m.spec()["dmg"]))
+			continue
 		if not m.striking() or not me.alive():
 			continue
 		var touch: bool
@@ -884,6 +902,9 @@ func _arrows_step() -> void:
 				_hurt_dir(1 if float(a["vx"]) > 0.0 else -1, me, int(a["dmg"]), "arrow", ARROW_KNOCK)
 				_events.back()["arrow"] = a["id"]
 				_chill()
+		if gone == "" and defense != null and defense.arrow_hits(self, a):
+			gone = "wall"
+			_ev(me, "arrow_gone", {"arrow": a["id"]})
 		if gone == "" and (float(a["x"]) < left_wall - 60.0 or float(a["x"]) > right_wall + 60.0 or int(a["t"]) > ARROW_LIFE):
 			gone = "out"
 			_ev(me, "arrow_gone", {"arrow": a["id"]})
@@ -919,6 +940,9 @@ func _next_wave() -> void:
 
 ## 무리가 다 쓰러지면 다음 무리, 없으면 보스가 깨어난다.
 func _waves_step() -> void:
+	if defense != null:
+		defense.step(self)
+		return
 	if endless:
 		_endless_step()
 		return
@@ -1033,6 +1057,15 @@ func _gate() -> void:
 func _check_end() -> void:
 	if over:
 		return
+	if defense != null:
+		# 성문 지키기: 성문이 부서져야 끝(나는 쓰러져도 다시 일어난다)
+		if defense.gate_hp > 0:
+			return
+		over = true
+		won = false
+		save.battles += 1
+		_ev(me, "end", {"won": false, "waves": defense.cleared})
+		return
 	if me.alive() and (foe.alive() or endless):
 		return
 	over = true
@@ -1052,4 +1085,4 @@ func log_text() -> String:
 	var ms: Array = []
 	for m: Mob in mobs:
 		ms.append(m.to_dict())
-	return JSON.stringify({"ev": history, "me": me.to_dict(), "foe": foe.to_dict(), "mobs": ms, "coins": coins, "tick": tick, "arrows": arrows})
+	return JSON.stringify({"ev": history, "me": me.to_dict(), "foe": foe.to_dict(), "mobs": ms, "coins": coins, "tick": tick, "arrows": arrows, "def": defense.to_dict() if defense != null else {}})

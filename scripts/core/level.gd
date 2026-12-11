@@ -98,6 +98,11 @@ static func for_endless(waves: int, bosses: int) -> int:
 	return ENDLESS_BASE + ENDLESS_PER_WAVE * maxi(0, waves) + ENDLESS_PER_BOSS * maxi(0, bosses)
 
 
+## 성문 지키기: 끝없는 무리와 같은 셈(막은 무리·쓰러뜨린 보스).
+static func for_defense(waves: int, bosses: int) -> int:
+	return for_endless(waves, bosses)
+
+
 ## 시련 결투 하나(cleared = 이 결투로 7판을 다 깼다).
 static func for_trial(won: bool, cleared: bool) -> int:
 	return (TRIAL_WIN if won else TRIAL_LOSS) + (TRIAL_CLEAR if cleared else 0)
