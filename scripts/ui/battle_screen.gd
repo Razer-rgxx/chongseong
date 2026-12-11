@@ -551,6 +551,8 @@ func _on_event(e: Dictionary) -> void:
 			if _def_hud != null:
 				_def_hud.poor()
 		"tw_fire":
+			if _def_view != null:
+				_def_view.fire(int(e["slot"]))
 			_sfx.play("swing", -12.0, 1.6 if e["kind"] != "cannon" else 0.7)
 		"bolt_hit":
 			var bp2: Vector2 = _world.to_global(Vector2(float(e["x"]), GROUND_Y + float(e["y"])))
@@ -583,6 +585,8 @@ func _on_event(e: Dictionary) -> void:
 			_kick(3, 0.2, 3.0)
 			_sfx.play("heavy", -4.0, 0.9)
 		"totem":
+			if _def_view != null:
+				_def_view.glow(int(e["slot"]))
 			_fx.hit(_world.to_global(Vector2(float(e["x"]), GROUND_Y - 40.0)), Vector2(0, -1), Color("8affb0"), 1.0)
 		"down":
 			_banner("%d" % roundi(float(e["sec"])), float(e["sec"]), UiTheme.BAD)

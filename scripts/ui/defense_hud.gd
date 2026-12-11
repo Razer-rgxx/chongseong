@@ -15,7 +15,6 @@ var view: DefenseView
 var _pending: Dictionary = {}
 var _slot: int = -1
 var _cards: Array[Dictionary] = []
-var _icons: Array[Node2D] = []
 var _poor: float = 0.0
 var _gold_shown: float = 0.0
 var _font: Font
@@ -26,6 +25,7 @@ func setup(b: Battle, v: DefenseView) -> void:
 	battle = b
 	view = v
 	_gold_shown = b.defense.gold(b)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 func _ready() -> void:
@@ -107,22 +107,12 @@ func _open(i: int) -> void:
 		var c2: Dictionary = list[j]
 		c2["rect"] = Rect2(x0 + j * (CARD.x + GAP), MENU_Y, CARD.x, CARD.y)
 		c2["ok"] = d.gold(battle) >= int(c2["cost"])
-		var fx: FxSheet = FxSheet.new()
-		fx.setup(FxCatalog.find(String(Defense.info(String(c2["kind"]))["look"])), 1, 150.0)
-		fx.forever = true
-		fx.position = (c2["rect"] as Rect2).position + Vector2(CARD.x * 0.5, 92.0)
-		add_child(fx)
-		_icons.append(fx)
 		_cards.append(c2)
 
 
 func _close() -> void:
 	_slot = -1
 	_cards.clear()
-	for n: Node2D in _icons:
-		if is_instance_valid(n):
-			n.queue_free()
-	_icons.clear()
 
 
 func _process(delta: float) -> void:
@@ -137,9 +127,6 @@ func _process(delta: float) -> void:
 	# 값이 바뀌면(금화) 카드 밝기를 다시
 	for c: Dictionary in _cards:
 		c["ok"] = g >= int(c["cost"])
-	for j: int in _icons.size():
-		if j < _cards.size():
-			_icons[j].modulate = Color.WHITE if bool(_cards[j]["ok"]) else Color(0.45, 0.45, 0.5, 0.8)
 	queue_redraw()
 
 
@@ -175,6 +162,13 @@ func _draw() -> void:
 		var ok: bool = bool(c["ok"])
 		draw_rect(r, Color(0.09, 0.08, 0.13, 0.94))
 		draw_rect(r, UiTheme.ACCENT if ok else UiTheme.LINE, false, 2.0)
+		var tt: Texture2D = DefenseView.tower_tex(String(c["kind"]), int(c["lv"]))
+		if tt != null:
+			# 세울 것 그림(발밑을 카드 아래쪽에), 카드에 맞게 줄인다
+			var sc: float = 1.1
+			draw_set_transform(r.position + Vector2(CARD.x * 0.5, 94.0), 0.0, Vector2(sc, sc))
+			draw_texture(tt, -DefenseView.FOOT, Color.WHITE if ok else Color(0.45, 0.45, 0.5, 0.8))
+			draw_set_transform(Vector2.ZERO)
 		if String(c["act"]) == "up":
 			for s: int in int(c["lv"]):
 				_star(r.position + Vector2(CARD.x * 0.5 - (int(c["lv"]) - 1) * 9.0 + s * 18.0, 14.0))
@@ -194,11 +188,11 @@ func _coin(c: Vector2, r: float) -> void:
 
 
 func _gate_icon(c: Vector2) -> void:
-	draw_rect(Rect2(c.x - 14, c.y - 12, 28, 24), Color("6b6577"))
-	draw_rect(Rect2(c.x - 8, c.y - 4, 16, 16), Color("7a4a2a"))
-	draw_circle(Vector2(c.x, c.y - 4), 8.0, Color("7a4a2a"))
-	for i: int in 3:
-		draw_rect(Rect2(c.x - 14 + i * 11, c.y - 17, 6, 5), Color("6b6577"))
+	var gt: Texture2D = DefenseView.tex("gate_0")
+	if gt != null:
+		draw_set_transform(c, 0.0, Vector2(0.25, 0.25))
+		draw_texture(gt, -Vector2(48, 68))
+		draw_set_transform(Vector2.ZERO)
 
 
 func _star(c: Vector2) -> void:
