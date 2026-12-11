@@ -42,6 +42,11 @@ var codex: Dictionary = {}
 var records: Dictionary = {}
 ## 이룬 업적: id → 이룬 차례(1부터)
 var achieved: Dictionary = {}
+## 꾸미기(Wardrobe): 산 것 {"cape:navy": true, …}, 입은 망토, 모은 이펙트 이름(두루마리), 두루마리를 편 수(rng)
+var owned: Dictionary = {}
+var cape: String = "violet"
+var fx_owned: Array[String] = []
+var scroll_draws: int = 0
 
 
 func add_next_fight_stun(n: int) -> void:
@@ -115,6 +120,10 @@ func to_dict() -> Dictionary:
 		"codex": codex.duplicate(true),
 		"records": records.duplicate(),
 		"achieved": achieved.duplicate(),
+		"owned": owned.keys(),
+		"cape": cape,
+		"fx_owned": Array(fx_owned),
+		"scroll_draws": scroll_draws,
 	}
 
 
@@ -180,6 +189,19 @@ static func from_dict(d: Dictionary) -> SaveState:
 		for k: Variant in d["achieved"]:
 			if typeof(k) == TYPE_STRING and not Codex.achievement(k).is_empty():
 				s.achieved[k] = int(d["achieved"][k]) if typeof(d["achieved"][k]) in [TYPE_INT, TYPE_FLOAT] else s.achieved.size() + 1
+	# 꾸미기: 값을 알 수 있는 것만
+	if typeof(d.get("owned")) == TYPE_ARRAY:
+		for k: Variant in d["owned"]:
+			if typeof(k) == TYPE_STRING and Wardrobe.price(k) >= 0:
+				s.owned[k] = true
+	s.cape = String(d.get("cape", "violet")) if typeof(d.get("cape")) == TYPE_STRING else "violet"
+	if not Wardrobe.owned(s, "cape:" + s.cape):
+		s.cape = "violet"
+	if typeof(d.get("fx_owned")) == TYPE_ARRAY:
+		for nm: Variant in d["fx_owned"]:
+			if typeof(nm) == TYPE_STRING and FxCatalog.name_of(FxCatalog.find(nm)) == nm and not s.fx_owned.has(nm) and s.fx_owned.size() < Wardrobe.MAX_OWNED_FX:
+				s.fx_owned.append(nm)
+	s.scroll_draws = maxi(0, int(d.get("scroll_draws", 0)))
 	return s
 
 

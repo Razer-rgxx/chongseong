@@ -4,6 +4,7 @@ extends Control
 
 const BATTLE_SCENE: String = "res://scenes/battle.tscn"
 const TURN_SCENE: String = "res://scenes/turn.tscn"
+const WARDROBE_SCENE: String = "res://scenes/wardrobe.tscn"
 const FORGE_SCENE: String = "res://scenes/forge.tscn"
 const TOP_H: float = 84.0
 const TAB_H: float = 140.0
@@ -283,6 +284,24 @@ func _shop_page() -> Control:
 	var body: VBoxContainer = parts[3]
 	col.add_child(parts[2])
 	body.add_child(UiTheme.label("상점", 44, UiTheme.ACCENT))
+	# 꾸미기: 이펙트 두루마리 · 기술 이펙트 · 망토 · 검 빛·오라(동전 쓰는 곳)
+	var deco: Button = UiTheme.button("", 22)
+	deco.custom_minimum_size = Vector2(0, 120)
+	deco.pressed.connect(func() -> void: get_tree().change_scene_to_file(WARDROBE_SCENE))
+	var dv: VBoxContainer = VBoxContainer.new()
+	dv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dv.offset_left = 20
+	dv.offset_top = 16
+	dv.offset_right = -16
+	dv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	deco.add_child(dv)
+	var dt: Label = UiTheme.label("꾸미기 · 이펙트 두루마리", 28, UiTheme.ACCENT, false)
+	dt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dv.add_child(dt)
+	var ds: Label = UiTheme.label("두루마리를 펴서 이펙트를 모으고 기술에 붙인다 · 망토 색 · 검 빛 색 · 오라", 18, UiTheme.DIM, true)
+	ds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dv.add_child(ds)
+	body.add_child(deco)
 	for it: Dictionary in Shop.ITEMS:
 		body.add_child(_shop_row(it))
 	# 검 단련: 들고 있는 검에 남는다(보관함에 넣어도 그대로)

@@ -20,6 +20,8 @@ class Skill:
 	var probe: Dictionary = {}
 	## AI가 고른 이 기술의 이펙트 번호(FxCatalog, 없으면 -1). 실제로 트는 것은 SwordData.skill_fx(기술 내용에 맞춘다).
 	var fx: int = -1
+	## 플레이어가 두루마리 이펙트로 골라 붙인 이펙트(-1이면 기술에 맞춘 자동). 고르면 이것을 튼다.
+	var fx_pick: int = -1
 
 	func to_dict() -> Dictionary:
 		var d: Dictionary = {"name": name, "text": text, "effects": effects, "costs": costs, "cost_names": Array(cost_names)}
@@ -30,6 +32,8 @@ class Skill:
 			d["probe"] = probe
 		if fx >= 0:
 			d["fx"] = FxCatalog.name_of(fx)
+		if fx_pick >= 0:
+			d["fx_pick"] = FxCatalog.name_of(fx_pick)
 		return d
 
 	## 저장된 시험 결과: 숫자만 범위 안으로.
@@ -79,6 +83,8 @@ class Skill:
 			s.costs.append(words)
 		if typeof(d.get("fx")) == TYPE_STRING:
 			s.fx = FxCatalog.find(String(d["fx"]))
+		if typeof(d.get("fx_pick")) == TYPE_STRING:
+			s.fx_pick = FxCatalog.find(String(d["fx_pick"]))
 		for nm: Variant in d.get("cost_names", []):
 			s.cost_names.append(String(nm))
 		while s.cost_names.size() < s.costs.size():
@@ -119,8 +125,10 @@ func fx_index() -> int:
 	return fx if fx >= 0 else FxCatalog.from_legacy(fx_kind, fx_hue)
 
 
-## 기술 k번의 이펙트: 기술 내용(원소 낱말·대본이 하는 일)에 맞는 것(FxMatch). AI가 고른 것이 맞으면 그것.
+## 기술 k번의 이펙트: 플레이어가 골라 붙인 것(두루마리)이 있으면 그것, 없으면 기술 내용(원소 낱말·대본이 하는 일)에 맞는 것(FxMatch).
 func skill_fx(k: int) -> int:
+	if k >= 0 and k < skills.size() and skills[k].fx_pick >= 0:
+		return skills[k].fx_pick
 	return FxMatch.pick(self, k)
 
 

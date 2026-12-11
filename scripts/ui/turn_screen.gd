@@ -329,6 +329,7 @@ func _start_duel() -> void:
 	_world.add_child(_foe_view)
 	_me_view = FighterView.new()
 	_me_view.setup(_me_pup, _tex(PLAYER_TEX), run.sword.engrave)
+	_me_view.set_cape(Wardrobe.cape(Game.state.cape))
 	_me_view.position = Vector2(ME_X, GROUND_Y)
 	_world.add_child(_me_view)
 	_pup_left = {}
@@ -588,6 +589,29 @@ func _show_clash(mine: Dictionary, theirs: Dictionary) -> void:
 	tw.tween_property(_clash, "modulate:a", 0.0, 0.3)
 
 
+## 기술 이펙트: 그 검의 기술 이펙트(두루마리로 골라 붙인 것이 있으면 그것)를 결투장에 튼다.
+func _skill_fx(v: FighterView, s: TurnDuel.Duelist, i: int, dir: int) -> void:
+	var idx: int = s.sword.skill_fx(i)
+	var other: FighterView = _foe_view if dir > 0 else _me_view
+	var role: String = String(FxCatalog.base_of(idx).get("role", "dir"))
+	var feet: bool = FxSheet.grounded(idx)
+	var fx: FxSheet = FxSheet.new()
+	fx.setup(idx, dir if role != "shot" else 1, 150.0)
+	match role:
+		"shot":
+			_world.add_child(fx)
+			fx.shoot(v.position + Vector2(dir * 20.0, -34.0), other.position + Vector2(0, -30.0))
+		"hit":
+			fx.position = other.position + Vector2(0, 0.0 if feet else -30.0)
+			_world.add_child(fx)
+		"self":
+			fx.position = v.position + Vector2(0, 0.0 if feet else -30.0)
+			_world.add_child(fx)
+		_:
+			fx.position = v.position + Vector2(dir * 20.0, 0.0 if feet else -30.0)
+			_world.add_child(fx)
+
+
 func _slide(v: Node2D, x: float, sec: float) -> void:
 	v.create_tween().tween_property(v, "position:x", x, sec)
 
@@ -607,17 +631,7 @@ func _act_anim(f: Fighter, v: FighterView, a: Dictionary, dir: int) -> void:
 			_sfx.play("heavy", -5.0, 0.8)
 		"skill":
 			_pose(f, "cast", 0.6)
-			var e: Dictionary = duel._eff(duel.me if dir > 0 else duel.foe, int(a["i"]))
-			var other: FighterView = _foe_view if dir > 0 else _me_view
-			var to: Vector2 = other.to_global(Vector2(0, -40))
-			if int(e["dmg"]) > 0 or bool(e["win"]):
-				_fx.play("beam", ACT_COL["skill"], mid, to, 1.2)
-			elif int(e["bind"]) > 0:
-				_fx.play("rain", ACT_COL["guard"], to, to, 1.0)
-			elif int(e["heal"]) > 0:
-				_fx.play("burst", UiTheme.GOOD, mid, mid, 1.0)
-			else:
-				_fx.play("swirl", ACT_COL["skill"], mid, mid, 1.0)
+			_skill_fx(v, duel.me if dir > 0 else duel.foe, int(a["i"]), dir)
 			_sfx.play("cast", -5.0)
 		"charge":
 			_pose(f, "windup", 0.0)

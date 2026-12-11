@@ -75,6 +75,7 @@ func _init() -> void:
 		test_arena_rules,
 		test_turn_duel,
 		test_turn_run,
+		test_wardrobe,
 	]
 	for t: Callable in tests:
 		_current = t.get_method()
@@ -2571,3 +2572,70 @@ func test_turn_run() -> void:
 	check(res["wins"] == 1 and save.coins == coins0 + TurnRun.COINS_PER_WIN and save.turn_best == 1 and res["new_best"], "동전·최고 기록")
 	check(not TurnRun.new(sw, 1).finish(save)["new_best"] and save.turn_best == 1, "기록보다 못하면 그대로")
 	check(SaveState.from_dict(save.to_dict()).turn_best == 1, "최고 연승 저장")
+
+
+# ---------- 꾸미기 ----------
+
+func test_wardrobe() -> void:
+	var st: SaveState = SaveState.new()
+	st.seed_base = 77
+	st.set_sword(make_sword([{"w": "enemy_hp", "n": 4}], []))
+	# 두루마리: 값, 같은 저장이면 같은 결과, 겹치면 돌려줌
+	check(not Wardrobe.can_draw(st, 1), "동전 없으면 못 편다")
+	st.coins = 1000
+	var st2: SaveState = SaveState.from_dict(st.to_dict())
+	var a: Array[Dictionary] = Wardrobe.draw(st, 10)
+	var b: Array[Dictionary] = Wardrobe.draw(st2, 10)
+	check(a.size() == 10 and a.map(func(r: Dictionary) -> int: return int(r["fx"])) == b.map(func(r: Dictionary) -> int: return int(r["fx"])), "같은 저장 = 같은 두루마리")
+	var dups: int = 0
+	for r: Dictionary in a:
+		dups += 0 if bool(r["new"]) else 1
+		check(int(r["fx"]) >= 0 and int(r["fx"]) < FxCatalog.count() and bool(r["rare"]) == (not FxCatalog.is_proc(int(r["fx"]))), "뽑은 이펙트 · 희귀 = 그린 이펙트")
+	check(st.coins == 1000 - Wardrobe.SCROLL_TEN_PRICE + dups * Wardrobe.DUP_REFUND, "10장 값 %d (겹침 %d)" % [Wardrobe.SCROLL_TEN_PRICE, dups])
+	check(st.fx_owned.size() == 10 - dups and st.scroll_draws == 10, "모은 이펙트 · 편 수")
+	var rares: int = 0
+	var big: SaveState = SaveState.new()
+	big.coins = 100000
+	for k: int in 30:
+		for r: Dictionary in Wardrobe.draw(big, 10):
+			rares += 1 if bool(r["rare"]) else 0
+	check(rares > 15 and rares < 90, "희귀 몫이 대략 15%% (%d/300)" % rares)
+	var c0: int = st.coins
+	var old_fx: String = st.fx_owned[0]
+	st.fx_owned = [old_fx]
+	st.scroll_draws = 0
+	var again: Array[Dictionary] = Wardrobe.draw(st, 1)
+	if String(again[0]["name"]) == old_fx:
+		check(not bool(again[0]["new"]) and st.coins == c0 - Wardrobe.SCROLL_PRICE + Wardrobe.DUP_REFUND, "겹치면 동전 돌려줌")
+	# 기술에 이펙트 붙이기: 모은 것만, 검에 남고 skill_fx가 그것을 튼다
+	var fx: int = Wardrobe.owned_fx(st)[0]
+	var not_owned: int = 0
+	while st.fx_owned.has(FxCatalog.name_of(not_owned)):
+		not_owned += 1
+	check(not Wardrobe.set_skill_fx(st, 0, not_owned), "안 모은 이펙트는 못 붙임")
+	var auto1: int = st.sword.skill_fx(1)
+	check(Wardrobe.set_skill_fx(st, 0, fx) and st.sword.skill_fx(0) == fx and st.sword.skill_fx(1) == auto1, "고른 이펙트를 그 기술에만")
+	var back: SaveState = SaveState.from_dict(st.to_dict())
+	check(back.sword.skill_fx(0) == fx and back.fx_owned == st.fx_owned and back.scroll_draws == st.scroll_draws, "저장해도 그대로")
+	check(TurnRun.new(st.sword, 1).sword.skill_fx(0) == fx, "베낀 검(턴제·시련)에도 그대로")
+	check(Wardrobe.set_skill_fx(st, 0, -1) and st.sword.skills[0].fx_pick == -1, "자동으로 되돌리기")
+	# 망토·검 빛·오라: 사고 입기
+	st.coins = 100
+	check(Wardrobe.owned(st, "cape:violet") and Wardrobe.worn(st, "cape:violet"), "기본 망토")
+	check(not Wardrobe.wear(st, "cape:navy"), "안 산 것은 못 입음")
+	check(Wardrobe.buy(st, "cape:navy") and st.coins == 40 and Wardrobe.wear(st, "cape:navy") and st.cape == "navy", "망토 사고 입기")
+	check(Wardrobe.why_not(st, "cape:navy") == "이미 있음" and Wardrobe.why_not(st, "cape:white") == "동전 모자람", "못 사는 까닭")
+	check(Wardrobe.price("cape:nope") < 0 and Wardrobe.price("aura:9") < 0 and Wardrobe.price("aura:0") == 0, "없는 것")
+	st.coins = 200
+	check(Wardrobe.buy(st, "glow:jade") and Wardrobe.wear(st, "glow:jade") and int(st.sword.design["glow_hue"]) == 140, "검 빛 색")
+	check(Wardrobe.buy(st, "aura:3") and Wardrobe.wear(st, "aura:3") and int(st.sword.design["aura"]) == 3, "검 오라")
+	var back2: SaveState = SaveState.from_dict(st.to_dict())
+	check(back2.cape == "navy" and back2.owned.has("glow:jade") and int(back2.sword.design["aura"]) == 3, "꾸미기 저장")
+	var bad: Dictionary = st.to_dict()
+	bad["cape"] = "white"
+	bad["owned"] = ["cape:fake", 3]
+	bad["fx_owned"] = ["없는 이펙트 이름 ㅁㄴㅇ", "불", 5]
+	var back3: SaveState = SaveState.from_dict(bad)
+	check(back3.cape == "violet" and back3.owned.is_empty(), "안 산 망토·모르는 것은 버림")
+	check(back3.fx_owned.size() == 0, "모르는 이펙트 이름은 버림")
+	check(Wardrobe.CAPES.size() >= 6 and Wardrobe.GLOWS.size() >= 6, "꾸미기 가짓수")

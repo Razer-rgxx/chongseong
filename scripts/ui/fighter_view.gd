@@ -8,6 +8,33 @@ const FPS_IDLE: int = 30
 const FPS_WALK: int = 6
 
 static var _meta: Dictionary = {}
+static var _cape_shader: Shader = null
+## 망토 다시 칠하기(꾸미기): 보라 망토 칸(색상 242~262도, 채도 0.44 넘음)만 새 색상·채도·밝기로.
+const CAPE_SHADER: String = """shader_type canvas_item;
+uniform float hue = 0.0;
+uniform float sat = 1.0;
+uniform float val = 1.0;
+vec3 rgb2hsv(vec3 c) {
+	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+	float d = q.x - min(q.w, q.y);
+	float e = 1.0e-10;
+	return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+vec3 hsv2rgb(vec3 c) {
+	vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+	return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+}
+void fragment() {
+	vec4 col = texture(TEXTURE, UV);
+	vec3 h = rgb2hsv(col.rgb);
+	if (col.a > 0.0 && h.x >= 242.0 / 360.0 && h.x <= 262.0 / 360.0 && h.y > 0.44) {
+		col.rgb = hsv2rgb(vec3(hue / 360.0, clamp(h.y * sat, 0.0, 1.0), clamp(h.z * val, 0.0, 1.0)));
+	}
+	COLOR = col * COLOR;
+}
+"""
 
 var fighter: Fighter
 var sword_view: SwordSprite
@@ -57,6 +84,24 @@ func setup(f: Fighter, sheet: Texture2D, engrave: String) -> void:
 	sword_view.set_sword(f.sword.design, engrave)
 	_rig.add_child(sword_view)
 	refresh(0.0)
+
+
+## 망토 색(Wardrobe.CAPES 한 칸). hue가 0보다 작으면 원래 그대로.
+func set_cape(c: Dictionary) -> void:
+	if _body == null:
+		return
+	if c.is_empty() or float(c.get("hue", -1.0)) < 0.0:
+		_body.material = null
+		return
+	if _cape_shader == null:
+		_cape_shader = Shader.new()
+		_cape_shader.code = CAPE_SHADER
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = _cape_shader
+	m.set_shader_parameter("hue", float(c["hue"]))
+	m.set_shader_parameter("sat", float(c.get("sat", 1.0)))
+	m.set_shader_parameter("val", float(c.get("val", 1.0)))
+	_body.material = m
 
 
 ## 그림판이 frames.json 칸보다 몇 배 큰가(1 또는 2).
