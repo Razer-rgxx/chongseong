@@ -5,6 +5,7 @@ extends Control
 const BATTLE_SCENE: String = "res://scenes/battle.tscn"
 const TURN_SCENE: String = "res://scenes/turn.tscn"
 const WARDROBE_SCENE: String = "res://scenes/wardrobe.tscn"
+const LEVEL_SCENE: String = "res://scenes/level.tscn"
 const FORGE_SCENE: String = "res://scenes/forge.tscn"
 const TOP_H: float = 84.0
 const TAB_H: float = 140.0
@@ -101,7 +102,7 @@ func _top_bar() -> Control:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	bar.add_child(row)
-	# 검객 레벨 · 층, 아래에 경험치 막대(누르면 가방에서 자세히)
+	# 검객 레벨 · 층, 아래에 경험치 막대(누르면 레벨 화면)
 	var lvbox: VBoxContainer = VBoxContainer.new()
 	lvbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lvbox.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -109,7 +110,7 @@ func _top_bar() -> Control:
 	lvbox.mouse_filter = Control.MOUSE_FILTER_STOP
 	lvbox.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
-			_show("bag"))
+			get_tree().change_scene_to_file(LEVEL_SCENE))
 	row.add_child(lvbox)
 	_top_floor = UiTheme.label("", 26, UiTheme.ACCENT, false)
 	_top_floor.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -693,7 +694,27 @@ func _refresh_battle() -> void:
 	if st.sword != null:
 		var m: int = Level.mastery_of(sword.mastery_xp)
 		var pg: Vector2i = Level.mastery_progress(sword.mastery_xp)
-		info.add_child(UiTheme.label("숙련 %d/%d단 %s" % [m, Level.MAX_MASTERY, ("· 다음 단까지 %d" % (pg.y - pg.x)) if m < Level.MAX_MASTERY else "· 끝까지 익혔다"], 20, Color("8fd3ff")))
+		# 숙련: 단 칸 10개 + 다음 단까지 막대(누르면 레벨 화면)
+		var mrow: HBoxContainer = HBoxContainer.new()
+		mrow.add_theme_constant_override("separation", 4)
+		mrow.mouse_filter = Control.MOUSE_FILTER_STOP
+		mrow.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+				get_tree().change_scene_to_file(LEVEL_SCENE))
+		for k: int in Level.MAX_MASTERY:
+			var pip: ColorRect = ColorRect.new()
+			pip.custom_minimum_size = Vector2(16, 16)
+			pip.color = Color("8fd3ff") if k < m else Color("2b2c40")
+			pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			mrow.add_child(pip)
+		info.add_child(mrow)
+		if m < Level.MAX_MASTERY:
+			var mb: ProgressBar = _xp_bar(6, Color("8fd3ff"))
+			mb.custom_minimum_size = Vector2(196, 6)
+			mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			mb.max_value = maxi(1, pg.y)
+			mb.value = pg.x
+			info.add_child(mb)
 	if Growth.describe(sword) != "":
 		info.add_child(UiTheme.label("단련: " + Growth.describe(sword), 20, UiTheme.GOOD))
 	for i: int in 3:
@@ -723,44 +744,10 @@ func _refresh_shop() -> void:
 		(g["why"] as Label).visible = why != "" and why != "다 올림"
 
 
-## 가방 맨 위: 검객 레벨 · 칭호 · 경험치 · 다음 보상 · 무료 두루마리.
-func _level_panel() -> PanelContainer:
-	var st: SaveState = Game.state
-	var p: PanelContainer = PanelContainer.new()
-	var v: VBoxContainer = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	p.add_child(v)
-	var head: HBoxContainer = HBoxContainer.new()
-	v.add_child(head)
-	var nm: Label = UiTheme.label("검객 레벨 %d" % st.lv, 30, UiTheme.ACCENT, false)
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(nm)
-	head.add_child(UiTheme.label("「%s」" % Level.title(st.lv), 26, UiTheme.TEXT, false))
-	var bar: ProgressBar = _xp_bar(14)
-	bar.max_value = Level.need(st.lv)
-	bar.value = st.xp if st.lv < Level.MAX_LV else Level.need(st.lv)
-	v.add_child(bar)
-	if st.lv >= Level.MAX_LV:
-		v.add_child(UiTheme.label("끝 레벨", 20, UiTheme.DIM))
-	else:
-		var nx: Dictionary = Level.level_reward(st.lv + 1)
-		var gifts: PackedStringArray = ["동전 %d" % int(nx["coins"]), "무료 두루마리 %d" % int(nx["scrolls"])]
-		if String(nx["item"]) != "":
-			gifts.append(("망토" if String(nx["item"]).begins_with("cape:") else "검 빛") + " 「%s」" % String(Wardrobe.item(String(nx["item"]))["name"]))
-		if String(nx["title"]) != "":
-			gifts.append("칭호 「%s」" % String(nx["title"]))
-		v.add_child(UiTheme.label("경험치 %d / %d · 다음 레벨: %s" % [st.xp, Level.need(st.lv), ", ".join(gifts)], 20, UiTheme.DIM))
-	v.add_child(UiTheme.label("어느 모드든 싸움이 끝나면 경험치. 든 검(새긴 검)은 숙련도도 함께 오른다(5·10단 별칭, 10단 한몸 망토). 보상은 꾸미기뿐, 싸움 숫자는 그대로.", 18, UiTheme.DIM))
-	if st.free_scrolls > 0:
-		v.add_child(UiTheme.label("무료 두루마리 %d장 — 상점 → 꾸미기에서 편다" % st.free_scrolls, 22, UiTheme.GOOD))
-	return p
-
-
 func _refresh_bag() -> void:
 	var st: SaveState = Game.state
 	for c: Node in _bag_box.get_children():
 		c.queue_free()
-	_bag_box.add_child(_level_panel())
 	var rows: Array = [
 		["potion", "회복약", "%d / %d" % [st.potions, Shop.MAX_POTIONS], "한 층에 %d번까지. 약 단추(P)로 마신다." % Tower.POTIONS_PER_RUN],
 		["ticket", "새김 변경권", str(st.tickets), "\"검\" 탭에서 검을 다시 새길 때 하나 쓴다."],

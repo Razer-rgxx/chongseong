@@ -154,15 +154,9 @@ static func gain(save: SaveState, xp: int) -> Dictionary:
 	return out
 
 
-## 결과 화면에 붙일 글 줄.
+## 결과 화면에 붙일 글 줄(레벨·숙련이 오른 것은 LevelCard 연출이 보인다).
 static func lines(r: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = []
-	if int(r.get("xp", 0)) <= 0:
-		return out
-	var s: String = "경험치 +%d" % int(r["xp"])
-	if not (r["ups"] as Array).is_empty():
-		s += " · 레벨 %d!" % int(r["lv"])
-	if String(r["sword"]) != "" and not (r["m_ups"] as Array).is_empty():
-		s += " · 「%s」 숙련 %d단!" % [String(r["sword"]), int(r["m"])]
-	out.append(s)
+	if int(r.get("xp", 0)) > 0:
+		out.append("경험치 +%d" % int(r["xp"]))
 	return out

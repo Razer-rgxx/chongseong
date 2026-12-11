@@ -2717,4 +2717,4 @@ func test_level() -> void:
 	check(SaveState.from_dict(bad).cape == "violet", "레벨 모자란 망토는 벗김")
 	check(SwordData.new().to_dict().has("mastery_xp") == false, "숙련 0이면 저장 안 함")
 	var lines: PackedStringArray = Level.lines({"xp": 20, "lv": 3, "ups": [{}], "m_ups": [{}], "sword": "물결", "m": 2})
-	check(lines.size() == 1 and lines[0].contains("레벨 3") and lines[0].contains("숙련 2단"), "결과 줄")
+	check(lines.size() == 1 and lines[0] == "경험치 +20" and Level.lines({"xp": 0}).is_empty(), "결과 줄")

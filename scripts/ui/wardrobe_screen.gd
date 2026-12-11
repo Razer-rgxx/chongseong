@@ -266,7 +266,7 @@ func _scroll_page() -> void:
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
 	if st.free_scrolls > 0:
-		var fb: Button = UiTheme.button("무료 두루마리 %d장 펴기 (레벨·숙련 보상)" % mini(10, st.free_scrolls), 22)
+		var fb: Button = UiTheme.button("무료 %d장 펴기" % mini(10, st.free_scrolls), 24)
 		fb.custom_minimum_size = Vector2(0, 80)
 		fb.add_theme_color_override("font_color", UiTheme.GOOD)
 		fb.pressed.connect(func() -> void: _open_scrolls(mini(10, Game.state.free_scrolls), true))
@@ -455,7 +455,7 @@ func _apply_fx(k: int, idx: int) -> void:
 # ---------- 칸: 망토 · 검 빛·오라 ----------
 
 func _cape_page() -> void:
-	_body.add_child(UiTheme.label("주인공 망토 색. 한 번 사면 언제든 갈아입는다. Lv 칸은 검객 레벨로만 열리고, 한몸 망토는 검 숙련 10단에 열려 든 검의 빛 색을 따른다.", 18, UiTheme.DIM))
+	_body.add_child(UiTheme.label("주인공 망토 색. 한 번 사면 언제든 갈아입는다.", 18, UiTheme.DIM))
 	var grid: GridContainer = _swatch_grid()
 	for c0: Dictionary in Wardrobe.CAPES:
 		var c: Dictionary = c0
