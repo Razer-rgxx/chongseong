@@ -28,9 +28,9 @@ var _head_pic: TextureRect
 var _best_label: Label
 var _notes: Label
 var _go_btn: Button
-var _mode_btns: Dictionary = {}
+var _board: QuestBoard
+var _region_label: Label
 ## 싸움 방식 카드: id, 이름(시련이 맨 앞 칸).
-const MODES: Array = [["trial", "검의 시련"], ["tower", "검의 탑"], ["endless", "끝없는 무리"], ["turn", "턴제 결투"], ["defense", "성문 지키기"]]
 var _mode_help: Label
 var _card_box: HBoxContainer
 # 상점
@@ -238,13 +238,20 @@ func _battle_page() -> Control:
 	hcol.offset_top = 32
 	hcol.add_theme_constant_override("separation", 0)
 	head.add_child(hcol)
-	hcol.add_child(UiTheme.label("검의 탑", 33, UiTheme.TEXT, false))
+	_region_label = UiTheme.label("", 33, UiTheme.TEXT, false)
+	hcol.add_child(_region_label)
 	_floor_label = UiTheme.label("", 88, UiTheme.ACCENT, false)
 	hcol.add_child(_floor_label)
 	_best_label = UiTheme.label("", 22, UiTheme.TEXT, false)
 	hcol.add_child(_best_label)
 	col.add_child(parts[2])
 
+	# 용병 의뢰판: 지역 의뢰서를 골라 싸움 방식을 정한다(전투 탭에서 가장 먼저 보이는 것)
+	_board = QuestBoard.new()
+	_board.picked.connect(func(id: String) -> void:
+		Game.mode = id
+		_refresh_battle())
+	body.add_child(_board)
 	var panel: PanelContainer = PanelContainer.new()
 	body.add_child(panel)
 	_card_box = HBoxContainer.new()
@@ -256,38 +263,6 @@ func _battle_page() -> Control:
 	_go_btn.custom_minimum_size = Vector2(0, 96)
 	_go_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(TURN_SCENE if Game.mode == "turn" else BATTLE_SCENE))
 	body.add_child(_go_btn)
-	# 싸움 방식 카드(2열 격자): 검의 시련 / 검의 탑 / 끝없는 무리
-	var modes: GridContainer = GridContainer.new()
-	modes.columns = 2
-	modes.add_theme_constant_override("h_separation", 12)
-	modes.add_theme_constant_override("v_separation", 12)
-	body.add_child(modes)
-	for m: Array in MODES:
-		var mb: Button = UiTheme.button("", 22)
-		mb.toggle_mode = true
-		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mb.custom_minimum_size = Vector2(0, 116)
-		var v: VBoxContainer = VBoxContainer.new()
-		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		v.offset_left = 16
-		v.offset_right = -12
-		v.offset_top = 12
-		v.offset_bottom = -10
-		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		mb.add_child(v)
-		var t: Label = UiTheme.label(String(m[1]), 28, UiTheme.TEXT, false)
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(t)
-		var sub: Label = UiTheme.label("", 18, UiTheme.DIM, true)
-		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(sub)
-		mb.set_meta("sub", sub)
-		var id: String = m[0]
-		mb.pressed.connect(func() -> void:
-			Game.mode = id
-			_refresh_battle())
-		modes.add_child(mb)
-		_mode_btns[id] = mb
 	_mode_help = UiTheme.label("", 22, UiTheme.DIM)
 	body.add_child(_mode_help)
 	return parts[0]
@@ -639,20 +614,13 @@ func _refresh_battle() -> void:
 	var sword: SwordData = Game.current_sword()
 	var endless: bool = Game.mode == "endless"
 	var trial: Gauntlet = Game.gauntlet if Game.gauntlet != null and not Game.gauntlet.over else null
-	for id: String in _mode_btns:
-		(_mode_btns[id] as Button).button_pressed = id == Game.mode
-	var subs: Dictionary = {
-		"trial": ("이어서: %d/%d판 · 목숨 %d" % [trial.round_no, Gauntlet.ROUNDS, trial.lives]) if trial != null else "목숨 3 · 결투 7판 · 최고 %d판" % st.trial_best,
-		"tower": "%d층 · %s" % [st.floor_no, Biome.name_of(Biome.for_floor(st.floor_no))],
-		"endless": "최고 %d무리" % st.best_waves,
-		"defense": "최고 %d무리" % st.best_defense,
-		"turn": ("이어서: %d연승 중" % Game.turn_run.wins) if Game.turn_run != null and not Game.turn_run.over else "최고 %d연승" % st.turn_best,
-	}
-	for id: String in _mode_btns:
-		((_mode_btns[id] as Button).get_meta("sub") as Label).text = String(subs[id])
+	_board.selected = Game.mode
+	_region_label.text = String(Region.of(Game.mode)["name"])
 	var head_biome: String = "castle" if endless or Game.mode in ["turn", "defense"] else Biome.for_floor(st.floor_no)
 	if Game.mode == "trial":
 		head_biome = trial.biome if trial != null else "castle"
+	if Region.bg_of(Game.mode) != "":
+		head_biome = Region.bg_of(Game.mode)
 	var head_path: String = BiomeLook.arena_path(head_biome, "far")
 	_head_pic.texture = load(head_path) if ResourceLoader.exists(head_path) else null
 	if Game.mode == "trial":

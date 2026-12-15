@@ -314,12 +314,13 @@ func _fighter_panel(at: Vector2, color: Color) -> Array:
 
 func _start_duel() -> void:
 	duel = run.make_duel(Game.table)
-	_biome = Biome.IDS[((run.stage() - 1) / 3) % Biome.IDS.size()]
+	# 턴제 결투는 구지가하 지역(달밤 산꼭대기 돌 마당, tools/art/region_bg.js)
+	_biome = Region.bg_of("turn")
 	for c: Node in _world.get_children():
 		c.queue_free()
 	_world.add_child(_tiled(BiomeLook.arena_path(_biome, "far"), 800.0))
 	_world.add_child(_tiled(BiomeLook.arena_path(_biome, "near"), 800.0))
-	_weather.setup(_biome)
+	_weather.setup("castle")
 	_foe_pup = Fighter.new(duel.foe.name, duel.foe.sword, FOE_X, -1, duel.foe.max_hp)
 	_me_pup = Fighter.new("나", duel.me.sword, ME_X, 1, duel.me.max_hp)
 	_foe_view = FighterView.new()

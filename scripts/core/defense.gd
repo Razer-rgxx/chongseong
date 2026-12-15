@@ -17,8 +17,8 @@ const WAVE_GOLD: int = 8
 const MAX_LV: int = 3
 ## 무리 사이 쉬는(세우는) 틱. "go"를 누르면 바로 다음 무리.
 const BUILD_TICKS: int = 600
-const SPAWN_GAP: int = 30
-const MAX_PER_WAVE: int = 16
+const SPAWN_GAP: int = 24
+const MAX_PER_WAVE: int = 24
 const BOSS_EVERY: int = 5
 ## 내가 이만큼 가까우면 졸개가 성문 대신 나를 친다.
 const AGGRO: float = 150.0
@@ -91,18 +91,19 @@ static func wave(n: int, rng: RandomNumberGenerator) -> Array[String]:
 		if n >= int(k[0]):
 			pool.append(String(k[1]))
 	var out: Array[String] = []
-	for i: int in mini(2 + n + n / 3, MAX_PER_WAVE):
+	for i: int in mini(2 + n + n / 2, MAX_PER_WAVE):
 		out.append(pool[rng.randi_range(0, pool.size() - 1)])
-	if n >= 7:
-		out[out.size() - 1] = "brute"
-	if n >= 12:
-		out[out.size() - 2] = "brute"
+	# 거인: 5번째부터 1, 9번째부터 2, 14번째부터 3
+	var brutes: int = int(n >= 5) + int(n >= 9) + int(n >= 14)
+	for j: int in brutes:
+		out[out.size() - 1 - j] = "brute"
 	return out
 
 
-## n번째 무리 졸개에 더하는 체력(두 무리마다 +1).
+## n번째 무리 졸개에 더하는 체력(무리마다 +1, 10번째부터는 +2씩).
 static func mob_hp_bonus(n: int) -> int:
-	return (maxi(1, n) - 1) / 2
+	n = maxi(1, n)
+	return n - 1 + maxi(0, n - 10)
 
 
 ## 세우기(lv 1) 또는 강화(lv+1) 값: 지금 단 × 처음 값.

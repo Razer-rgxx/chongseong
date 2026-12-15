@@ -1532,15 +1532,16 @@ func test_gate_soldiers() -> void:
 	check(healed >= 1 and sp.hp > 1 and sp.hp <= sp.max_hp, "주술사 채움 %d/%d" % [sp.hp, sp.max_hp])
 	sp.add_hp(2)
 	check(sp.max_hp == int(Mob.SOLDIERS["spear"]["hp"]) + 2, "무리 체력은 끝도 올림")
-	# 무리 섞임: 갈수록 새 졸개, 거인은 7부터
+	# 무리 섞임: 갈수록 새 졸개, 거인은 5부터(9부터 둘, 14부터 셋)
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = 11
 	var seen: Dictionary = {}
 	for n: int in range(1, 16):
 		for k: String in Defense.wave(n, r):
 			seen[k] = mini(int(seen.get(k, 99)), n)
-	check(int(seen.get("shield", 99)) >= 3 and int(seen.get("bomber", 99)) >= 4 and int(seen.get("shaman", 99)) >= 6 and int(seen.get("brute", 99)) == 7, "무리 섞임 %s" % str(seen))
-	check(Defense.wave(12, r).count("brute") == 2 and Defense.wave(6, r).count("brute") == 0, "거인 수")
+	check(int(seen.get("shield", 99)) >= 3 and int(seen.get("bomber", 99)) >= 4 and int(seen.get("shaman", 99)) >= 6 and int(seen.get("brute", 99)) == 5, "무리 섞임 %s" % str(seen))
+	check(Defense.wave(12, r).count("brute") == 2 and Defense.wave(14, r).count("brute") == 3 and Defense.wave(4, r).count("brute") == 0, "거인 수")
+	check(Defense.wave(10, r).size() > 12 and Defense.mob_hp_bonus(10) == 9 and Defense.mob_hp_bonus(12) == 13, "무리 더 많고 단단")
 
 
 ## 성문 지키기: 다시 일어나는 횟수를 다 쓰면 끝, 점점 늦게 일어남, 보스가 하나 돌려줌.

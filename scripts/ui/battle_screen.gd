@@ -251,9 +251,11 @@ func _build() -> void:
 	_world.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_world.scale = Vector2(WORLD_SCALE, WORLD_SCALE)
 	add_child(_world)
-	_far = _tiled(BiomeLook.arena_path(battle.biome, "far"), L + 960.0)
+	# 성문 지키기는 모리내 지역(강가 마을, tools/art/region_bg.js), 나머지는 바이옴 홀
+	var bg_name: String = Region.bg_of("defense") if battle.defense != null else battle.biome
+	_far = _tiled(BiomeLook.arena_path(bg_name, "far"), L + 960.0)
 	_world.add_child(_far)
-	_near = _tiled(BiomeLook.arena_path(battle.biome, "near"), L)
+	_near = _tiled(BiomeLook.arena_path(bg_name, "near"), L)
 	_world.add_child(_near)
 	_terrain = StageTerrain.new()
 	_terrain.setup(battle, GROUND_Y)
