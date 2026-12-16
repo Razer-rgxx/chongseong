@@ -1,0 +1,5 @@
+.godot/
+*.tmp
+__pycache__/
+# GD-Sync 키. 절대 올리지 않는다(키는 user://gdsync_keys.cfg).
+addons/GD-Sync/keys.cfg
